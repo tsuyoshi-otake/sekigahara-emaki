@@ -19,12 +19,12 @@ const SpriteGallery=(()=>{
    react:['伏せる','後ずさる','煙を払う']
   },
   horse:{
-   idle:['首振り','前掻き','尾を振る','足踏み','乗り手の振り返り'],
+   idle:['首を下げる','耳を動かす','尾を振る','鼻を鳴らす','乗り手の振り返り'],
    attack:['突進','すれ違いの一撃','馬上の振り下ろし','反転攻撃'],
    react:['急停止','いななき','体勢を崩す']
   },
   spear:{
-   idle:['直立','足の踏み替え','見回し'],
+   idle:['直立','重心を移す','見回し'],
    attack:['踏み込み','迎え撃ち','押し返し'],
    react:['踏ん張る','のけぞる','膝をつく']
   },
@@ -130,9 +130,14 @@ const SpriteGallery=(()=>{
   const scale=rider?6:role==='flag'?4.25:role==='sword'||role==='spear'?7.8:8.7;
   c.save();
   c.imageSmoothingEnabled=true;
-  c.drawImage(pixel?art.img.silk:art.img.field,0,0,880,476);
+  const paper=pixel?art.img.silk:art.img.field;
+  c.drawImage(paper,0,0,880,476);
+  const shade=c.createRadialGradient(432,242,52,432,242,490);
+  shade.addColorStop(0,pixel?'#f7e3bb3b':'#ffe8ac36');
+  shade.addColorStop(.64,'#c7955106');shade.addColorStop(1,'#482e2363');
+  c.fillStyle=shade;c.fillRect(0,0,880,476);
   c.translate(rider?462:role==='flag'?470:390,414);
-  c.scale(scale,scale);c.imageSmoothingEnabled=!pixel;
+  c.scale(scale,scale);
   oval(c,'#58391545',0,.7,rider?26:11,rider?3:1.7);
   if(rider)drawRider(c,art,a,m,pixel);
   else{

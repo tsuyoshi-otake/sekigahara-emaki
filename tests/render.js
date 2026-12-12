@@ -7,7 +7,7 @@ const b=new Battle(),scene=new Procession(b),painter=new Panorama(art);
 const canvas=createCanvas(224,170),c=canvas.getContext('2d');
 c.translate(112,145);c.scale(2,2);
 for(const pixel of [true,false]){
- const frames=new Set(),signals=new Set();
+ const frames=new Set(),signals=new Set(),hooves=new Set();
  c.imageSmoothingEnabled=!pixel;
  function render(actor,anim){
   c.clearRect(-56,-72,112,85);
@@ -19,21 +19,65 @@ for(const pixel of [true,false]){
  for(const [role,states] of Object.entries(Motion.clips)){
   const actor=scene.agents.find(a=>a.role===role);
   for(const [state,[count,len]] of Object.entries(states)){
-   for(let variant=0;variant<count;variant++)for(let frame=0;frame<len;frame++)
+   for(let variant=0;variant<count;variant++)for(let frame=0;frame<len;frame++){
     frames.add(render(actor,{state,variant,frame,frames:len}));
+    if(role==='horse'&&state==='idle'){
+     const lowerLegs=c.getImageData(78,133,68,14).data;
+     assert(lowerLegs.some(x=>x!==0));
+     hooves.add(createHash('sha256').update(lowerLegs).digest('hex'));
+    }
+   }
   }
  }
  assert.equal(frames.size,288);
+ assert.equal(hooves.size,1,'The 30 idle cels must all have planted hooves');
  for(const group of scene.units)signals.add(render(group[0],{state:'signal',frame:4,frames:8,variant:0}));
  assert.equal(signals.size,11);
+ // Exercise actual depth ordering. Record which drawImage calls put the
+ // moving soldier and the same tree on screen before and after crossing.
+ function checkDepth(ctx,view){
+  const props=[];
+  drawLandscape(ctx,view,art,pixel,0,props);
+  const trees=props.filter(p=>p.kind==='tree');
+  assert.equal(trees.length,Terrain.trees.length);
+  assert.equal(trees.length,38);
+  for(const tree of trees)assert.deepEqual(tree.p,view.point(tree.world));
+  const tree=trees[11];
+  let pine,retainer;
+  tree.scenery({drawImage:image=>pine=image});
+  const actor={...scene.agents.find(a=>a.role==='spear'),...tree.world};
+  const test=new Panorama(art);test.retainers=[];test.press=[];
+  const state={agents:[actor],b,shots:[],hits:[],t:0};
+  const axis=view.rotated?'x':'y';
+  const draw=ctx.drawImage.bind(ctx);
+  try{
+   for(const side of [-1,1]){
+    actor[axis]=tree.world[axis]+side*10;
+    drawInfantry({drawImage:image=>retainer=image},art,actor,Motion.pose(actor,0),pixel);
+    const order=[];
+    ctx.drawImage=(image,...args)=>{
+     if(image===pine)order.push('tree');
+     if(image===retainer)order.push('soldier');
+     draw(image,...args)
+    };
+    test.draw(ctx,view,state,0,pixel,-1,false);
+    assert.deepEqual(order,side<0?['soldier','tree']:['tree','soldier']);
+   }
+  }finally{ctx.drawImage=draw}
+  const paper=paintedBounds(view,pixel),border=[];
+  assert(paper.ox<=0&&paper.ox+paper.pw>=view.w-.001);
+  queueBorderTrees(art,pixel,paper,border);
+  assert(border.length>0&&border.every(p=>p.kind==='grove'));
+ }
  for(const rotated of [false,true]){
   const view=paintView(rotated?390:1280,rotated?675:620,1,0,0,rotated);
   const out=createCanvas(view.w,view.h),ctx=out.getContext('2d');
+  checkDepth(ctx,view);
   const paint=()=>{painter.draw(ctx,view,scene,scene.t,pixel);return hash(out)};
   const still=paint();assert.equal(still,paint());
   for(let i=0;i<85;i++){b.tick(1/30);scene.update(1/30)}
   assert.notEqual(still,paint());
   assert(art.cacheBytes<=52*1024*1024);
  }
- console.log(pixel?'群像図':'金屏風','288 unique cels, 11 distinct lords, landscape and portrait frames passed');
+ console.log(pixel?'群像図':'金屏風','288 unique cels, 11 distinct lords, planted hooves, landscape and portrait depth passed');
 }

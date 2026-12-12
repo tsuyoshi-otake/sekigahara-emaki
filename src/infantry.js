@@ -4,13 +4,17 @@
 const Infantry = (() => {
  const cloth = [
   // lacquer, shade, edge, trousers, sash
-  ['#2b5879','#172b40','#7298ae','#d7c69e','#f8ead4'],
-  ['#ba3723','#622319','#f38844','#d5ba86','#ffedd3'],
+  ['#364f6c','#23354f','#7b8993','#eadabe','#f8ead4'],
+  ['#b43d22','#792916','#e96b3d','#f4dfb4','#ffedd3'],
   ['#39363b','#201f25','#797174','#91836b','#e64626'],
-  ['#ae7127','#5b321f','#ecb74d','#f5dfb5','#28394a']
+  ['#a9732e','#60432c','#e6bb68','#f5dfb5','#28394a'],
+  ['#35714e','#234536','#96a560','#af4c2d','#e8dfc4'], // Ukita, malachite over cinnabar
+  ['#cab480','#705038','#eed8a1','#738369','#38362e'],
+  ['#29567b','#172e45','#769295','#747e8f','#e2cea4'],
+  ['#774b44','#402d32','#bb8670','#ded3ad','#d3ae6b']
  ];
- const colors = [0,1,0,0,0,1,2,1,1,1,3];
- const skin='#f1bd84',shadow='#ba754a',thread='#edd08a',iron='#29272a';
+ const colors = [0,1,5,6,2,7,2,4,7,6,3];
+ const ink='#3e2c26',skin='#edbd8d',shadow='#b57049',thread='#e1b569',iron='#332e2b';
  const lift=[0,.43,1,1,.89,.54,.28,.08],strike=[0,-.25,-.46,.57,1,.85,.44,.11];
 
  // The pose solver is also the source of the ranged effect attachment points.
@@ -31,19 +35,19 @@ const Infantry = (() => {
   }else if(idle){
    const q=.16+(1-b)*.42;
    if(v===1){
-    if(role==='spear'){x=1.8*w;step=1.7*b;kick=Math.max(0,w)*3}
+    if(role==='spear'){x=1.4*w;lean-=1.8*q;arm=2*q}
     if(role==='bow'){lean+=2.4*q;tilt-=.38*q;arm=8*q}
     if(role==='gun'||role==='flag')kneel=q;
     if(role==='sword'){raise=3*q;arm=3*w;lean-=1.8*q}
     if(role==='drum'||role==='runner'){arm=3*w;tilt+=.24*q;lean-=1.7*q}
    }
    if(v===2){
-    if(role==='sword'){lower+=4*q;spread+=4*q;lean+=3*q}
+    if(role==='sword'){lower+=4*q;lean+=3*q}
     else if(role==='gun'){raise=2.6*q;lean-=1.8*q;tilt-=.25*q;arm=2*w}
-    else{look=b<-.01?-1:1;lean-=2.8*q;tilt-=.22*q;spread+=q}
+    else{look=b<-.01?-1:1;lean-=2.8*q;tilt-=.22*q}
    }
    if(v===3){
-    if(role==='bow'){lower+=4*q;spread+=3*q;lean+=1.7*q}
+    if(role==='bow'){lower+=4*q;lean+=1.7*q}
     else{look=b<-.01?-1:1;lean-=2*q;tilt+=.24*q;arm=-2*w}
    }
   }else if(shot){
@@ -91,18 +95,58 @@ const Infantry = (() => {
    kick,air,walk,run,kneel,raise,size,action,hit};
  }
 
+ // Ink outlines are deliberately finer than the stitching on the outer edge.
+ function edge(c,fill,width=.31){
+  c.closePath();c.fillStyle=fill;c.fill();c.lineWidth=width;c.strokeStyle=ink;c.stroke()
+ }
  function contour(c,color,...points){
-  poly(c,color,...points);c.lineWidth=.84;c.strokeStyle=ink;c.stroke()
+  poly(c,color,...points);c.lineWidth=.31;c.strokeStyle=ink;c.stroke()
+ }
+ function wash(c,x,y,X,Y,a,b,d){
+  const g=c.createLinearGradient(x,y,X,Y);
+  g.addColorStop(0,a);g.addColorStop(.64,b);g.addColorStop(1,d);return g
+ }
+ function fold(c,color,width,x,y,cx,cy,X,Y){
+  c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(cx,cy,X,Y);
+  c.strokeStyle=color;c.lineWidth=width;c.stroke()
+ }
+ // Transform into a bone's longitudinal coordinates without scaling the brush.
+ function joint(c,x,y,X,Y){
+  c.save();c.translate(x,y);c.rotate(Math.atan2(Y-y,X-x)-Math.PI/2);
+  return Math.hypot(X-x,Y-y)
+ }
+ function lamellae(c,pal,r,h,rows,flare){
+  const [coat,dark,light]=pal;
+  const tall=h/rows;
+  for(let i=0;i<rows;i++){
+   const y=tall*i,a=r+flare*i/rows,b=r+flare*(i+1)/rows;
+   c.beginPath();c.moveTo(-a,y);c.lineTo(a,y-.16);c.lineTo(b,y+tall);
+   c.quadraticCurveTo(.14,y+tall+.55,-b,y+tall+.18);edge(c,coat,.24);
+   poly(c,dark,-a,y,-.2*a,y+.09,.13*b,y+tall,-b,y+tall+.18);
+   fold(c,light,.15,-b+.27,y+tall-.23,0,y+tall+.06,b-.2,y+tall-.38);
+   if(c.canvas.width>150){
+    for(let j=-2;j<=2;j++){
+     const x=b*j*.39;
+     line(c,j%2?light:thread,.17,x-.15,y+.12,x+.17,y+tall*.54,x+.07,y+tall*.84);
+     line(c,dark,.11,x+.24,y+.16,x+.5,y+tall*.82)
+    }
+   }else for(let j of [-1,1])line(c,thread,.29,b*j*.71,y+.12,b*j*.76,y+tall*.6)
+  }
+  fold(c,thread,.26,-r,-.05,0,-.47,r,-.18);
+  for(const j of [-1,1]){
+   oval(c,thread,j*(r-.31),.26,.23,.21);
+   line(c,'#c89347',.18,r*j,.3,(r+flare)*j,h-.26)
+  }
  }
  function leg(c,p,pal,sign){
-  const [coat,dark,edge,trouser]=pal;
+  const [,dark,light,trouser]=pal;
   const lift=p.walk?Math.max(0,-sign*p.w)*(p.run?6:4):sign<0?p.kick:0;
   const ax=p.x+sign*1.4,ay=p.y-.3;
   let fx=sign*(p.spread+p.step),fy=-1-lift-p.air;
   let kx=(ax+fx)*.5+1.7+lift*.56,ky=(ay+fy)*.5+.25;
   if(p.kneel){
    const high=sign>0;
-   fx=lerp(fx,p.x+(high?8:-9),p.kneel);
+   if(p.state!=='idle')fx=lerp(fx,p.x+(high?8:-9),p.kneel);
    kx=lerp(kx,p.x+(high?7:-2),p.kneel);
    ky=lerp(ky,high?-7:-2,p.kneel);
   }
@@ -111,115 +155,173 @@ const Infantry = (() => {
    fx=lerp(fx,sign*2.5,down);fy=lerp(fy,sign>0?5:8,down);
    kx=lerp(kx,sign>0?6:1,down);ky=lerp(ky,-.8,down)
   }
-  line(c,ink,3.9,kx,ky,fx,fy);line(c,dark,2.7,kx,ky,fx,fy);
-  line(c,edge,.85,kx+.65,ky,fx+.75,fy);
-  for(let s of [.32,.72]){
-   const x=lerp(kx,fx,s),y=lerp(ky,fy,s);
-   line(c,thread,.63,x-1.3,y,x+1.1,y+.35)
+  const d=joint(c,kx,ky,fx,fy);
+  contour(c,wash(c,-2,0,2,0,ink,light,dark),-1.9,-.6,1.6,-.65,1.29,d*.42,.92,d,-1.08,d,-1.63,d*.4);
+  for(let s=-1;s<=1;s++)line(c,dark,.22,1.06*s,0,.68*s,d);
+  for(let q of [.25,.67]){
+   fold(c,ink,.55,-1.5,q*d,0,q*d+.77,1.37,q*d+.31);
+   fold(c,thread,.24,-1.5,q*d-.08,0,q*d+.67,1.37,q*d+.23);
+   line(c,'#ece0c0',.21,-1.1,q*d,-1.7,q*d+1,-1.74,q*d+.45)
   }
-  line(c,ink,2.6,fx-1.1,fy,fx+1.9,fy);line(c,trouser,1.2,fx-.8,fy-.3,fx+2.2,fy-.3);
-  line(c,ink,6*p.size,ax,ay,kx,ky-1);line(c,trouser,4.6*p.size,ax,ay,kx,ky-1);
-  line(c,'#755339',.72,ax,ay,kx-.5,ky-1);
-  line(c,sign>0?coat:dark,1.4,kx-1.8,ky,kx+1.8,ky+.3)
+  c.restore();
+  c.save();c.translate(fx,fy);c.rotate(lift*.084);
+  contour(c,dark,-1.08,-1.4,.96,-.88,1.84,-.4,2.82,-.32,3,.39,2.36,.68,-1.19,.78);
+  line(c,ink,.71,-1.25,.86,.26,1,2.58,.79,3,.53);
+  line(c,'#e5bd7b',.35,-1.28,.75,.26,.91,2.5,.68,2.95,.47);
+  line(c,thread,.28,-.97,-.61,.7,.51,1.46,-.38,1.86,.62);
+  c.restore();
+  const L=joint(c,ax,ay,kx,ky),r=p.size*3.14;
+  const flax=sign>0?trouser:'#af9777';
+  c.beginPath();c.moveTo(-r,-.55);c.quadraticCurveTo(-r*1.18,L*.41,-r,L*.7);
+  c.bezierCurveTo(-r-.7,L+1.41,1.77,L+2.08,1.92,L+.86);
+  c.quadraticCurveTo(3.55,L+.32,2.8,L*.44);c.lineTo(r,.64);
+  edge(c,wash(c,-r,0,r,0,'#876e55',flax,'#c2a179'));
+  for(let j=-1;j<=1;j++){
+   fold(c,'#81664d',.2,j*r*.6,-.1,j*1.36,L*.64,1.2*j-.71,L+.58);
+   fold(c,flax,.31,j*r*.6+.42,1,j*1.36+.32,L*.5,1.2*j-.29,L+.34)
+  }
+  line(c,dark,.23,2.52,L*.63,1.18,L-.08,2.37,L-.18);
+  line(c,'#624a37',.19,-r,L*.68,-r+.92,L-.57,-r+.23,L-.44);
+  c.restore()
  }
-
  function head(c,p,pal){
-  const [coat,dark,edge,,sash]=pal;
-  c.save();c.translate(p.sx+p.look*.8,p.sy-4);c.scale(p.look,1);c.rotate(p.tilt);
-  oval(c,ink,-.7,-.7,4.1,4.6);
-  contour(c,skin,-2,-2.6,3,-2,3.2,-.5,4.4,.8,3.3,1.2,3,3.3,.1,3.7,-2,.8);
-  line(c,shadow,.85,1.8,2.1,3.15,2.1);
-  line(c,ink,.82,.25,-.82,2.5,-.1);oval(c,ink,1.94,.19,.41,.52);
-  line(c,dark,1.2,-.8,-1.8,-.45,.95,-1.6,1.4);
+  const [coat,dark,light,,sash]=pal;
+  c.save();c.translate(p.sx+p.look*.76,p.sy-3.69);c.scale(p.look*.91,.92);c.rotate(p.tilt);
+  // Profile, ear, temple and cheek. Let a little of the paper show through.
+  c.beginPath();c.moveTo(-2.3,-2.61);c.quadraticCurveTo(0,-4.14,2.8,-2.4);
+  c.lineTo(3.16,-.46);c.lineTo(4.04,.63);c.lineTo(3.31,.79);
+  c.lineTo(3.2,1.48);c.lineTo(3.45,1.86);c.lineTo(3.13,2.14);
+  c.quadraticCurveTo(3.22,3.18,2.41,3.21);c.lineTo(.77,3.05);c.lineTo(.25,4.55);
+  c.lineTo(-2.77,3.1);edge(c,wash(c,-2.5,0,3,.25,'#a46547',skin,'#ffe2b4'),.23);
+  poly(c,'#be7950',-.65,.84,1.2,2.67,2.32,3.13,.73,2.98,-.41,3.8,-1.2,2.12);
+  fold(c,ink,.32,1.05,-.91,1.46,-1.36,2.74,-.65);
+  line(c,ink,.21,1.42,-.02,2.17,-.26,2.72,-.09);oval(c,ink,2.29,.03,.23,.3);
+  line(c,shadow,.15,2.74,.04,3,.63,2.75,.78,3.24,.73);
+  line(c,'#813a29',.25,2.19,1.65,2.79,1.55,3.27,1.72);
+  line(c,cream,.17,2.44,2.31,2.95,2.33);
+  if(p.role==='gun'||p.role==='sword'){
+   fold(c,ink,.28,1.19,1.84,1.87,1.15,3.13,1.25);
+   for(let j=0;j<5;j++)line(c,ink,.16,1.46+j*.28,2.73,1.34+j*.26,3.18+.13*j)
+  }
+  c.beginPath();c.moveTo(.58,-1.92);c.lineTo(.35,.87);c.lineTo(-.15,.41);
+  c.lineTo(-1.28,2.49);c.bezierCurveTo(-5,2.65,-4.74,-2,-3.45,-3.86);
+  c.quadraticCurveTo(.73,-6.65,3.01,-2.36);edge(c,'#332726');
+  for(let i=0;i<4;i++)fold(c,'#68503e',.18,-3.87+i*.69,-.69,-3.51+i*.62,1.24,-2.15+i*.37,2);
+  oval(c,skin,-.71,.42,.74,.92);fold(c,'#9a533d',.24,-1.21,.46,-.78,-.42,-.52,.8);
   if(p.role==='runner'||p.role==='bow'||p.role==='drum'){
-   oval(c,ink,-3.9,-2.5,1.65,1.65);
-   const trail=(p.walk?2:.65)*p.w;
-   line(c,ink,2.3,-3,-1.7,-7,trail,-11,trail-1.5);
-   line(c,sash,1.5,-3,-1.7,-7,trail,-11,trail-1.5);
-   line(c,sash,1,-4,-1,-7,2-trail,-9,1-trail);
-   line(c,sash,1.85,-4,-1.9,1,-2.4,3.4,-1.9);
-   oval(c,coat,2.2,-2,.74,.7)
-  }else if(p.role==='sword'){
-   for(let j=0;j<3;j++){
-    let y=-1+j*1.6;
-    contour(c,coat,-4.5,y,-1,y-.2,-1.7,y+1.7,-6-j*.6,y+2);
-    line(c,thread,.43,-4.5,y+1.25,-2,y+1)
+   const trail=(p.walk?2:.72)*p.w;
+   oval(c,ink,-3.98,-2.94,1.4,1.5);
+   fold(c,'#82705b',.22,-5.22,-2.92,-4.59,-4.05,-3.61,-4.03);
+   for(let d of [1,-1]){
+    const f=trail*d;
+    c.beginPath();c.moveTo(-3,-1.92);c.bezierCurveTo(-7,-.1,-6,3*f-.77,-11.6,f-d*1.6);
+    c.lineTo(-12.6,f-d*1.6+.9);c.bezierCurveTo(-9,3*f+2,-6.94,.93,-3,-.68);edge(c,sash,.18);
+    fold(c,'#a98b63',.17,-4,-.98,-7.5,1.51,-10,f-d*.75)
    }
-   oval(c,iron,-.8,-3,4.6,3);
-   line(c,edge,.8,-4,-3,-2.3,-5,.5,-5.2);
-   contour(c,iron,-5,-2,3,-3,5.2,-1.6,-3,-1.1);
-   contour(c,thread,2,-2,0,-4,-.5,-8,2,-5,5,-8,4,-4);
+   c.beginPath();c.moveTo(-4.84,-1.94);c.quadraticCurveTo(-.81,-3.83,3.19,-2.71);
+   c.lineTo(3.53,-1.27);c.quadraticCurveTo(.2,-1.81,-4.42,-.31);edge(c,sash,.22);
+   fold(c,'#b59973',.15,-4.14,-1.41,-.97,-2.47,.93,-2.11);
+   oval(c,coat,2.19,-2,.6,.66)
+  }else if(p.role==='sword'){
+   c.save();c.translate(-3.27,-1.73);c.rotate(.29);lamellae(c,pal,2.04,4.72,3,1.44);c.restore();
+   oval(c,wash(c,-4,-5,4,-2,ink,'#685f56',iron),-.88,-3.15,4.7,3.42);
+   for(let j=-2;j<=2;j++)fold(c,ink,.27,-.89,-6.5,j*1.84,-5.69,j*2-1,-2.29);
+   contour(c,iron,-5.51,-2.26,2.73,-3.11,5.14,-1.88,1,-1.66,-4.5,-.92);
+   line(c,thread,.23,-5.1,-1.28,1.51,-1.95,4.82,-2);
+   c.beginPath();c.moveTo(2.37,-2.56);c.quadraticCurveTo(-2.91,-2.75,-.67,-9.3);
+   c.quadraticCurveTo(-.64,-6.54,2.04,-5.47);c.quadraticCurveTo(5.19,-6.48,5.17,-9.62);
+   c.quadraticCurveTo(6.8,-3.14,2.37,-2.56);edge(c,wash(c,-.96,-9,4,-5,'#83572a','#edc767','#a86e2d'));
+   oval(c,thread,2.17,-4.53,.76,.65)
   }else{
-   const r=p.role==='spear'?7.6:6.3;
-   contour(c,pal===cloth[1]?coat:iron,-r,-1.5,-1.4,-6.4,r,-2.1,3,-1.25,-4,-.8);
-   line(c,edge,1,-r+1.7,-2.2,-.95,-5.7,1.4,-2.3);
-   line(c,thread,.6,-r+1,-1.5,r-.85,-2.1);
-   oval(c,thread,2.8,-3.07,.85,.8);
-   line(c,ink,.74,-3,-1.2,-.35,3.4,1.8,3.65);
+   const r=p.role==='spear'?7.55:6.66;
+   const hat=pal===cloth[1]?coat:'#433f3c';
+   c.beginPath();c.moveTo(-r,-.92);c.quadraticCurveTo(-4.6,-2.6,-1.45,-6.55);
+   c.quadraticCurveTo(1.6,-4.44,r,-2.33);c.quadraticCurveTo(-.33,-1.31,-r,-.92);
+   edge(c,wash(c,-r,-2,r,-3,iron,hat,'#8b6e4b'));
+   for(let j=-2;j<=2;j++)fold(c,'#c89e68',.16,-1.41,-6.43,j*1.09-1.6,-3.67,j*2.66,-1.97-.32*j);
+   fold(c,ink,.64,-r,-.95,-.17,-1.38,r,-2.31);
+   fold(c,thread,.23,-r,-.95,-.17,-1.38,r,-2.31);
+   oval(c,thread,-1.45,-6.5,.69,.31);
+   oval(c,thread,2.66,-3.05,.72,.69);oval(c,iron,2.66,-3.05,.34,.3);
+   fold(c,ink,.41,-2.55,-.91,-.43,3.76,2.58,3.38);
+   fold(c,thread,.2,-2.36,-.91,-.42,3.42,2.88,3.23)
   }
   c.restore()
  }
-
  function trunk(c,p,pal){
-  const [coat,dark,edge,,sash]=pal;
+  const [coat,dark,light,,sash]=pal;
   const {sx,sy,x,y,size}=p;
-  const r=4.25*size;
+  const r=4.32*size;
   contour(c,dark,sx-r,sy-1.5,sx+r,sy-1.5,x+r,y+1,x-r,y+1);
-  contour(c,coat,sx-r+.4,sy+1,sx+r-.5,sy,x+3.7,y,x-2.8,y);
-  line(c,thread,.96,sx-3,sy-1,sx+.5,sy+2,sx+3.4,sy-1);
-  for(let j=0;j<4;j++){
-   const z=.28+j*.18,px=lerp(sx,x,z),py=lerp(sy,y,z);
-   line(c,dark,.88,px-r+.4,py,px+r-.5,py-.55);
-   line(c,edge,.56,px-.2,py-.65,px+r-.8,py-1)
-  }
+  c.save();c.translate(sx,sy);c.transform(1,0,(x-sx)/(y-sy),1,0,0);
+  lamellae(c,pal,r-.12,y-sy-.11,5,-.28);
+  line(c,ink,1.09,-3.6,-1.34,.98,1.74,3.61,-1.33);
+  line(c,thread,.47,-3.6,-1.34,.98,1.74,3.61,-1.33);
+  fold(c,sash,.27,3.5,-1.15,3,1,1.49,1.42);c.restore();
   for(let s of [-1,1]){
-   const drift=-(p.walk?1.8:.75)*p.w-1;
-   contour(c,coat,x,y-1,x+r*s,y-1,x+s*(r+2)+drift,y+4.2,x+drift,y+5);
-   for(let j=0;j<3;j++){
-    const q=(j+1)*.26;
-    line(c,dark,.83,x+q*drift,y+q*6,x+(r+q*2)*s+drift*q,y+q*5-.5)
-   }
-   line(c,thread,.52,x+s*3,y,x+s*3+drift,y+3.2)
+   c.save();c.translate(x+s*r*.49,y-.31);
+   const swing=-(p.walk?1.61:.74)*p.w-.72;
+   c.transform(1,-s*.06,(s*.85+swing)/5,1,0,0);
+   lamellae(c,pal,r*.5,4.53+.4*s,3,.89);c.restore()
   }
-  line(c,ink,2.8,x-4.4,y,x+4.7,y-.35);
-  line(c,sash,1.47,x-4.4,y-.35,x+4.3,y-.6);
+  const silk=wash(c,0,y-1.45,0,y+.21,'#ae8763',sash,'#9a744d');
+  contour(c,silk,x-4.65,y-1.21,x+4.49,y-1.72,x+4.51,y-.19,x-4.53,y+.48);
+  fold(c,'#795c44',.2,x-4.1,y-.79,x+.76,y-.31,x+4.13,y-1.08);
   const tail=4*p.bend;
-  line(c,sash,1.07,x-4,y,x-8+tail*.6,y-1+p.b,x-12+tail,y-1.7+p.w*1.4)
+  for(let i of [-1,1]){
+   const v=y+1.7*p.w*i;
+   c.beginPath();c.moveTo(x-4,y-.96);c.bezierCurveTo(x-8,y+i,x-9+tail,v+i*2,x-14+tail,v+i);
+   c.lineTo(x-14.5+tail,v+i+.97);c.bezierCurveTo(x-9.6+tail,v+i*3,x-6,y+i+1,x-4,y+.55);
+   edge(c,sash,.22);
+   fold(c,'#a68464',.2,x-4.77,y,x-9+tail,v+2.5*i,x-13+tail,v+i+.3)
+  }
+  oval(c,thread,x-4.46,y,.74,.64)
  }
 
- // Elbows follow a two-segment bend, so the hands stay on the moving props.
+ // Draw the fingers in wrist space, then the cuff, sleeve folds and lacing.
  function arm(c,p,pal,hx,hy,near){
-  const [coat,dark,edge]=pal;
-  const ax=p.sx+(near?-2:2),ay=p.sy+1,dx=hx-ax,dy=hy-ay;
+  const [coat,dark,light]=pal;
+  const ax=p.sx+(near?-2.35:2.3),ay=p.sy+1,dx=hx-ax,dy=hy-ay;
   const span=Math.hypot(dx,dy)||1;
   const arc=Math.min(4.2,Math.sqrt(Math.max(0,30-span*span*.25)));
   const ex=ax+.5*dx-dy/span*arc,ey=ay+.5*dy+Math.abs(dx/span)*arc;
-  line(c,ink,3.6,ex,ey,hx,hy);line(c,'#e2c797',2.3,ex,ey,hx,hy);
-  line(c,dark,.95,ex,ey-.44,hx,hy-.54);
-  line(c,ink,5,ax,ay,ex,ey);line(c,coat,3.7,ax,ay,ex,ey);
-  line(c,edge,.85,ax,ay-1,ex,ey-1);
-  oval(c,ink,hx,hy,1.78,1.62);oval(c,skin,hx+.15,hy-.2,1.22,1.08);
+  const d=joint(c,ex,ey,hx,hy);
+  contour(c,wash(c,-1,0,1.7,0,dark,light,iron),-1.68,-.31,1.48,-.7,1.16,d-.36,-.93,d-.36);
+  for(let j of [-1,0,1])line(c,dark,.15,1.11*j,0,.68*j,d-1.09);
+  for(let u of [.28,.73])fold(c,thread,.21,-1.27,d*u,0,d*u+.43,1.19,d*u-.14);
+  c.translate(0,d);
+  c.beginPath();c.moveTo(-.96,-1.43);c.lineTo(.96,-1.15);
+  c.quadraticCurveTo(1.67,-.37,1.11,.82);c.lineTo(.47,1.25);c.lineTo(-.71,1.2);
+  c.quadraticCurveTo(-1.76,.71,-.96,-1.43);edge(c,skin,.23);
+  for(let j=-1;j<2;j++)line(c,'#8f5132',.16,-.48+.51*j,.18,.18+.51*j,1.03);
+  fold(c,'#754531',.23,.86,-.77,.02,.26,-.71,-.06);
+  c.restore();
+  const L=joint(c,ax,ay,ex,ey);
+  c.beginPath();c.moveTo(-1.84,-1);c.bezierCurveTo(-2.73,L*.41,-2.83,L,-2.02,L+.65);
+  c.lineTo(-2.34,L+1.21);c.quadraticCurveTo(-.56,L+2.21,1.96,L+.63);
+  c.lineTo(1.76,L-.3);c.lineTo(2.43,L-.96);c.lineTo(1.59,-1.17);
+  edge(c,wash(c,-2.41,0,2,0,dark,coat,light));
+  fold(c,dark,.34,-2,L+.4,-.47,L-1.51,1.84,L-1.37);
+  fold(c,light,.25,-1.59,L+.86,-.47,L-.93,1.84,L-.91);
+  fold(c,dark,.32,-2.22,L-1.31,-.4,L-.4,.99,L-1.68);
   if(near){
-   c.save();c.translate(ax,ay);c.rotate(Math.atan2(ey-ay,ex-ax)-1.56);
-   const r=p.role==='sword'?3.7:2.6;
-   contour(c,coat,-r,-1.9,r,-1.9,r+.4,3.3,-r-.4,3.3);
-   line(c,thread,.7,-r,-1.4,r,-1.4);
-   line(c,dark,.86,-r,.5,r,.5);line(c,dark,.86,-r,2.1,r,2.1);
-   for(let j of [-1,1])oval(c,thread,j*1.43,-.15,.5,.55);
-   c.restore()
+   c.translate(.03,-2);
+   lamellae(c,pal,p.role==='sword'?3.28:2.42,5.27,3,.64);
+   line(c,'#eed599',.27,-2.35,4.91,0,5.12,2.34,4.9)
   }
+  c.restore()
  }
-
  function quiver(c,p,pal){
   c.save();c.translate(p.sx-4,p.sy+1);c.rotate(-.32-.08*p.w);
   for(let j=-1;j<=1;j++){
-   const x=j*2,y=-12+Math.abs(j)*1.6;
-   line(c,ink,1,x,y+2,x,-2);
-   contour(c,cream,x-.7,y,x+.7,y-.6,x+.66,y+4,x,y+4.6,x-.68,y+4)
+   const x=j*1.6,y=-12+Math.abs(j)*1.6;
+   line(c,ink,.61,x,y+2,x,-2);
+   contour(c,cream,x-.63,y,x+.54,y-.51,x+.65,y+4,x,y+4.63,x-.56,y+4);
+   line(c,'#69513b',.21,x,y+.02,x,y+4.39);
+   for(let k=1;k<=3;k++)line(c,'#967a58',.16,x-.5,y+k-.32,x,y+k+.18,x+.46,y+k-.32)
   }
   contour(c,pal[1],-2.5,-4,2.5,-4,1.5,8,-2,8);
-  line(c,thread,.93,-2.5,-3,2.5,-3);
-  line(c,pal[0],1.2,-1.7,-1,.6,6);c.restore()
+  line(c,thread,.46,-2.5,-3,2.5,-3);c.restore()
  }
 
  // Each prop has a pivot, a silhouette angle, and a pair of animated hands.
@@ -264,12 +366,12 @@ const Infantry = (() => {
   switch(p.role){
    case 'bow': {
     const d=p.kneel?3:0;
-    line(c,cream,.84,-4,-17,-g.gap,0,-3,12-d);
-    for(const [w,color] of [[2.12,ink],[.85,'#ba6b37']]){
+    line(c,cream,.29,-4,-17,-g.gap,0,-3,12-d);
+    for(const [w,color] of [[1.37,ink],[.78,'#ae6238'],[.18,thread]]){
      c.beginPath();c.moveTo(-4,-17);c.bezierCurveTo(-5,-15,2,-13,0,0);
      c.quadraticCurveTo(.65,8,-3,12-d);c.strokeStyle=color;c.lineWidth=w;c.stroke()
     }
-    line(c,thread,1.26,0,-3,0,1.6);
+    for(let j=-5;j<=4;j++)line(c,thread,.22,-.54,j*.47,.58,j*.47-.35);
     if(p.action&&p.f<3){
      const tip=15-g.gap;
      line(c,ink,1.15,-g.gap-2,0,tip,0);
@@ -280,19 +382,19 @@ const Infantry = (() => {
    }
    case 'gun':
     contour(c,'#7e3822',-9,-.75,12,-.7,11,1,-4,1.2,-8,2.7);
-    line(c,iron,1.86,-6,-.83,20,-.83);line(c,'#afb3a9',.61,-5,-1.53,20,-1.53);
-    for(let x of [-4,4,11,18])line(c,thread,.89,x,-1.5,x,.42);
+    line(c,iron,1.47,-6,-.83,20,-.83);line(c,'#afb3a9',.29,-5,-1.53,20,-1.53);
+    for(let x of [-4,4,11,18])line(c,thread,.47,x,-1.5,x,.42);
     break;
    case 'spear':
-    line(c,ink,1.65,-18,0,23,0);line(c,'#bf8350',.61,-18,-.24,22,-.24);
+    line(c,ink,1.18,-18,0,23,0);line(c,'#bf8350',.31,-18,-.24,22,-.24);
     contour(c,'#89979a',20,0,22,-1.2,27,0,22,1.2);
     line(c,cream,.71,22,-.5,25,-.1);
-    line(c,'#b83a1c',2.14,17,0,20,0);break;
+    for(let j=0;j<7;j++)line(c,j%2?thread:wine,.38,17+j*.45,-.6,17.2+j*.45,.6);break;
    case 'sword':
-    line(c,ink,2.6,-3,0,4,0);line(c,thread,1.45,3,-2.3,3,2.3);
+    line(c,ink,1.64,-3,0,4,0);line(c,thread,.78,3,-2.3,3,2.3);
     c.beginPath();c.moveTo(4,-1.1);c.quadraticCurveTo(17,-.4,22,-2.6);
     c.quadraticCurveTo(20,1,4,1);c.fillStyle='#959d9e';c.fill();
-    c.strokeStyle=ink;c.lineWidth=.86;c.stroke();line(c,cream,.78,5,.2,15,.1,20,-1.1);
+    c.strokeStyle=ink;c.lineWidth=.28;c.stroke();line(c,cream,.43,5,.2,15,.1,20,-1.1);
   }
   c.restore()
  }
@@ -302,20 +404,33 @@ const Infantry = (() => {
   if(p.role==='drum'){
    const dx=sx+6,dy=sy+6;
    arm(c,p,pal,dx+6,dy-7-a*.45,false);
-   line(c,ink,1.62,dx+6,dy-6-a*.45,dx+1,dy-9-a);
-   line(c,cream,1.53,sx-1,sy,dx-5,dy+3);
-   oval(c,ink,dx,dy,7,6.2);oval(c,wine,dx,dy,6.4,5.6);
-   oval(c,ink,dx-1.45,dy,5.2,5.6);oval(c,'#ebcc94',dx-1.45,dy,4.7,5.1);
-   for(let j=0;j<10;j++)oval(c,ink,dx-1.45+4*cs(j*TAU/10),dy+4.5*sn(j*TAU/10),.47,.47);
-   oval(c,wine,dx-1.45,dy,1.7,1.7);
+   line(c,ink,1.03,dx+6,dy-6-a*.45,dx+1,dy-9-a);
+   line(c,thread,.58,dx+6,dy-6-a*.45,dx+1,dy-9-a);
+   line(c,cream,.86,sx-1,sy,dx-5,dy+3);
+   oval(c,ink,dx,dy,7,6.2);
+   oval(c,wash(c,dx,dy-6,dx,dy+6,'#b0632d',wine,'#66271e'),dx,dy,6.63,5.87);
+   for(let j=-2;j<=2;j++)line(c,thread,.2,dx+3,dy+(j-.4)*2,dx+5.9-.3*j*j,dy+j*2,dx+3,dy+(j+.5)*2);
+   oval(c,ink,dx-1.45,dy,5.38,5.91);
+   oval(c,wash(c,dx-7,dy-3,dx+3,dy+5,'#bd8d51','#f6ddb2','#bd8a52'),dx-1.45,dy,5.09,5.62);
+   for(let j=0;j<18;j++)oval(c,ink,dx-1.45+4.55*cs(j*TAU/18),dy+5.09*sn(j*TAU/18),.23,.23);
+   c.save();c.translate(dx-1.45,dy);
+   for(let j=0;j<3;j++){
+    c.rotate(TAU/3);oval(c,wine,0,-1.45,1.04,1.07);
+    c.beginPath();c.moveTo(-1,-1.7);c.quadraticCurveTo(.88,-4.09,2.74,-.4);
+    c.quadraticCurveTo(1,-2.41,.97,-1.21);c.fill()
+   }
+   c.restore();
    const hx=dx-5,hy=dy-5+a*.52;
    arm(c,p,pal,hx,hy,true);
-   line(c,ink,1.65,hx,hy,hx+4,hy-4.7+a*.8);line(c,thread,.77,hx,hy,hx+4,hy-4.7+a*.8)
+   line(c,ink,1.09,hx,hy,hx+4,hy-4.7+a*.8);line(c,thread,.56,hx,hy,hx+4,hy-4.7+a*.8)
   }else if(p.role==='runner'){
    arm(c,p,pal,sx+3+a*.6,sy+6,false);
    const hx=sx+4-a,hy=sy+3-Math.abs(a)*.33;
-   line(c,ink,3.65,hx-2,hy-2,hx+4,hy+1);
-   line(c,cream,2.53,hx-2,hy-2,hx+4,hy+1);line(c,wine,1.16,hx+2,hy-1,hx+1,hy+.65);
+   c.save();c.translate(hx,hy-.34);c.rotate(.44);
+   contour(c,wash(c,0,-1.56,0,1.36,'#d1a473',cream,'#be965b'),-3,-1.52,5,-1.52,5,1.42,-3,1.42);
+   oval(c,ink,5,0,.78,1.57);oval(c,cream,5,0,.56,1.29);oval(c,'#966f49',5,0,.23,.6);
+   for(const i of [1.2,1.65])line(c,wine,.27,i,-1.55,i,1.44);
+   line(c,wine,.23,1.47,1,2.72,2.46,3.65,2.06);c.restore();
    arm(c,p,pal,hx,hy,true)
   }else{
    arm(c,p,pal,3.5,sy+1-p.raise,false);
@@ -328,11 +443,12 @@ const Infantry = (() => {
   if(p.bend){c.translate(4*p.bend,-5*p.bend-3*sn(2*p.bend));c.rotate(-p.bend)}
   leg(c,p,pal,-1);leg(c,p,pal,1);
   if(p.role==='bow')quiver(c,p,pal);
+  const aide=p.role==='drum'||p.role==='runner'||p.role==='flag';
+  const g=aide?null:prop(p);
+  if(g)arm(c,p,pal,g.fx,g.fy,false);
   trunk(c,p,pal);head(c,p,pal);
-  if(p.role==='drum'||p.role==='runner'||p.role==='flag')support(c,p,pal);
+  if(aide)support(c,p,pal);
   else{
-   const g=prop(p);
-   arm(c,p,pal,g.fx,g.fy,false);
    gear(c,p,g);arm(c,p,pal,g.nx,g.ny,true)
   }
  }
@@ -340,15 +456,15 @@ const Infantry = (() => {
  // Each box holds [width, height, origin x]. Small support cels do not
  // reserve space for the reach or height of a long infantry attack.
  const boxes={
-  bow:[52,46,23],gun:[58,48,23],spear:[70,48,25],sword:[64,56,23],
-  flag:[36,42,18],runner:[44,42,18],drum:[42,42,18]
+  bow:[56,48,26],gun:[58,48,23],spear:[70,48,25],sword:[64,56,23],
+  flag:[40,44,21],runner:[47,44,21],drum:[45,44,21]
  };
  const fallen=[80,58,36];
  function draw(c,art,a,anim,pixel){
-  const id=colors[a.u.id],role=a.role,z=pixel?1:(art.detail||2);
+  const id=colors[a.u.id],role=a.role,z=art.detail||2;
   const [width,height,ox]=anim.state==='fall'?fallen:boxes[role],oy=height-5;
   const key='foot:'+ [role,id,anim.state,anim.variant,anim.frame,anim.frames,z].join(':');
-  const sprite=art.sheet(key,width*z,height*z,ctx=>{
+  const sprite=art.figure(key,width*z,height*z,pixel,ctx=>{
    ctx.scale(z,z);ctx.translate(ox,oy);
    paint(ctx,pose(role,anim),cloth[id])
   });

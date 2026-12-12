@@ -4,9 +4,10 @@ class Procession{
  constructor(battle){
   this.b=battle;this.t=battle.t;this.agents=[];this.units=[];this.match=0;
   this.hits=[];this.shots=[];this.r=seeded(16351);
+  this.lastMarch=battle.units.map(()=>-10);
   const r=this.r;
   for(const u of battle.units){
-   const group=[],sign=u.side||1;
+   const group=[];
    this.units.push(group);
    let front=0,back=0,flags=0;
    for(const [i,role] of u.troops.list.entries()){
@@ -22,15 +23,21 @@ class Procession{
     if(role==='drum'){depth=-82;dy=31}
     if(role==='runner'){depth=-12;dy=i===2?-35:35}
     if(!lord)depth+=(r()-.5)*17;
-    const pos=Terrain.snap({x:u.x-sign*depth,y:u.y+dy},true);
-    const a={u,i,key:this.agents.length,role,depth,dy,seed:r()*12,...pos,face:-sign,
-     rider,bearer,lord,ranged,melee,size:lord?1.25:.92+r()*.17,
+    const pos=Terrain.placeActor({x:u.x+u.facing*depth,y:u.y+dy},rider);
+    const a={u,i,key:this.agents.length,role,depth,dy,seed:r()*12,...pos,face:u.facing,
+     rider,bearer,lord,ranged,melee,size:lord?1.04:(rider?.66:.73)+r()*.105,
      variant:i===11?2:i===23?1:0,tint:u.id===10?8:(u.side===E?4:0)+(i+u.id)%4,
      cadence:.80+r()*.39,shock:0,reaction:0,vx:0,vy:0,charge:r(),foe:null,walk:r()*10,
      pace:0,life:1,flight:false,run:0,fall:false,stopAt:-10,turnAt:-10,bowAt:-10,
      volley:null,variantIndex:i,signalAt:-10,dispatch:null};
     group.push(a);this.agents.push(a);
    }
+  }
+  // Settle the initial spacing offscreen. A company that has not received a
+  // movement order should look the same immediately before and after the bell.
+  for(let i=0;i<5;i++){
+   const grid=new Map();
+   for(const a of this.agents)this.separate(a,grid,1/30);
   }
  }
  matchFighters(){
@@ -72,6 +79,7 @@ class Procession{
     const other=allies[a.i===2?0:1]||allies[0];
     a.dispatch=other?{x:other.x,y:other.y}:null;
    }else a.dispatch=null;
+   if(a.dispatch)a.dispatch=Terrain.placeActor(a.dispatch,false);
   }
   if(a.dispatch&&dist(a,a.dispatch)<7){a.dispatch=null;a.bowAt=this.t}
   if(this.t-a.bowAt<.75)return a;
@@ -160,9 +168,6 @@ class Procession{
    y=lerp(y,crossing.y+clamp(dy/75,-1,1)*width,blend);
    x+=blend*clamp(depth/85,-1,1)*facing*27;
   }
-  if(!a.lord&&!a.bearer&&!u.moving){
-   x+=sn(this.t*.52+a.seed)*6;y+=cs(this.t*.44+a.seed)*4;
-  }
   return {x:clamp(x,20,1480),y:clamp(y,56,612)};
  }
  move(a,goal,dt){
@@ -179,21 +184,24 @@ class Procession{
   a.vx=lerp(a.vx,(d?dx*speed/d:0)-push,blend);
   a.vy=lerp(a.vy,d?dy*speed/d:0,blend);
   const q={x:clamp(a.x+a.vx*dt,20,1480),y:clamp(a.y+a.vy*dt,56,612)};
-  if(Terrain.clear(a,q)){a.x=q.x;a.y=q.y}
-  else{a.vx=0;a.vy=0}
+  const pos=Terrain.moveActor(a,q);
+  if(pos===a){a.vx=0;a.vy=0}
+  else{a.x=pos.x;a.y=pos.y}
  }
  separate(a,grid,dt){
   const gx=Math.floor(a.x/40),gy=Math.floor(a.y/40);
   for(let j=gy-1;j<=gy+1;j++)for(let i=gx-1;i<=gx+1;i++){
    const list=grid.get(j*100+i);if(!list)continue;
    for(const b of list){
+    if(a.standing&&b.standing)continue;
     const dx=a.x-b.x,dy=(a.y-b.y)*1.5,dd=dx*dx+dy*dy;
     const req=(a.rider?19:10.5)+(b.rider?19:10.5);
     if(dd>=req*req||dd<.0001)continue;
     const q=Math.sqrt(dd),p=(req-q)/q*Math.min(.42,dt*10);
     for(const [m,s] of [[a,1],[b,-1]]){
+     if(m.standing)continue;
      const to={x:clamp(m.x+s*dx*p,20,1480),y:clamp(m.y+s*dy*p*.67,56,612)};
-     if(Terrain.clear(m,to)){m.x=to.x;m.y=to.y}
+     const pos=Terrain.moveActor(m,to);m.x=pos.x;m.y=pos.y;
     }
    }
   }
@@ -203,6 +211,8 @@ class Procession{
   this.t=this.b.t;this.match-=dt;
   if(this.match<=0){this.match=.32;this.matchFighters()}
   const t=this.t,grid=new Map();
+  for(const u of this.b.units)if(u.moving||u.contact)this.lastMarch[u.id]=t;
+  for(const a of this.agents){a.prevX=a.x;a.prevY=a.y}
   for(const a of this.agents){
    if(!a.life)continue;
    const {u,i}=a,n=this.units[u.id].length;
@@ -213,14 +223,26 @@ class Procession{
    if(a.flight){a.run+=dt;a.life=clamp(1-(a.run-(a.fall?3:4))*.5,0,1)}
    a.shock=Math.max(0,a.shock-dt*2.8);
    if(!a.flight)this.volleys(a);
-   const before=a.face,pace=a.pace;
-   const goal=this.destination(a,dt);
-   this.move(a,goal,dt);
+   const before=a.face,goal=this.destination(a,dt);
+   // Let the rear ranks catch up after a march. Once in place, hold their
+   // ground even if a messenger or another company passes through the file.
+   const errand=a.role==='runner'&&(a.dispatch||a.bowAt>=0&&dist(a,goal)>4);
+   a.standing=!a.flight&&!a.fighting&&!errand&&t-this.lastMarch[u.id]>1.25&&dist(a,u)<150;
+   if(a.standing){
+    a.vx=a.vy=0;
+    if(!a.volley)a.face=u.facing;
+   }else this.move(a,goal,dt);
    if(before!==a.face)a.turnAt=t;
-   a.pace=Math.hypot(a.vx,a.vy);
-   if(pace>9&&a.pace<=9)a.stopAt=t;
-   a.walk+=dt*a.pace/(a.rider?40:25);
    if(!a.flight)this.separate(a,grid,dt);
+  }
+  // Later neighbours can push an actor back. Only the final displacement
+  // advances the gait, hoof sounds and dust, never the attempted velocity.
+  for(const a of this.agents){
+   if(!a.life)continue;
+   const d=Math.hypot(a.x-a.prevX,a.y-a.prevY),pace=a.pace;
+   a.pace=d/dt;
+   if(pace>9&&a.pace<=9)a.stopAt=t;
+   a.walk+=d/(a.rider?40:25);
   }
   this.hits=this.hits.filter(h=>t-h.time<.48);
   this.shots=this.shots.filter(h=>t-h.impact<.5);

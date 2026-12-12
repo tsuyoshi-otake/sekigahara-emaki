@@ -14,6 +14,30 @@
  assert.equal(b.order(b.me,'attack',b.units[10]),false);
  assert.equal(b.order(b.me,'unknown'),false);
 
+ // Settled ranks keep their footing, both before and after a march.
+ {
+  const test=new Battle(E,1),scene=new Procession(test),ii=test.units[1];
+  for(const u of test.units)u.order='guard';
+  const tick=()=>{test.tick(dt);scene.update(dt)};
+  function stationary(actors){
+   const initial=actors.map(a=>({a,x:a.x,y:a.y,walk:a.walk}));
+   for(let i=0;i<90;i++){
+    tick();
+    for(const {a,x,y,walk} of initial){
+     assert(a.x===x&&a.y===y&&a.walk===walk&&a.pace===0,'drifting guard '+a.key);
+     assert(!['walk','run'].includes(Motion.pose(a,scene.t).state),'walking guard '+a.key);
+    }
+   }
+  }
+  stationary(scene.agents.filter(a=>a.role!=='runner'));
+  const riders=scene.units[ii.id].filter(a=>a.rider),start=riders[0].x;
+  assert(test.order(ii,'move',{x:990,y:330}));
+  for(let i=0;i<300&&ii.order==='move';i++)tick();
+  assert(ii.order==='guard'&&riders[0].x>start+40);
+  for(let i=0;i<60;i++)tick(); // Let the rear ranks catch up.
+  stationary(riders);
+ }
+
  // Crossing a bridge in opposite directions should not lock two allied companies.
  for(const y of [210,214,218]){
   const swap=new Battle(E,1);
@@ -92,6 +116,7 @@
   for(const a of s.agents){
    if(!a.life)continue;
    assert(Terrain.passable(a),'sprite on barrier '+a.key);
+   assert(Terrain.clearOfTrees(a,a.rider),'sprite on trunk '+a.key);
    const m=Motion.pose(a,s.t);
    assert(Number.isInteger(m.frame)&&m.frame>=0&&m.frame<m.frames);
    if(a.lord&&m.state==='signal')signals.add(a.u.id);

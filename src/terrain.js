@@ -26,6 +26,16 @@ const Terrain=(()=>{
  const decks=crossings.map(({kind,x,y,halfWidth:w,halfHeight:h})=>
   polygon(kind,[[x-w,y-h],[x+w,y-h],[x+w,y+h],[x-w,y+h]]));
  const features=[...forests,hill,water,...decks,...fences,...rocks];
+ // Fixed ground contacts for the landscape in either orientation. Trunks
+ // affect individual retainers, never a whole company's path or combat.
+ const trees=points([
+  [235,180],[268,193],[302,197],[162,201],[198,208],[119,235],[232,235],
+  [290,248],[153,251],[179,275],[224,289],[446,188],[488,188],[435,222],
+  [509,229],[468,231],[424,256],[487,273],[1264,173],[1228,193],[1162,207],
+  [1268,214],[1109,221],[1198,223],[1297,236],[1244,252],[1159,262],[1118,268],
+  [1215,278],[870,571],[620,592],[892,598],[616,566],[846,605],[657,572],
+  [872,590],[670,58],[749,101]
+ ]);
 
  // All collision regions are convex, including the water strips between two bends.
  // Clip every strip at the decks so an entire segment, not just its endpoints,
@@ -191,20 +201,89 @@ const Terrain=(()=>{
   return path;
  }
  function route(a,b,mounted=false){return find(a,snap(b),mounted?1:0)}
+
+ // Index a trunk in every cell from which an ordinary movement or crowd
+ // correction can reach it. Longer displacements still test the full segment.
+ const bins=[],cell=40,columns=Math.ceil(1500/cell),stride=13;
+ const radius=rider=>rider?9:6.5,padding=radius(true)+stride;
+ const nearby=p=>bins[Math.floor(p.y/cell)*columns+Math.floor(p.x/cell)];
+ for(const t of trees){
+  for(let y=Math.floor((t.y-padding)/cell);y<=Math.floor((t.y+padding)/cell);y++)
+   for(let x=Math.floor((t.x-padding)/cell);x<=Math.floor((t.x+padding)/cell);x++)
+    (bins[y*columns+x]??=[]).push(t);
+ }
+ function trunk(p,rider){
+  const list=nearby(p);
+  if(!list)return null;
+  const rr=radius(rider)**2;
+  for(const t of list)if((t.x-p.x)**2+(t.y-p.y)**2<rr)return t;
+  return null;
+ }
+ function clearOfTrees(p,rider=false){return !trunk(p,rider)}
+ function placeActor(p,rider=false){
+  const q=snap(p,true),t=trunk(q,rider);
+  if(!t)return q;
+  const angle=Math.atan2(q.y-t.y,q.x-t.x),r=radius(rider)+.05;
+  // Project outwards, trying adjacent directions at a bank or map edge.
+  for(const i of [0,1,-1,2,-2,3,-3,4]){
+   const a=angle+i*Math.PI/4;
+   const pos=pt(t.x+r*Math.cos(a),t.y+r*Math.sin(a));
+   if(pos.y>=56&&pos.y<=612&&passable(pos)&&clearOfTrees(pos,rider))return pos;
+  }
+  return q;
+ }
+ function hitTree(a,q){
+  const dx=q.x-a.x,dy=q.y-a.y,d2=dx*dx+dy*dy;
+  const list=d2>stride*stride?trees:nearby(a);
+  if(!list||!d2)return null;
+  let hit=null,first=Infinity;
+  const rr=radius(a.rider)**2;
+  for(const t of list){
+   const x=t.x-a.x,y=t.y-a.y,f=clamp((x*dx+y*dy)/d2,0,1);
+   if(f<first&&(x-f*dx)**2+(y-f*dy)**2<rr){hit=t;first=f}
+  }
+  return hit;
+ }
+ function moveActor(a,q){
+  if(a.x===q.x&&a.y===q.y||!clear(a,q))return a;
+  const t=hitTree(a,q);
+  if(!t)return q;
+  // Slide around the trunk without increasing step length. Pick a stable
+  // side on a head-on approach and check the other side if the bank blocks it.
+  const x=a.x-t.x,y=a.y-t.y,dx=q.x-a.x,dy=q.y-a.y;
+  const cross=x*dy-y*dx;
+  let side=Math.abs(cross)<1e-6?(a.key%2?1:-1):Math.sign(cross);
+  // Prefer the open side when approaching a trunk beside a map edge or bank.
+  const r=radius(a.rider);
+  if(x*dx<0&&t.y-r<=60)side=Math.sign(x);
+  if(Math.abs(dx)>Math.abs(dy)&&x*dx<0&&t.y+r>=608)side=-Math.sign(x);
+  if(y*dy<0&&!passable(pt(t.x-r-4,t.y)))side=-Math.sign(y);
+  const k=Math.min(stride,Math.hypot(dx,dy))/Math.hypot(x,y);
+  for(const sign of [side,-side]){
+   const pos=pt(a.x-sign*k*y,a.y+sign*k*x);
+   if(pos.y>=56&&pos.y<=612&&clear(a,pos)&&!hitTree(a,pos))return pos;
+  }
+  return a;
+ }
  const cache=new WeakMap();
  function step(a,goal,mounted=false){
-  if(clear(a,goal))return goal;
+  if(a===goal)return a;
+  if(!clearOfTrees(goal,mounted))goal=placeActor(goal,mounted);
   const last=cache.get(a);
   if(last&&last.mounted===mounted&&dist(last.goal,goal)<16){
-   while(last.path.length>1&&clear(a,last.path[1]))last.path.shift();
+   // Keep the current bend while sliding around a trunk. Switching to a
+   // distant shortcut every other frame can send the actor back and forth.
+   while(last.path.length>1&&dist(a,last.path[0])<10&&clear(a,last.path[1]))last.path.shift();
    const next=last.path[0];
-   if(dist(a,next)>1&&clear(a,next))return next;
+   if(last.path.length>1&&dist(a,next)>1&&clear(a,next))return next;
   }
+  if(clear(a,goal))return goal;
   const b=snap(goal,true);
   if(clear(a,b))return b;
   const path=find(a,b,mounted?1:0);
   cache.set(a,{goal:pt(goal.x,goal.y),path,mounted});
   return path[0];
  }
- return {features,river,crossings,kind,passable,clear,visible,speed,snap,route,step};
+ return {features,river,crossings,kind,passable,clear,visible,speed,snap,route,step,
+  trees,placeActor,moveActor,clearOfTrees};
 })();

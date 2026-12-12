@@ -7,7 +7,7 @@ const files=scripts.slice(0,scripts.indexOf('src/draw.js'));
 const source=files.map(read).join('\n');
 if(process.argv.includes('--render')){
  const {createCanvas,loadImage}=require('@napi-rs/canvas');
- const keys=['silk','field','ashigaru','horses'];
+ const keys=['silk','field'];
  Promise.all(keys.map(k=>loadImage(path.join(__dirname,'../assets',k+'.webp')))).then(images=>{
   const art=Object.fromEntries(keys.map((key,i)=>[key,images[i]]));
   Function('require','images','createCanvas',source+'\n'+read('tests/render.js'))(require,art,createCanvas);

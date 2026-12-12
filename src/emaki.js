@@ -14,7 +14,7 @@ const ink='#251e1d',cream='#f5e8c9',wine='#ae3122',steel='#385970',ocher='#c9944
 // Cloth, crest and edge colors for each of the eleven contingents.
 const silks=[
  ['#eee8d7','#202c36','#222831'],['#b4291f','#f5dab0','#e3b354'],['#e5dcc2','#282427','#363337'],['#254f72','#f7f2d9','#fdf1cd'],['#352e2b','#f7ebca','#b29967'],
- ['#e7dfc6','#26211d','#a22618'],['#91251e','#f4e4c0','#f7d7ac'],['#dbd3ae','#92201b','#aa2715'],['#346789','#f6edcf','#efe2c5'],['#ede6d6','#25242a','#242330'],['#d3a34d','#322823','#543118']];
+ ['#e7dfc6','#26211d','#a22618'],['#91251e','#f4e4c0','#f7d7ac'],['#47687e','#eee4c9','#c2c6b8'],['#346789','#f6edcf','#efe2c5'],['#e9dec8','#302e31','#242330'],['#d3a34d','#322823','#543118']];
 function mon(c,id,x,y,r,fg,bg){
  c.save();c.translate(x,y);c.scale(r,r);c.fillStyle=fg;c.strokeStyle=fg;c.lineWidth=.14;
  const circle=(x,y,r)=>oval(c,fg,x,y,r,r);
@@ -30,7 +30,13 @@ function mon(c,id,x,y,r,fg,bg){
  else if(id===8){for(let i=-1;i<=1;i++)circle(i*.6,0,.245);circle(0,-.6,.25);circle(0,.6,.25)}
  else if(id===2){poly(c,fg,-1,0,0,-1,1,0,0,1);poly(c,bg,-.57,0,0,-.57,.57,0,0,.57)}
  else if(id===4){c.beginPath();c.arc(0,0,.9,0,TAU);c.stroke();for(let i=-1;i<=1;i++)line(c,fg,.14,-.6,i*.4,.6,i*.4)}
- else if(id===7){circle(0,0,.9);oval(c,bg,0,0,.62,.62);circle(0,0,.36)}
+ else if(id===7){
+  for(let j=0;j<3;j++){
+   c.rotate(TAU/3);
+   oval(c,fg,0,-.54,.23,.41);oval(c,bg,0,-.56,.084,.26);
+   line(c,fg,.1,0,-.22,.2,.1)
+  }
+ }
  else circle(0,0,.78);
  c.restore()
 }
@@ -39,7 +45,22 @@ class Workshop{
   this.img=images;this.make=create;this.cache=new Map();
   this.dust=[];this.rng=seeded(3146);
   for(let i=0;i<6;i++)this.dust.push(this.smoke(i));
-  this.cacheBytes=0;this.limit=52*1024*1024
+  this.cacheBytes=0;this.limit=52*1024*1024;
+  // Two small, stationary pigment tiles. Only newly painted cels incur a
+  // compositing pass. The grain never advances when the animation ticks.
+  this.weave=[false,true].map(silk=>{
+   const tile=this.make(96,96),ctx=tile.getContext('2d'),r=seeded(1610);
+   ctx.fillStyle=silk?'#c9b39422':'#cd94470a';ctx.fillRect(0,0,96,96);
+   for(let i=0;i<3456;i++){
+    ctx.fillStyle=i%2?'#fff7cd30':'#46382b25';
+    ctx.fillRect(r()*96,r()*96,.65+r()*1.55,.5+r())
+   }
+   for(let i=0;i<96;i++){
+    ctx.fillStyle=i%2?'#66311b16':'#feffec22';
+    ctx.fillRect(i,r()*96,.5,4+r()*10)
+   }
+   return tile
+  })
  }
  sheet(key,w,h,paint){
   const old=this.cache.get(key);
@@ -53,33 +74,48 @@ class Workshop{
   }
   return can
  }
- // Small, separately painted cels are sampled onto the textile's visible pixel grid.
- cel(horse,row,pose,pixel){
-  const src=horse?this.img.horses:this.img.ashigaru;
-  const H=horse?280.5:313.5,W=src.width/4;
-  const w=pixel?(horse?65:42):Math.floor(W),h=pixel?(horse?52:42):Math.floor(H);
-  return this.sheet('s'+[horse,row,pose,pixel],w,h,c=>{
-   c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
-   c.drawImage(src,Math.round(pose*W),Math.round(row*H),Math.floor(W),Math.floor(H),0,0,w,h);
-   if(pixel){
-    const d=c.getImageData(0,0,w,h),p=d.data;
-    for(let k=0;k<p.length;k+=4){
-     if(p[k+3]<87)p[k+3]=0;
-     else{
-       let f=p[k+3]<158?.62:1;
-       p[k+3]=248;
-       for(let j=0;j<3;j++)p[k+j]=Math.round(((p[k+j]-110)*1.14+108)*f/16)*16
-     }
+ figure(key,w,h,pixel,paint){
+  // Sample the smaller silk sprites on a common square grid. The gallery
+  // keeps their original brushwork so the individual cords remain visible.
+  const step=pixel&&!this.detail?2:1;
+  return this.sheet((pixel?'silk/':'gold/')+key,w/step,h/step,c=>{
+   if(step>1){
+    if(!this.work||this.work.width<w||this.work.height<h)
+     this.work=this.make(Math.max(w,176),Math.max(h,180));
+    const work=this.work,g=work.getContext('2d');
+    g.clearRect(0,0,w,h);g.save();paint(g);g.restore();
+    const x=w/step,y=h/step;
+    if(!this.mini||this.mini.canvas.width<x||this.mini.canvas.height<y)
+     this.mini=this.make(work.width/step,work.height/step).getContext('2d',{willReadFrequently:true});
+    const d=this.mini;
+    d.clearRect(0,0,x,y);
+    d.drawImage(work,0,0,w,h,0,0,x,y);
+    const data=d.getImageData(0,0,x,y),rgba=data.data;
+    for(let i=0;i<rgba.length;i+=4){
+     const a=rgba[i+3];
+     if(a<42){rgba[i+3]=0;continue}
+     // Bind the translucent edge to an ink shade. Keep thin crests and cords.
+     const f=a<143?.76:1;
+     rgba[i+3]=Math.min(255,2*a);
+     for(let j=0;j<3;j++)rgba[i+j]=Math.round(((rgba[i+j]-109)*1.18+108)*f/12)*12
     }
-    c.putImageData(d,0,0)
-   }
+    c.putImageData(data,0,0)
+   }else{c.save();paint(c);c.restore()}
+   c.globalAlpha=step===2?.52:1;
+   c.globalCompositeOperation='source-atop';
+   c.fillStyle=c.createPattern(this.weave[+pixel],'repeat');
+   c.fillRect(0,0,w/step,h/step)
   })
  }
  banner(id,step,variant,pixel){
-  const z=pixel?1:3;
-  return this.sheet('b'+[id,step,variant,pixel],51*z,90*z,c=>{
+  const z=this.detail||2;
+  return this.figure('b'+[id,step,variant,z],51*z,90*z,pixel,c=>{
    c.scale(z,z);c.translate(32,88);
-   let [bg,fg,edge]=silks[id];if(variant===1)[bg,fg]=[fg,bg];if(variant===2){bg=cream;fg=id<5?steel:wine}
+   let [bg,fg,edge]=silks[id];
+   if(id!==7&&id!==9){
+    if(variant===1)[bg,fg]=[fg,bg];
+    if(variant===2){bg=cream;fg=id<5?steel:wine}
+   }
    const wave=step*TAU/10;
    let r=(j)=>-j*(variant===2?.18:.074)+sn(j*.077+wave)*j*.022;
    line(c,ink,1.35,0,0,r(43),-43,r(82),-82);
@@ -89,18 +125,24 @@ class Workshop{
    for(let i=26;i<79;i+=2){
     let a=pt(0,i),b=pt(1,i),d=pt(1,i+2.3),e=pt(0,i+2.3);
     let col=bg;
-    if(id===9&&variant===0)col=i<41?fg:bg;
     if(id===2&&i<48&&Math.floor(i/7)%2)col=fg;
     if(id===4&&i<44)col=fg;
     poly(c,col,...a,...b,...d,...e);
-    line(c,'rgba(43,30,16,.5)',.65,...b,...d)
+    if(id===9&&i<60){
+     // Diagonal two-tone sashimono. Follow each fold of the moving cloth.
+     const split=y=>clamp((y-30)/30,0,1);
+     poly(c,fg,...a,...pt(1-split(i),i),...pt(1-split(i+2.3),i+2.3),...e)
+    }
+    const fold=sn(i*.154+wave);
+    poly(c,fold>0?'rgba(255,246,200,'+.12*fold+')':'rgba(45,29,28,'+(-.16*fold)+')',...a,...b,...d,...e);
+    line(c,'rgba(43,30,16,.5)',.55,...b,...d)
    }
    line(c,edge,.9,...pt(0,28),...pt(1,28));
    let t=pt(.5,68);mon(c,id,t[0],t[1],6.1,fg,bg);
    if(id===5&&!variant){
     c.font='bold 7px Sen,"Noto Serif CJK JP",serif';c.fillStyle=fg;c.textAlign='center';
     for(let j=0;j<3;j++){let p=pt(.5,56-j*9);c.fillText(['大一','大万','大吉'][j],p[0],p[1]+3)}
-   }else if(id===3||id===8||id===10||variant===1){let p=pt(.5,47);mon(c,id,p[0],p[1],5.2,fg,bg)}
+   }else if(id===3||id===8||id===10||(variant===1&&id!==9)){let p=pt(.5,47);mon(c,id,p[0],p[1],5.2,fg,bg)}
    for(let j=0;j<5;j++)line(c,ink,.68,...pt(0,34+j*10),r(34+j*10)+.6,-34-j*10)
   })
  }
@@ -113,20 +155,35 @@ class Workshop{
    a.fillRect(67+x*63,27+y*24,1+rand()*3,1+rand()*2)
   }return c
  }
- curtain(id){
-  return this.sheet('camp'+id,530,202,c=>{
+ curtain(id,pixel){
+  return this.sheet('camp'+id+pixel,530,202,c=>{
    c.scale(2,2);c.translate(132,64);
-   const [bg,fg]=silks[id];
-   for(let j=0;j<6;j++){
-    let x=-113+j*38,y=j<3?Math.abs(j-2)*6:4*(j-2),dy=j<2?-6:4;
-    line(c,ink,1.4,x,y+24,x,y-38);
-    poly(c,bg,x,y-33,x+38,y+dy-33,x+38,y+dy+15,x,y+15);
-    line(c,'#6e5844',.85,x,y-34,x+19,y+dy*.5-31,x+38,y+dy-34);
-    line(c,'#897354',.65,x,y+14,x+39,y+dy+14);
-    mon(c,id,x+19,y+dy*.5-10,13.3,fg,bg);
-    line(c,'rgba(99,80,58,.20)',.94,x+4,y-31,x+5.5,y+13)
+   const [bg,fg]=silks[id],knot='#725138',y=[12,6,0,4,8,12,16];
+   for(let j=0;j<7;j++){
+    const x=-114+j*38;
+    line(c,ink,1.4,x,y[j]+20,x,y[j]-38);
+    line(c,'#a4764d',.54,x-.32,y[j]+19,x-.32,y[j]-37);
+    oval(c,'#a98652',x,y[j]-38,1,1);
+    if(j===6)break;
+    c.save();c.translate(x,y[j]);c.transform(1,(y[j+1]-y[j])/38,0,1,0,0);
+    c.beginPath();c.moveTo(.6,-33);c.quadraticCurveTo(19,-28,37.5,-33);
+    c.lineTo(37,12);c.quadraticCurveTo(18,16,1,12);c.closePath();
+    c.fillStyle=bg;c.fill();c.strokeStyle=knot;c.lineWidth=.55;c.stroke();
+    const folds=c.createLinearGradient(0,0,38,0);
+    for(const [t,col] of [[0,'#361e1870'],[.08,'#5a382839'],[.15,'#fffbdb28'],
+       [.22,'#4d311922'],[.46,'#fffee722'],[.78,'#633a2618'],[.89,'#fff7d424'],[1,'#432d1c62']])
+     folds.addColorStop(t,col);
+    c.fillStyle=folds;c.fill();
+    c.save();c.globalAlpha=.84;mon(c,id,19,-9,11.4,fg,bg);c.restore();
+    for(const edge of [-32,11.1]){
+     c.beginPath();c.moveTo(1,edge);c.quadraticCurveTo(19,edge+4.5,37,edge);
+     c.lineWidth=.7;c.strokeStyle='#89694f91';c.stroke()
+    }
+    for(const t of [-33,9])line(c,knot,.8,-1,t,2,t+.8,0,t+1.5);
+    c.restore()
    }
-   line(c,ink,1.25,115,27,115,-19)
+   c.globalCompositeOperation='source-atop';
+   c.fillStyle=c.createPattern(this.weave[+pixel],'repeat');c.fillRect(-125,-45,250,90)
   })
  }
 }
@@ -201,12 +258,12 @@ class Panorama{
   // A rear guard and each lord's curtain enclosures. The runners use separate paths.
   for(let [id,x,y,z] of [[5,145,297,1],[0,1351,300,1],[9,282,76,.64],[3,1189,82,.65],[10,756,568,.64]]){
    this.press.push({x,y,id,z});
-   for(let j=0;j<15;j++)this.retainers.push({x:x+(j%8-3.55)*26*z+(r()-.5)*13,y:y+z*(r()*16+Math.floor(j/8)*19-5),
-    id,z:z*.86,seed:r()*7,flag:j===0||j===7||j===2||j===5,side:id<5?1:-1})
+   for(let j=0;j<15;j++)this.retainers.push({x:x+(j%8-3.55)*26*z+(r()-.5)*13,y:y+z*(r()*14+Math.floor(j/8)*19+10),
+    id,z:z*.67,seed:r()*7,flag:j===0||j===7,side:id<5?1:-1})
   }
-  for(let j=0;j<55;j++){
-   let right=j>26,x=right?1240+(j-27)*8.9:28+j*10;
-   this.retainers.push({x,y:476+sn(j*.29)*12+r()*16,id:right?4:8,side:right?1:-1,z:.7+r()*.1,seed:r()*8,flag:j%4===0})
+  for(let j=0;j<38;j++){
+   let right=j>=19,x=right?1230+(j-19)*13:38+j*14;
+   this.retainers.push({x,y:476+sn(j*.29)*12+r()*16,id:right?4:8,side:right?1:-1,z:.64+r()*.1,seed:r()*8,flag:j%6===0})
   }
   this.leaves=Array.from({length:60},()=>[r(),r(),r(),r()])
  }
@@ -214,19 +271,22 @@ class Panorama{
   let {w,h,unit,point,ox,oy,pw,ph}=v;
   const art=this.art, deck=[],trails=[],tm=s.t;
   c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='medium';
-  c.drawImage(pixel?art.img.silk:art.img.field,ox,oy,pw,ph);
-  drawLandscape(c,v,art,pixel,tm);
-  c.imageSmoothingEnabled=!pixel;
+  const paper=paintedBounds(v,pixel);
+  c.drawImage(pixel?art.img.silk:art.img.field,paper.ox,oy,paper.pw,ph);
+  drawLandscape(c,v,art,pixel,tm,deck);
+  queueBorderTrees(art,pixel,paper,deck);
+  c.imageSmoothingEnabled=!pixel||unit<1.65;
   let visible=(p,r)=>p.x>-r&&p.x<w+r&&p.y>-r&&p.y<h+r;
   if(!v.rotated){
    for(let camp of this.press){
     let p=point(camp),k=unit*camp.z;
     if(!visible(p,168*k))continue;
-    let panel=art.curtain(camp.id);c.drawImage(panel,p.x-131*k,p.y-61*k,265*k,101*k)
+    const panel=art.curtain(camp.id,pixel);
+    deck.push({p,kind:'curtain',scenery:ctx=>ctx.drawImage(panel,p.x-131*k,p.y-84*k,265*k,101*k)})
    }
    for(let a of this.retainers){
-    let x=a.x+sn(a.seed+t*.65)*3,y=a.y+cs(a.seed+t*.32)*2,p=point({x,y});
-    if(!visible(p,unit*85)||!Terrain.passable({x,y}))continue;
+    const p=point(a);
+    if(!visible(p,unit*85)||!Terrain.passable(a)||!Terrain.clearOfTrees(a,!a.flag&&a.seed<.64))continue;
     deck.push({p,k:unit*a.z,guard:a})
    }
   }
@@ -253,35 +313,33 @@ class Panorama{
     }
     continue
    }
-   let ww=(36+q*42)*k; c.globalAlpha=.52*(1-q);
+   let ww=(36+q*42)*k; c.globalAlpha=.47*(1-q);
    c.drawImage(art.dust[a.key%6],p.x-ww*.5-a.face*q*27*k,p.y-(10+q*13)*k,ww,ww*.44)
   }
   c.globalAlpha=1;
   deck.sort((a,b)=>a.p.y-b.p.y);this.hitboxes=[];
-  for(let {p,k,a,guard} of deck){
+  for(let {p,k,a,guard,scenery} of deck){
+   if(scenery){scenery(c);continue}
    if(guard){
     let {id,side,seed,flag}=guard;
     c.save();c.translate(p.x,p.y);c.scale(-side*k,k);
     if(flag)c.drawImage(art.banner(id,Math.floor(t*3+seed)%10,0,pixel),-23,-75,44,78);
-    if(flag)drawInfantry(c,art,{role:'flag',u:guard},{state:'idle',variant:0,frames:4,frame:Math.floor(t*2+seed)%4},pixel);
-    else{
-     // Keep the original painted figures as attendants at the camps.
-     const mounted=seed<.65,row=(side===1?2:0)+(mounted||seed>4?1:0);
-     const tile=art.cel(mounted,row,0,pixel);
-     if(mounted)c.drawImage(tile,-29,-43,55,44);
-     else c.drawImage(tile,-15,-31+sn(t*2+seed)*.8,35,35)
-    }
+    const role=flag?'flag':seed<.64?'horse':seed<4?'spear':'bow';
+    const rider=role==='horse',frames=rider?6:4;
+    const anim={state:'idle',variant:0,frames,frame:Math.floor(t*2+seed)%frames};
+    const draw=rider?drawRider:drawInfantry;
+    draw(c,art,{role,u:guard,i:1},anim,pixel);
     c.restore();continue
    }
    let face=a.face,u=a.u;
    if(v.rotated){
     const target=a.foe||s.b.units[a.volley?.target]||s.b.units[u.engaged];
-    face=(target&&target.hp!==0?Math.sign(target.y-a.y):Math.abs(a.vy)>4?Math.sign(a.vy):0)||face;
+    face=(target&&target.hp!==0?Math.sign(target.y-a.y):a.pace>9&&Math.abs(a.vy)>4?Math.sign(a.vy):0)||face;
    }
    if(!a.flight)this.hitboxes.push([a.u.id,p.x,p.y,k,a.rider?27:10,a.bearer?74:a.rider?47:24]);
    c.save();c.translate(Math.round(p.x),Math.round(p.y));c.scale(k*face,k);
    if(a.life!==1)c.globalAlpha=a.life;
-   if(!a.fall)oval(c,'rgba(75,45,23,.19)',0,0,a.rider?22:8,a.rider?3:1.5);
+   if(!a.fall)oval(c,'rgba(75,45,23,.16)',0,0,a.rider?22:8,a.rider?3:1.5);
    const anim=Motion.pose(a,tm||t);
    if(a.bearer){
     const cloth=art.banner(u.id,Math.floor(tm*5+a.seed)%10,a.variant,pixel);
@@ -308,9 +366,9 @@ class Panorama{
   for(let item of s.hits){
    let p=point(item),f=(tm-item.time)/.65;
    if(!visible(p,60*unit))continue;
-   c.save();c.globalAlpha=.77*(1-f);
+   c.save();c.globalAlpha=.56*(1-f);
    c.drawImage(art.dust[item.seed%6],p.x-(23+14*f)*unit,p.y-(7+16*f)*unit,(42+28*f)*unit,22*unit);
-   if(f<.46)for(let j=0;j<6;j++){
+   if(f<.36)for(let j=0;j<4;j++){
     let angle=j*2.4+item.seed,r=unit*(1+28*f);
     c.fillStyle=j%2?'#fff7cc':'#eba337';
     c.fillRect(p.x+r*cs(angle),p.y+sn(angle)*r,unit*2.1,unit*1.46)

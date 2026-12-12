@@ -362,7 +362,7 @@ function loop(now){
  requestAnimationFrame(loop)
 }
 async function ready(){
- const images={};for(const k of ['silk','field','ashigaru','horses'])images[k]=$('asset-'+k);
+ const images={};for(const k of ['silk','field'])images[k]=$('asset-'+k);
  await Promise.all(Object.values(images).map(a=>a.decode()));
  art=new Workshop(images,makeCanvas);painter=new Panorama(art);
  setToggle();titleScreen();requestAnimationFrame(loop)
