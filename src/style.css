@@ -22,7 +22,20 @@ header{padding:0 clamp(18px,2.4vw,54px);border-bottom:2px solid var(--gold);box-
 .clock{position:relative;display:grid;justify-items:center;gap:4px;place-content:center;line-height:1;width:15%;height:90%;color:var(--light);font: bold clamp(22px,1.9vw,34px)/1 Georgia,serif;font-variant-numeric:tabular-nums}.clock:before,.clock:after{content:"";position:absolute;height:86%;width:1px;top:7%;background:linear-gradient(transparent,#e6c77c 20%,#e6c77c 80%,transparent)}.clock:before{left:0}.clock:after{right:0}.clock .icon{width:1.26em;height:.92em;color:#ebbe60}.tools{display:flex;gap:clamp(4px,.9vw,22px)}.tools button{width:clamp(34px,3.1vw,54px);aspect-ratio:1;color:#f2deac}.tools .icon{width:56%;height:56%}.tools button:hover{background:#ffd27814}
 #field{position:relative;isolation:isolate;overflow:hidden;touch-action:none;background:#c59e57}
 #painting,#stage,#tokens,#vignette{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.portrait{display:block;position:relative;background-image:url('../assets/busho.webp');background-size:400% 300%;background-position:var(--px) var(--py);background-repeat:no-repeat;background-color:#bf9448}
+:root{
+ --hideaki:url('../assets/portraits/hideaki.webp');
+ --hideie:url('../assets/portraits/hideie.webp');
+ --ieyasu:url('../assets/portraits/ieyasu.webp');
+ --masanori:url('../assets/portraits/masanori.webp');
+ --mitsunari:url('../assets/portraits/mitsunari.webp');
+ --nagamasa:url('../assets/portraits/nagamasa.webp');
+ --naomasa:url('../assets/portraits/naomasa.webp');
+ --sakon:url('../assets/portraits/sakon.webp');
+ --tadakatsu:url('../assets/portraits/tadakatsu.webp');
+ --yoshihiro:url('../assets/portraits/yoshihiro.webp');
+ --yoshitsugu:url('../assets/portraits/yoshitsugu.webp');
+}
+.portrait{display:block;position:relative;background-image:var(--face);background-size:var(--pz) auto;background-position:var(--px) var(--py);background-repeat:no-repeat;background-color:#bf9448}
 #objective,#notice,#hint{position:absolute;z-index:3;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;pointer-events:none;white-space:nowrap;line-height:1.45;letter-spacing:.07em;text-shadow:0 1px 3px #000}
 #objective{top:0;padding:10px 46px 13px;font-size:clamp(14px,1.18vw,22px);gap:.86em;color:#fff4d6;background:linear-gradient(90deg,transparent,#231e18ed 10%,#16140ff5 50%,#231e18ed 90%,transparent);clip-path:polygon(0 0,100% 0,96% 76%,85% 94%,65% 94%,42% 100%,17% 95%,5% 82%)}
 #objective span{font-size:.84em;letter-spacing:.18em;color:#ebc878;border-right:1px solid #a2834c;padding-right:.8em}
@@ -140,7 +153,7 @@ h2{text-align:center;margin:0 0 22px;font-size:26px;color:#f2d693;letter-spacing
 #tags button[aria-pressed=false]{opacity:.58}
 #game:not(.film) #filmBar,#opening,#watchBar{display:none}
 #game.film{display:block}
-.film .lacquer,.film #field>:not(#stage,#filmBar,#opening,#watchBar){display:none!important}
+.film .lacquer,.film #field>:not(#stage,#fps,#filmBar,#opening,#watchBar){display:none!important}
 .film #field{position:absolute;inset:0}
 .film #filmBar{display:flex;top:4.3%;bottom:auto;left:3%;height:42px;background:#1d1915c9}
 #filmBar button:hover,#tags button:hover,#watchBar button:hover{background:#fff2bf24}
@@ -371,4 +384,59 @@ footer.lacquer{background:linear-gradient(110deg,#27241d,#171715 50%,#27241e);bo
  .tools{gap:1px}.tools button{font-size:12px;min-width:23px}.tools button:last-child{padding:3px}
 }
 
-#fps{position:fixed;z-index:30;bottom:6px;left:6px;pointer-events:none;color:#f1e6cc;background:#211c16de;font:14px/1.65 var(--serif);font-variant-numeric:tabular-nums;padding:0 9px}
+#fps{position:absolute;z-index:30;top:6px;left:6px;pointer-events:none;color:#f1e6cc;background:#211c16de;font:14px/1.65 var(--serif);font-variant-numeric:tabular-nums;padding:0 9px}
+
+/* A mounted print and its caption share one frame with the portrait index. */
+#modal:has(.folio){width:900px}
+.folio{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(310px,1fr);gap:clamp(16px,2.4vw,34px)}
+.scroll-view{display:grid;grid-template:100% / 100%;place-items:center;position:relative;container-type:size;min-height:100%;border:1px solid #6a4b23;outline:1px solid #a8844e;outline-offset:3px;background:linear-gradient(108deg,#1e201c,#414333,#252521);box-shadow:inset 0 0 24px #0008;cursor:zoom-in}
+.scroll-view:hover{filter:none}
+.scroll-art{width:100%;height:100%;background:var(--face) center / contain no-repeat}
+.scroll-view[aria-pressed=true]{cursor:zoom-out}
+.scroll-view[aria-pressed=true] .scroll-art{width:min(100cqh,100cqw);height:min(100cqh,100cqw);background-position:var(--px) var(--py);background-size:var(--pz) auto}
+.scroll-tool{position:absolute;bottom:10px;right:10px;font-size:13px;padding:5px 11px;letter-spacing:.08em;color:#fff3d2;border:1px solid #d9be87;background:#1c1712df}
+.catalogue{align-self:center}
+.caption{min-height:122px;position:relative;border-bottom:1px solid #87623b;padding-bottom:12px;margin-bottom:9px}
+.caption div{display:flex;align-items:center;gap:17px;margin-bottom:7px}
+.caption b{font:32px/1.2 var(--brush);letter-spacing:.04em}
+.caption span{color:#802e21;border:1px solid #8c301e;padding:2px 6px;font-size:13px}
+.caption strong,.caption small{display:block;line-height:1.7}
+.caption a{display:inline-block;color:#753420;text-underline-offset:3px;font-size:13px}
+.sitters{display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,1fr);grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+.sitters button{justify-content:start;gap:10px;padding:5px 7px;font-weight:700;white-space:nowrap;border:1px solid transparent}
+.sitters button:last-child{grid-area:6/1/7/3;justify-content:center}
+.sitters .portrait{width:44px;height:44px;flex:none;border-radius:50%;border:1px solid #7d5f39;box-shadow:0 0 0 1px #f6dfae}
+.sitters button[aria-pressed=true]{background:#7d291d;color:#fdf2d6;border-color:#5d291c;box-shadow:inset 0 0 0 2px #ae7648}
+.sitters button[aria-pressed=false]:hover{background:#7d291d12}
+.folio :focus-visible{outline:2px solid #183e54;outline-offset:1px}
+@media(max-height:645px),(max-width:790px){
+ #modal:has(.folio) #paper{padding:16px 18px}
+ #modal:has(.folio) h2{margin-bottom:14px;font-size:22px}
+ .caption{min-height:0;font-size:14px;margin-bottom:6px;padding-bottom:6px}
+ .caption b{font-size:25px}
+ .sitters{gap:2px 5px;font-size:14px}
+ .sitters button{padding:3px 4px;gap:8px}
+ .sitters .portrait{width:34px;height:34px}
+}
+@media(max-width:650px){
+ .folio{grid-template-columns:minmax(0,1fr);gap:13px}
+ .scroll-view{height:clamp(156px,min(33dvh,92dvh - 453px),360px)}
+ .caption div{margin-bottom:3px}
+ .caption a{position:absolute;top:4px;right:0;font-size:12px}
+ .caption small{font-size:12px}
+}
+@media(max-width:390px){
+ .caption a{position:static}
+ .sitters button{gap:6px;font-size:13px}
+ .sitters .portrait{width:31px;height:31px}
+}
+@media(orientation:landscape) and (max-height:510px) and (min-width:651px){
+ #modal:has(.folio) #paper{padding-block:10px}
+ #modal:has(.folio) h2{font-size:19px;margin-bottom:8px}
+ #modal:has(.folio) #close{top:4px}
+ .caption div{margin-bottom:3px}
+ .caption small{font-size:12px}
+ .caption a{position:absolute;top:5px;right:0;font-size:12px}
+ .sitters .portrait{width:29px;height:29px}
+ .sitters button{padding:2px 4px}
+}

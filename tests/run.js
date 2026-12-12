@@ -5,6 +5,18 @@ const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const scripts=[...read('index.html').matchAll(/<script src="(src\/[^"]+)"><\/script>/g)].map(m=>m[1]);
 const files=scripts.slice(0,scripts.indexOf('src/draw.js'));
 const source=files.map(read).join('\n');
+// Every roster entry needs a local plate, even when the game runs offline.
+const assert=require('node:assert/strict');
+const portraits=Function(source+'\nreturn ROSTER.map((row,id)=>portrait(id))')();
+const plates=new Map([...read('src/style.css').matchAll(/--([a-z]+):url\('\.\.\/(assets\/portraits\/[a-z]+\.webp)'\)/g)]
+ .map(([,key,asset])=>[key,asset]));
+const used=portraits.map(style=>plates.get(/--face:var\(--([a-z]+)\)/.exec(style)[1]));
+assert.equal(new Set(used).size,portraits.length);
+for(const file of used){
+ assert(file,'Missing portrait');
+ const image=fs.readFileSync(path.join(__dirname,'..',file));
+ assert.equal(image.toString('ascii',8,12),'WEBP',file);
+}
 if(process.argv.includes('--render')){
  const {createCanvas,loadImage}=require('@napi-rs/canvas');
  const keys=['silk','field'];

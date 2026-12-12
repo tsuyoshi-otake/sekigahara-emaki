@@ -29,6 +29,26 @@ F キーで戦場の描画回数を毎秒表示します。戦況の計算は毎
 
 左右反転、配色、画風による差分は集計に含めていません。歩行・敗走・支援役・11武将の所作も別に描いています。
 
+## 武将の肖像
+
+「軍議」から「武将の肖像」を選ぶと、11人の絵と出典を閲覧できます。絵を押すたびに全体と顔の拡大を切り替えます。「兵種と武将の図鑑」で武将を選び、左上の顔を押しても開きます。陣営選択、部隊一覧、指揮欄には同じ図版の一部を表示します。
+
+| 武将 | 収録図版と出典 | 所蔵・備考 |
+| --- | --- | --- |
+| 徳川家康 | [狩野探幽筆 東照大権現像](https://commons.wikimedia.org/wiki/File:Tokugawa_Ieyasu2_full.JPG) | 大阪城天守閣蔵。提供図版は中央部分。リンク先は全図 |
+| 井伊直政 | [井伊直政画像](https://commons.wikimedia.org/wiki/File:Ii_Naomasa.jpg) | [彦根城博物館](https://hikone-castle-museum.jp/collection/342.html)蔵 |
+| 福島正則 | [福島正則像](https://commons.wikimedia.org/wiki/File:Fukushima_Masanori.jpg) | 岩松院蔵 |
+| 黒田長政 | [黒田長政甲冑騎馬像](https://commons.wikimedia.org/wiki/File:Kuroda_Nagamasa.jpg) | [福岡市博物館](https://museum.city.fukuoka.jp/sp/exhibition/587/)蔵 |
+| 本多忠勝 | [紙本著色本多忠勝像](https://commons.wikimedia.org/wiki/File:Portrait-Honda-Tadakatsu.jpg) | 良玄寺蔵。[千葉県の解説](https://www.pref.chiba.lg.jp/kyouiku/bunkazai/bunkazai/p121-013.html)によると元禄4年の写し |
+| 石田三成 | [絹本著色 石田三成像（模本）](https://commons.wikimedia.org/wiki/File:Ishida_Mitsunari.jpg) | 東京大学史料編纂所蔵 |
+| 島左近 | [歌川国芳筆「品之左近朝行」](https://commons.wikimedia.org/wiki/File:Shinano_Sakon_Tomoyuki_LACMA_AC1995.50.8.jpg) | ロサンゼルス郡立美術館蔵 AC1995.50.8。後世の武者絵 |
+| 宇喜多秀家 | [落合芳幾筆『太平記英勇伝』九十三「浮田中納言秀家」](https://archive.library.metro.tokyo.lg.jp/da/detail?tilcod=0000000003-00020727) | 東京都立中央図書館蔵、東5264-009(043)。後世の武者絵。[掲載図版](https://ja.ukiyo-e.org/image/metro/5264-009-043) |
+| 大谷吉継 | [落合芳幾筆『太平記英勇伝』七十九「大谷刑部少輔吉隆」](https://archive.library.metro.tokyo.lg.jp/da/detail?tilcod=0000000003-00020710) | 東京都立中央図書館蔵、東5264-009(040)。後世の武者絵。[掲載図版](https://commons.wikimedia.org/wiki/File:%C5%8Ctani_Yoshitsugu.jpg) |
+| 島津義弘 | [島津義弘像](https://commons.wikimedia.org/wiki/File:Shimazu_Yoshihiro.jpg) | 尚古集成館蔵 |
+| 小早川秀秋 | [小早川秀秋像（部分）](https://commons.wikimedia.org/wiki/File:Kobayakawa_Hideaki_cropped.jpg) | 高台寺蔵 |
+
+武者絵は江戸時代の絵師による表現です。家康の提供図版はそのまま収録し、ほかの10点は上記の公開資料でパブリックドメインの表示を確認し、ゲーム用に縮小・WebP化しました。顔の切り出しは表示時に行います。単体版は図版を内蔵しており、出典を開くときだけ通信が必要です。
+
 ## 開発
 
 ブラウザで index.html を開くと遊べます。GitHub Pages は main のルートから配信します。Python 3.9 以降で単体版を作成できます。

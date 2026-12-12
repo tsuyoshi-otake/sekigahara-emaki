@@ -120,16 +120,16 @@ function listUnits(s){
 }
 function menuButton(key,label,i=''){return '<button class="menuEntry" data-action="'+key+'">'+(i?icon(i):'')+label+'</button>'}
 function major(key,label){return '<button class="primary" data-action="'+key+'">'+label+'</button>'}
-function openPanel(key){
+function openPanel(key,portraitId=0){
  if(!dlg.open){autostart=phase==='running';dlg.showModal();updateSound()}
  dialogName=key;$('inspect').style.display='none';
  let html='',title='';dlg.classList.toggle('gallery',key==='gallery');
  if(key==='help'){
   title='遊び方';
-  html='<h3>一　合戦に勝つには</h3><p>敵の大将を敗走させれば勝利。16時まで決着がつかなければ、残存兵力の多い軍が勝ちます。開戦前は下の陣営名から東軍・西軍を選べます。</p><h3>二　武将に命令する</h3><p>味方の兵や部隊名を選び、敵を押すと攻撃、地面を押すと移動します。開戦前や一時停止中にも指示できます。最初は全部隊が委任で動きます。</p><p><b>進軍</b>　敵か目的地を指定。到着後は守備。<br><b>守備</b>　現在地に留まり、受ける損害を軽減。<br><b>鼓舞</b>　士気を24回復し、18秒間戦力を強化。再使用は58秒後。<br><b>委任</b>　選択した武将の判断で部隊を動かします。</p><h3>三　勝機をつかむ</h3><p>大将の近くでは味方が強くなります。兵力か士気が尽きた部隊は敗走します。小早川秀秋は正午に優勢な軍へ加勢します。小早川隊の部隊名から密約を結ぶこともできます。</p><h3>四　兵種と地形</h3><p>各隊の槍足軽・刀武者・騎馬武者・弓足軽・鉄砲足軽の割合は異なります。弓と鉄砲は射程に入ると自動で攻撃し、進軍の移動中は休止します。弓が当たると移動が鈍り、鉄砲の一斉射後は自隊の移動が少し遅くなります。</p><p>川は橋と浅瀬で渡れます。橋は縦列、浅瀬と坂は減速。林は視界を狭め、騎馬は平地で速く進みます。岩と柵は自動で迂回します。橋か浅瀬を選び、続けて行き先を指定するとそこを経由します。</p><h3>五　動く屏風を楽しむ</h3><p>「軍議」から「兵種と武将の図鑑」を開き、兵の動作と武将の号令をコマ送りで鑑賞できます。</p><p>右下の「群像図」「金屏風」で画風を切り替えられます。「部隊名」を消しても兵を直接選べます。「絵巻で観戦」または V キーで、進行中の戦場を自動追尾します。Esc キーで指揮に戻ります。</p><p class="minor">戦場はピンチ操作やホイール、＋で拡大し、ドラッグで移動。上部の兵力で部隊一覧を、左下で戦況を確認できます。スペースで開戦・一時停止、数字の1〜5で味方を選択、Q・W・E・Rで順に進軍・守備・鼓舞・委任、Escで指定を取り消します。</p><p class="minor">音量は「軍議」で調整できます。M キーで消音・解除。<br>兵数・布陣・参戦条件はゲーム用に調整しています。</p>'+major('close','戦場に戻る')
+  html='<h3>一　合戦に勝つには</h3><p>敵の大将を敗走させれば勝利。16時まで決着がつかなければ、残存兵力の多い軍が勝ちます。開戦前は下の陣営名から東軍・西軍を選べます。</p><h3>二　武将に命令する</h3><p>味方の兵や部隊名を選び、敵を押すと攻撃、地面を押すと移動します。開戦前や一時停止中にも指示できます。最初は全部隊が委任で動きます。</p><p><b>進軍</b>　敵か目的地を指定。到着後は守備。<br><b>守備</b>　現在地に留まり、受ける損害を軽減。<br><b>鼓舞</b>　士気を24回復し、18秒間戦力を強化。再使用は58秒後。<br><b>委任</b>　選択した武将の判断で部隊を動かします。</p><h3>三　勝機をつかむ</h3><p>大将の近くでは味方が強くなります。兵力か士気が尽きた部隊は敗走します。小早川秀秋は正午に優勢な軍へ加勢します。小早川隊の部隊名から密約を結ぶこともできます。</p><h3>四　兵種と地形</h3><p>各隊の槍足軽・刀武者・騎馬武者・弓足軽・鉄砲足軽の割合は異なります。弓と鉄砲は射程に入ると自動で攻撃し、進軍の移動中は休止します。弓が当たると移動が鈍り、鉄砲の一斉射後は自隊の移動が少し遅くなります。</p><p>川は橋と浅瀬で渡れます。橋は縦列、浅瀬と坂は減速。林は視界を狭め、騎馬は平地で速く進みます。岩と柵は自動で迂回します。橋か浅瀬を選び、続けて行き先を指定するとそこを経由します。</p><h3>五　動く屏風を楽しむ</h3><p>「軍議」から「兵種と武将の図鑑」を開き、兵の動作と武将の号令をコマ送りで鑑賞できます。「武将の肖像」では絵の全体と出典を確認できます。</p><p>右下の「群像図」「金屏風」で画風を切り替えられます。「部隊名」を消しても兵を直接選べます。「絵巻で観戦」または V キーで、進行中の戦場を自動追尾します。Esc キーで指揮に戻ります。</p><p class="minor">戦場はピンチ操作やホイール、＋で拡大し、ドラッグで移動。上部の兵力で部隊一覧を、左下で戦況を確認できます。スペースで開戦・一時停止、数字の1〜5で味方を選択、Q・W・E・Rで順に進軍・守備・鼓舞・委任、Escで指定を取り消します。</p><p class="minor">音量は「軍議」で調整できます。M キーで消音・解除。F キーで描画速度を表示します。<br>兵数・布陣・参戦条件はゲーム用に調整しています。</p>'+major('close','戦場に戻る')
  }else if(key==='menu'){
   title='軍議';
-  html='<p class="center">'+army(sim.side)+'　'+sim.me.name+'　／　難易度　'+['初級','標準','上級'][sim.difficulty]+'</p>'+volumeForm()+menuButton('sides',phase==='ready'?'陣営・難易度を選ぶ':'新しい合戦を始める','swap')+menuButton('army','自軍の部隊一覧','helm')+menuButton('history','戦況記録','log')+menuButton('help','遊び方','book')+menuButton('sprites','兵種と武将の図鑑','helm')+menuButton('gallery','元の屏風絵を鑑賞','fit')+menuButton('credits','音の出典','sound')+menuButton('backTitle','表題に戻る','play')+(document.fullscreenEnabled?menuButton('fullscreen',document.fullscreenElement?'全画面を解除':'全画面表示','fit'):'')+major('close','戦場に戻る')
+  html='<p class="center">'+army(sim.side)+'　'+sim.me.name+'　／　難易度　'+['初級','標準','上級'][sim.difficulty]+'</p>'+volumeForm()+menuButton('sides',phase==='ready'?'陣営・難易度を選ぶ':'新しい合戦を始める','swap')+menuButton('army','自軍の部隊一覧','helm')+menuButton('history','戦況記録','log')+menuButton('help','遊び方','book')+menuButton('sprites','兵種と武将の図鑑','helm')+menuButton('portraits','武将の肖像','book')+menuButton('gallery','元の屏風絵を鑑賞','fit')+menuButton('credits','音の出典','sound')+menuButton('backTitle','表題に戻る','play')+(document.fullscreenEnabled?menuButton('fullscreen',document.fullscreenElement?'全画面を解除':'全画面表示','fit'):'')+major('close','戦場に戻る')
  }else if(key==='credits'){
   title='音の出典';
   html='<h3>音楽</h3><p>「龍太鼓」　伊藤ケイスケ<br>OpenTracks　トラック2（ループ版）</p><h3>合戦と筆の音</h3><p>VSQ plus+<br>法螺貝、銅鑼、鬨の声、戦場の雰囲気、筆の音。各音源を編集し、太鼓や遠くのざわめきと組み合わせています。</p><p class="minor">© VSQ　vsq.co.jp/plus/　音源の権利は各制作者に帰属します。素材そのものの再配布はお控えください。</p><h3>蹄、足音、交戦の音</h3><p>OpenGameArt.org　／　CC0 素材を編集</p><p class="minor">蹄　Horse gallop on different surfaces より grass、ground、muffled（congusbongus 編、StephenSaldanha、D4XX、MrFizzywig）<br>足音　Footsteps Leather, Cloth, Armor（HaelDB）<br>交戦　20 Sword Sound Effects（StarNinjas）</p><p class="minor">ゲーム内の音源の抽出、他の用途への転用、再配布を禁じます。この利用条件をお守りください。</p>'+major('menu','軍議に戻る')
@@ -158,10 +158,13 @@ function openPanel(key){
   html='<div class="portrait resultPic" style="'+portrait(general(sim.winner||sim.side))+'"></div><p class="center">'+clock(sim.t)+'　'+sim.reason+'<br>'+(sim.winner!==0?army(sim.winner)+'が関ヶ原を制しました。':'')+'</p><div class="log"><b>西軍</b> 残存兵力　'+fmt(sim.total(W))+' 人</div><div class="log"><b>東軍</b> 残存兵力　'+fmt(sim.total(E))+' 人</div>'+major('resetSame','もう一度遊ぶ')+menuButton('sides','陣営・難易度を変更')+menuButton('history','戦況を振り返る');
  }else if(key==='sprites'){
   title='兵種と武将の図鑑';html=SpriteGallery.html()+major('close','戦場に戻る')
+ }else if(key==='portraits'){
+  title='武将の肖像';html=Portraits.html()
  }else if(key==='gallery'){
   title='関ヶ原合戦図屏風';html='<div id="artView"><img src="'+document.getElementById('art').src+'" alt="関ヶ原合戦図屏風" draggable="false"></div><p class="minor center">絵を押すと拡大・縮小できます。拡大中はスクロールで移動できます。</p>'
  }
  text('modalTitle',title);$('contents').innerHTML=html;
+ if(key==='portraits')Portraits.mount($('contents'),portraitId);
  if(key==='sprites')SpriteGallery.mount($('contents'),art,pixel);
  $('paper').scrollTop=0;$('close').focus({preventScroll:true})
 }
@@ -201,7 +204,8 @@ function action(k,b){
   let u=sim.units[+b.dataset.id];closePanel();
   if(u.side===sim.side)select(u.id,true);
   else {if(scale<=1.02)zoomAt(1.5);centerOn(u);notify(u.name+'隊　兵力 '+fmt(u.hp))}
- }else openPanel(k)
+ }else if(k==='portraits')openPanel(k,Number(b.dataset.id||0));
+ else openPanel(k)
 }
 dlg.addEventListener('cancel',e=>{e.preventDefault();closePanel()});
 document.addEventListener('pointerdown',soundStart,{passive:true});

@@ -12,6 +12,6 @@ def inline(match):
 page=read('index.html')
 css=read('src/style.css').replace('../assets/','assets/')
 page=page.replace('<link rel="stylesheet" href="src/style.css">','<style>'+css+'</style>\n<!--'+read('assets/OFL.txt')+'\n'+read('assets/Yuji-OFL.txt')+'-->')
-page=re.sub(r'assets/[a-z]+\.(?:webp|woff)',inline,page)
+page=re.sub(r'assets/(?:portraits/)?[a-z]+\.(?:webp|woff)',inline,page)
 page=re.sub(r'<script src="([^"]+)"></script>',lambda m:'<script>'+read(m[1])+'</script>',page)
 (root/'sekigahara-emaki.html').write_text(page,encoding='utf8')

@@ -1,6 +1,5 @@
 const $=s=>document.getElementById(s),field=$('field'),canvas=$('stage'),ctx=canvas.getContext('2d',{alpha:false});
 const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#'+id+'"/></svg>';
-const portrait=id=>'--px:'+(id%4)*100/3+'%;--py:'+Math.floor(id/4)*50+'%';
 const faction=s=>s===E?'east':s===W?'west':'neutral';
 const fmt=n=>Math.round(n).toLocaleString('ja-JP');
 let fw,fh,dpr,scale=1,ox=0,oy=0,rotated=false,us=1,tall=false,compact=false;

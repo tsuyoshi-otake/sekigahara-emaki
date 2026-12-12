@@ -4,7 +4,7 @@ const drawRider=(()=>{
  const K='#302b28',ivory='#e5dbc3',pale='#cbb383',gold='#a58354',red='#943e32',
   iron='#302f32',silver='#929d99',skin='#cda985',shade='#865b44';
  const {cos,sin,PI}=Math;
- // Lacquer, shadow, brocade, horse. IDs correspond to the portraits in busho.webp.
+ // Lacquer, shadow, brocade, horse. IDs correspond to the order of ROSTER.
  const houses=[
   ['#364653','#21272f','#45596a',0],['#934233','#532923','#a64a36',1],
   ['#38404a','#1e252a','#c7c1af',2],['#385466','#232c35','#73878b',3],

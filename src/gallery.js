@@ -49,8 +49,8 @@ const SpriteGallery=(()=>{
  const css=`
  #modal:has(.sg){width:816px}
  .sg{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);gap:20px;color:#322214;color-scheme:light}
- .sg button,.sg select{border:1px solid #886737a6;background:#fff2cf3d;min-height:39px;font:inherit;color:inherit;cursor:pointer}
- .sg button:hover,.sg select:hover{background:#af7b3530;filter:none}
+ .sg button:not(.portrait),.sg select{border:1px solid #886737a6;background:#fff2cf3d;min-height:39px;font:inherit;color:inherit;cursor:pointer}
+ .sg button:not(.portrait):hover,.sg select:hover{background:#af7b3530;filter:none}
  .sg :focus-visible{outline:2px solid #174562;outline-offset:1px}
  .sg button[aria-pressed=true]{color:#fff6de;background:#882c1d;border-color:#6c1b10;box-shadow:inset 0 0 0 2px #882c1d,inset 0 0 0 3px #efc38795}
  .sg-pick,.sg-playback{display:grid;align-items:center;gap:7px;grid-template-columns:42px minmax(0,1fr) 42px}
@@ -58,10 +58,10 @@ const SpriteGallery=(()=>{
  .sg .sg-person{width:100%;padding:0 6px;text-align:center;font-size:18px;font-weight:700;letter-spacing:.1em}
  .sg-stage{position:relative;margin:10px 0;border:1px solid #866637;outline:1px solid #f4d898;outline-offset:-4px}
  .sg-view{width:100%;height:auto;display:block}
- .sg-stage .portrait{position:absolute;top:6%;left:4%;width:16%;aspect-ratio:1;border-radius:50%;border:1px solid #583915;box-shadow:0 0 0 2px #f2d595}
+ .sg .sg-stage .portrait{padding:0;right:auto;min-height:0;position:absolute;top:6%;left:4%;width:16%;aspect-ratio:1;border-radius:50%;border:1px solid #583915;box-shadow:0 0 0 2px #f2d595}
  .sg-stage .portrait[hidden]{display:none}
- .sg-stage button{position:absolute;top:6%;right:4%;padding:0 10px;color:#fff0d1;background:#211910de;border:1px solid #f1d298;min-height:33px;font-size:14px}
- .sg-stage button:hover{background:#612418}
+ .sg-stage button[data-sg]{position:absolute;top:6%;right:4%;padding:0 10px;color:#fff0d1;background:#211910de;border:1px solid #f1d298;min-height:33px;font-size:14px}
+ .sg-stage button[data-sg]:hover{background:#612418}
  .sg-playback{grid-template-columns:42px minmax(0,1fr) 4.5em;gap:12px}
  .sg-playback .icon{width:18px;height:18px}
  .sg-range{width:100%;height:32px;accent-color:#8d2d1b;margin:0;cursor:pointer}
@@ -110,7 +110,7 @@ const SpriteGallery=(()=>{
     </div>
     <div class="sg-stage">
      <canvas class="sg-view" width="880" height="476" role="img"></canvas>
-     <span class="portrait" aria-hidden="true" hidden></span>
+     <button class="portrait" data-action="portraits" aria-label="武将の肖像と出典を見る" hidden></button>
      <button data-sg="style"></button>
     </div>
     <div class="sg-playback">
@@ -221,7 +221,7 @@ const SpriteGallery=(()=>{
    const u={id,x:ROSTER[id][3],y:ROSTER[id][4]};
    actor={role,lord,u,i:lord?0:3,rider:lord||role==='horse'};
    portraitEl.hidden=!lord;
-   if(lord)portraitEl.style.cssText=portrait(id);
+   if(lord){portraitEl.style.cssText=portrait(id);portraitEl.dataset.id=id}
    const available=labels[role]?['idle','attack','react','move']:['signal','move'];
    find('.sg-panes').innerHTML=available.map(k=>`<button data-pane="${k}">${panes[k]}</button>`).join('');
    choosePane(available.includes(pane)?pane:available[0])
