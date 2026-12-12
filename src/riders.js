@@ -1,18 +1,19 @@
 // Jointed cavalry cels. Draw in saddle/hoof coordinates so the gait, rider,
 // cloth and helmet ornament can change independently without stretching a tile.
-const drawRider=(()=>{
+const riderInk=(()=>{
  const K='#302b28',ivory='#e5dbc3',pale='#cbb383',gold='#a58354',red='#943e32',
   iron='#302f32',silver='#929d99',skin='#cda985',shade='#865b44';
  const {cos,sin,PI}=Math;
  // Lacquer, shadow, brocade, horse. IDs correspond to the order of ROSTER.
  const houses=[
-  ['#364653','#21272f','#45596a',0],['#934233','#532923','#a64a36',1],
-  ['#38404a','#1e252a','#c7c1af',2],['#385466','#232c35','#73878b',3],
-  ['#343335','#221f24','#374c46',1],['#7c342c','#39252a','#bbb296',2],
-  ['#434246','#27252a','#79352c',0],['#385940','#22362b','#965439',1],
-  ['#40616b','#2b3540','#cec6ac',0],['#405565','#252931','#c4bda7',2],
-  ['#9f7943','#533f31','#bea369',1]
+  ['#323337','#191b20','#3d444d',0],['#89382b','#492824','#9d4535',1],
+  ['#38404a','#1e252a','#c7c1af',2],['#33343a','#1f2124','#4e5359',2],
+  ['#302f33','#19191d','#414043',1],['#53352c','#2f2422','#baae92',2],
+  ['#434246','#27252a','#79352c',0],['#35433b','#252b26','#586445',1],
+  ['#3a4346','#272d2d','#c0b79f',0],['#394147','#252931','#b6afa1',2],
+  ['#5f4936','#352d27','#aa895d',1]
  ];
+ const scarlet=[houses[10][0],houses[10][1],'#a33a2c',houses[10][3]];
  const coats=[ // chest, shade, highlight, mane
   ['#d7d0ba','#afa593','#e2dac6','#8c7e72'],['#423738','#292529','#604a40','#262326'],
   ['#90583a','#663e30','#aa7348','#362926'],['#9c9e9a','#665e58','#b3afa0','#39363a'],
@@ -271,27 +272,26 @@ const drawRider=(()=>{
     brush(c,null,[-4,1.44+i*.86,1,2+i*.73,3,4+i*.44,5,3+i*.17],'#ac9376',.23)
    }
   }else if(id===5){
-   poly(c,K,-4,1,-5,-3,-3.4,-11,2,-10,4,-5,3,-2,-1,-2);
-   line(c,'#554443',.8,-3.4,-4,-2.6,-9,.8,-9);
+   oval(c,K,-1,-3,4.9,2.9);braid(c,-5.5,-1,5,4,h[0]);
+   crest(c,id,1);
    line(c,'#836140',.8,-2,-2.6,3,-2.9)
   }else if(id===-2){
    oval(c,K,-1.6,-2.4,4.7,2.8);line(c,ivory,1.7,-5,-1,3.6,-2.1);
    line(c,ivory,1.23,-4,-1,-8,-2,-11-m.wind*3,-1+m.beat*1.4);
    line(c,ivory,1.1,-5,0,-10,2+m.beat)
   }else{
-   const dome=id===1?red:id===3?silver:id===10?gold:iron;
+   const dome=h===houses[1]?h[0]:id===3?silver:id===10?gold:iron;
    brush(c,wash(c,-5,-1,1,-5,K,dome,id===1?'#a75c46':'#61524b'),[-5,-.6,-5,-7,2,-7.3,4,-2,1,-2,-1,-2,-5,-.6]);
    poly(c,K,-5,-1,0,-2,6,-2,5,-1,.6,-1,-.5,4,-6,3);
    for(let j=0;j<4;j++)brush(c,null,[-4+j*2.19,-1.38,-4+2*j,-3.9,-3+j,-4.5,-.74,-5.21],j%2===1?K:gold,.24);
    c.save();c.translate(-4.93,-.72);c.transform(1,-.079,-.23,1,0,0);
-   braid(c,0,0,4.68,4.35,h[0]);c.restore();
+   braid(c,0,0,4.68,4.35,id===6?'#303e57':h[0]);c.restore();
    line(c,K,.5,.14,-1.81,2.3,-2.35,5.71,-1.61);
    line(c,pale,.22,.26,-1.42,5.56,-1.47);
    line(c,gold,.36,-4,-1,4.7,-2);line(c,gold,.34,-3,-3,-.5,-5,1,-4);
    knot(c,-1.38,-1.07,.8);
-   if(id===0||id===7||id===10){
-    // Three different gilt crests, carried over from the supplied portraits.
-    const span=id===0?.64:id===7?1.32:1,base=id===10?-5:-3;
+   if(id===7||id===10){
+    const span=id===7?1.32:1,base=id===10?-5:-3;
     for(let j=-2;j<=2;j++){
      const angle=j*.54*span,dx=sin(angle)*7,dy=-cos(angle)*(id===7?4.4:6.4);
      c.save();c.translate(2,base);c.rotate(Math.atan2(dx,-dy));
@@ -302,22 +302,16 @@ const drawRider=(()=>{
     }
     if(id===10)line(c,gold,1.6,-6,-7,0,-4,7,-5);
     disc(c,2,-3,1.44,pale)
-   }else if(id===1||id===2){
+   }else if(id===2){
     for(const side of [-1,1]){
      c.save();c.translate(1,-3);c.scale(side,1);
-     brush(c,id===1?gold:iron,[.1,.7,4,-2,7,-2,8,-9,9,-4,8,1,1,1]);
-     brush(c,null,[1,0,6,-1,7,-2,8,-7],id===1?pale:'#816447',.43);
+     brush(c,iron,[.1,.7,4,-2,7,-2,8,-9,9,-4,8,1,1,1]);
+     brush(c,null,[1,0,6,-1,7,-2,8,-7],'#816447',.43);
      for(let j=0;j<3;j++)line(c,shade,.22,2+j,-.8-.44*j,2.65+j,.24-j*.1);
      c.restore()
     }
-   }else if(id===3){
-    brush(c,silver,[-9,-5,-4,-4,-3,-10,3,-7,9,-4,8,-8,12,-8,10,-7,10,-1,5,-2,1,-4,-2,-3,-9,-5]);
-    line(c,ivory,.88,-6,-5,-1,-6,6,-4,9,-5)
-   }else if(id===4){
-    for(const d of [-1,1]){
-     stroke(c,'#594432',1.4,1,-3,1+5*d,-6,1+8*d,-11);
-     for(let j=0;j<2;j++)stroke(c,'#694e31',.85,1+(5+j*2)*d,-6-j*2,1+(4+j*6)*d,-9-j)
-    }
+   }else if(id===0||id===1||id===3||id===4){
+    crest(c,id,1);
    }else if(id===6||id===9){
     disc(c,3,-6,3.86,id===6?gold:iron);
     if(id===6){
@@ -383,23 +377,23 @@ const drawRider=(()=>{
    cx+8,cy+1,-7,2,-2,-3]);
   brush(c,null,[cx+2,cy-1,cx+5,cy-2,-7,-8,-4,-10],h[1],.42);
   line(c,pale,.43,-5,-2,cx+7,cy+1,cx+4,cy+2);
-  if(hero)mon(c,id,cx*.49-1.1,cy*.56-4.4,1.54,id===2||id===5||id===8||id===9?K:pale,h[2]);
+  if(hero)badge(c,id,h,cx*.49-1.1,cy*.56-4.4,1.54);
   sleeve(c,h,2,-10,4,-5,9,-5);
   c.save();c.translate(9,-5);fist(c);c.restore();
   poly(c,K,-6,-12,2,-13,5,-10,4,-3,7,3,-8,3,-5,-4);
   poly(c,h[0],-5,-11,2,-12,4,-10,3,-3,5,2,-6,2,-4,-3);
-  braid(c,-4.4,-10.7,8.1,7.8,h[0]);
+  breast(c,h,id,-4.4,-10.7,8.1,7.8);
   line(c,id===2?ivory:pale,id===2?2.15:1.05,-4.5,-2.3,3.8,-2.3);
   line(c,shade,.31,-4.4,-2.3,1,-2.75,3.7,-2);
   knot(c,.8,-2.43,.75);
-  if(id===4)for(let i=0;i<5;i++)disc(c,-3+i*1.7,-8+2*sin(i*.78),1.14,gold);
+
   const farArm=m.signal>.08&&id!==2&&id!==9;
   if(farArm)hand(c,m,h,hero);
   c.save();c.translate(.72,-14.44);c.rotate(-m.lean*.6+.12*m.beat);
   portrait(c,id,h,m.look>.47,m);c.restore();
   if(!farArm)hand(c,m,h,hero);
   c.save();c.translate(-6.24,-11.9);c.rotate(.24);
-  braid(c,0,0,5.6,5.85,h[0]);c.restore();
+  braid(c,0,0,5.6,5.85,id===10?h[2]:h[0]);c.restore();
   c.restore();
   if(!onFoot){
    // Knee and stirrup pivot below the saddle even when the captain turns.
@@ -416,84 +410,86 @@ const drawRider=(()=>{
   c.save();c.translate(-4.3,-1.11);c.transform(1,.15,-.38,1,0,0);
   braid(c,0,0,5.52,5.82,h[0]);c.restore()
  }
- function litter(c,m,h){
-  const motion=m.walk||m.gallop,step=motion?m.beat:0;
-  const sway=step*1.4-.75*m.breathe;
-  for(const s of [-1,1]){
-   const x=s*21,y=-22+sway+s*step;
+ // Armour shared by the profile and turned cels. See the collection notes
+ // for the distinction between documented pieces and attributed examples.
+ function crest(c,id,side){
+  if(id===0){
+   // Gold solar disk flanked by two fern fronds.
    for(const d of [-1,1]){
-    let px=x+d*(step*6+1.5),foot=-1-(motion?Math.max(0,d*cos(m.cycle)*4):0);
-    stroke(c,iron,2.5,x,y+10,(px+x)*.5+2,y+15,px,foot);
-    for(let j=0;j<3;j++)line(c,'#cfb583',.44,px-1,foot-2-j,px+1.36,foot-1.5-j);
-    line(c,ivory,.75,px,foot-1,px+2,foot-1);line(c,K,1.3,px-.7,foot,px+2.5,foot)
+    c.save();c.translate(2.6*side,-4);c.scale(d*(1-.34*side),1);
+    stroke(c,gold,.57,1,0,4,-1.9,6,-4,8,-7);
+    for(let i=0;i<6;i++){
+     const x=2+i,y=-.56-i*.59-.105*i*i;
+     poly(c,i%2?pale:gold,x,y,x-.64,y-2.8,x+.41,y-.51,x+3,y-1.1,x+.24,y+.47)
+    }
+    c.restore()
    }
-   stroke(c,h[0],6.3,x,y+9,x+1,y+2);
-   braid(c,x-2.86,y+2.58,6,5.75,h[0]);
-   line(c,ivory,1.13,x-3.3,y+6.7,x+3.4,y+6.7);
-   c.save();c.translate(x,y);c.scale(.77,.73);c.translate(-x,-y);disc(c,x+1,y-2.7,3.15,skin);poly(c,iron,x-4,y-4,x+1,y-8,x+7,y-4);
-   poly(c,shade,x-1,y-4,x+1,y-.5,x-2,y-1.6);poly(c,skin,x+3.6,y-3.5,x+5,y-2.21,x+3.5,y-2);
-   line(c,K,.35,x+1.5,y-3.67,x+3.17,y-3.47);oval(c,K,x+2.94,y-3,.33,.31);
-   for(let j=-2;j<3;j++)line(c,'#a58b62',.27,x+1,y-7.47,x+1+j*1.88,y-4.77);
-   line(c,gold,.36,x-3.5,y-4.49,x+6.4,y-4.49);
-   line(c,K,.26,x+1.33,y-1.33,x+3.15,y-1.36);c.restore()
+   disc(c,2.6*side,-6.3,2.36,'#be9757');oval(c,'#e0c689',2.6*side-.55,-7,.82,.8)
+  }else if(id===1){
+   // Plain vermilion helmet of the Hikone suit, without the later ornaments.
+   brush(c,wash(c,-4,0,3,-6,'#50211f','#9e3c2c','#783127'),
+    [-5,-1,-5,-4,-1,-6,-.5,-6.4,1,-6,4,-5,4.5,-1.9]);
+   brush(c,null,[-2,-2,-2.2,-4,-.9,-5,-.5,-6.1],'#ca7453',.43);
+   line(c,red,.9,-5,-1,.4,-1.9,5.1,-1.7)
+  }else if(id===3){
+   // Silver-leafed Ichinotani crest, its upper edge curling forward.
+   const x=-5.2+side*2,tip=6+side*2;
+   brush(c,wash(c,x,-7,tip,-10,'#595b59',silver,'#d4d2bd'),
+    [x,-1,x-1,-6,x-1,-9,x-1.8,-10.5,0,-10.8,6,-11.8,tip,-11,
+     tip+.7,-10,tip+.55,-8,tip-.15,-8.5,tip-2,-9,4,-3,3,-2]);
+   line(c,ivory,.42,x-1.7,-10.5,tip,-11,tip-.44,-9);
+   line(c,'#656466',.62,x,-9,x+1,-2)
+  }else if(id===4){
+   for(const d of [-1,1]){
+    stroke(c,iron,1.4,1,-3,1+5*d,-6,1+8*d,-11);
+    for(let j=0;j<2;j++)stroke(c,iron,.85,1+(5+j*2)*d,-6-j*2,1+(4+j*6)*d,-9-j);
+    line(c,'#827966',.27,1+4*d,-5.8,1+6*d,-7.5,1+8*d,-11);
+   }
+  }else if(id===5){
+   for(let j=0;j<12;j++){
+    const x=-4.9+j*.81,y=-6.8-1.23*cos(j*2);
+    brush(c,null,[x,-2,x-2,-4,x+1,y,x-.96,y-.85],j%3===1?'#50413b':'#211f21',1.13)
+   }
+   for(const d of [-1,1]){
+    c.save();c.scale(d,1);
+    brush(c,wash(c,2,-6,8,-8,'#7d542d','#d6b473',gold),[2,-3,5,-5,8,-7,8.6,-12,9.7,-7,7,-3,4,-2]);
+    line(c,pale,.34,4,-3,7,-7,8.3,-10);c.restore()
+   }
   }
-  c.save();c.translate(0,-22+sway);c.rotate(step*.045);
-  stroke(c,'#6a4330',1.76,-29,1.25,29,1.25);
-  poly(c,K,-15,-16,13,-16,13,2,-15,2);
-  poly(c,'#6e3025',-14,-16,12,-16,12,-1,-14,-1);
-  line(c,gold,1.5,-14,0,-14,-17);line(c,gold,1.5,13,0,13,-17);
-  c.save();c.translate(-1,-4);rider(c,m,h,true,true);c.restore();
-  poly(c,K,-16,-7,16,-7,13,4,-13,4);
-  poly(c,wash(c,0,-6,0,3,h[1],h[0],h[1]),-15,-6,15,-6,12,3,-12,3);
+ }
+ function badge(c,id,h,x,y,r){
+  if(id!==10)return mon(c,id,x,y,r,[2,5,8,9].includes(id)?K:pale,h[2]);
+  // Crossed black sickles set into the scarlet coat attributed to Hideaki.
+  c.save();c.translate(x,y);c.scale(r*.39,r*.39);
   for(const d of [-1,1]){
-   for(let j=0;j<3;j++)knot(c,d*(5+j*3),-1,.94);
-   line(c,pale,.41,14*d,-5,12*d,1,3*d,1)
-  }
-  line(c,gold,1.3,-14,-5,14,-5);line(c,gold,1,-12,2,12,2);mon(c,8,0,-1.3,3,ivory,h[0]);
-  for(const x of [-21,21]){
-   sleeve(c,h,x-2,1,x,6,x+4.6,.5);
-   c.save();c.translate(x+4.6,.5);fist(c);c.restore()
+   stroke(c,K,1.15,-d*3.62,4,d*3.57,-4.19);
+   poly(c,K,d*3.86,-4.36,d*6.16,-1.8,d*6.11,2.15,d*5,-.73,d*2.76,-3.48);
+   line(c,ivory,.33,d*3.94,-4.13,d*5.92,-1.79,d*6.08,.53)
   }
   c.restore()
  }
- function camp(c,m,h){
-  const y=-13-m.signal*7;
-  for(let d of [-1,1]){
-   stroke(c,'#895437',1.8,-d*6,-1,d*6,-13);
-   stroke(c,iron,3.3,d*3,y,d*7,-10,d*7,-2);
-   braid(c,d*7-1.58,-10,3.16,7,h[0]);
-   line(c,K,2.6,d*7,-1,d*7+3,-1);line(c,gold,.53,d*7,-.5,d*7+3,-.5)
+ function breast(c,h,id,x,y,w,t){
+  if(id===1||id===5){
+   const paint=wash(c,x,y,x+w,y+t,h[1],id===1?'#a84430':'#704332',h[1]);
+   brush(c,paint,[x,y,x+2,y+1,x+w-3,y+1,x+w,y,x+w+1,y+t*.42,x+w,y+t-2,x+w,y+t,
+    x+w-2,y+t+.6,x+1,y+t+.6,x,y+t]);
+   line(c,pale,.32,x+.8,y+1,x+w-1,y+1);
+   if(id===5)for(let j=1;j<6;j++)line(c,'#987254',.32,x+j*w/8,y+t,x+j*w/8+2.2,y+1.1)
+  }else braid(c,x,y,w,t,h[0]);
+  if(id===4)for(let i=0;i<8;i++){
+   const px=x+i*w/7,py=y+.3+5*sin(i*PI/7);
+   disc(c,px,py,.76,gold);oval(c,pale,px-.2,py-.25,.29,.25)
   }
-  stroke(c,red,2,-8,-13,8,-13);
-  disc(c,0,-7,.88,gold);line(c,ivory,.26,-7,-13.35,7,-13.35);
-  for(let i=-6;i<=6;i+=2)oval(c,pale,i,-12.72,.24,.25);
-  c.translate(0,y);rider(c,m,h,true,true)
  }
- function mounted(c,m,h,f,hero){
-  m.saddle=-5.6+1.13*m.beat*m.wind;
-  c.translate(0,-23.7-m.lift-4*m.rear+11*m.fall);
-  for(const front of [false,true])leg(c,m,f,front,false);
-  for(const front of [false,true])leg(c,m,f,front,true);
-  c.rotate(m.pitch);horse(c,m,f,h);
-  c.translate(-1,m.saddle);rider(c,m,h,hero)
- }
- return function drawRider(c,art,a,anim,pixel){
-  const {state,variant,frame,frames}=anim;
+ function outfit(a,state){
   const {u}=a,hero=a.lord||a.role==='lord';
   const home=hero&&(u.id===0||u.id===5)&&!u.moving&&!u.contact&&
    (state==='idle'||state==='signal'||state==='brace'||state==='stop')&&
    Math.abs(u.y-330)<45&&Math.abs(u.x-(u.id===0?1320:180))<75;
-  const kit=u.id,id=hero?u.id:a.i%2?-1:-2;
-  const h=houses[kit],coat=hero?h[3]:((a.i||0)+kit*3)%coats.length,f=coats[coat];
-  const z=art.detail||2,key='rider/'+[kit,id,coat,home,state,variant,frame,frames,z].join('/');
-  const tile=art.figure(key,88*z,70*z,pixel,g=>{
-   g.scale(z,z);g.translate(44,66);g.lineCap='round';g.lineJoin='round';
-   const m=pose(anim,id);m.stance=coat%2?1:-1;
-   if(!hero){m.sway+=(coat-2)*.58;m.lean+=(coat-2)*.048}
-   if(id===8)litter(g,m,h);
-   else if(home)camp(g,m,h);
-   else mounted(g,m,h,f,hero)
-  });
-  drawCel(c,tile,-44,-66,88,70)
+  const kit=u.id,id=hero?u.id:(a.i%2||kit===1?-1:-2);
+  const h=hero&&kit===10?scarlet:houses[kit],coat=hero?h[3]:((a.i||0)+kit*3)%coats.length;
+  return {home,hero,kit,id,h,coat,f:coats[coat]}
  }
+ return {K,ivory,pale,gold,red,iron,silver,skin,shade,brush,stroke,disc,wash,braid,
+  knot,sleeve,fist,pose,portrait,fan,crest,breast,badge,outfit,rider,leg,horse}
 })();

@@ -1,4 +1,5 @@
 let sim,selected,phase='ready',speed=1,pointing=false,audioEnabled=true,audioCtx;
+let spectator=false,commandView=null;
 let noteUntil=0,hintUntil=0,held=null,last=0,accum=0,lastUI=0,autostart=false,dialogName='',pendingSide=E,pendingDiff=1,waitingForSide=false;
 const dlg=$('modal'),commands=[['move','flag','進軍','敵部隊か移動先を指定'],['guard','guard','守備','その場を守り、受ける損害を軽減'],['buff','fan','鼓舞','士気を回復し、18秒間、戦力を強化'],['auto','helm','委任','この部隊を武将の判断に任せる']];
 $('orders').innerHTML=commands.map(([k,i,text,tip])=>'<button data-action="'+k+'" title="'+tip+'" id="cmd-'+k+'">'+icon(i)+'<span>'+text+'</span></button>').join('');
@@ -34,9 +35,10 @@ function guide(){
  else if(u.order==='attack')setHint(u.name+'隊　対　'+u.goal.name+'隊');
  else setHint('');
 }
-function setupGame(side=E,diff=1){
+function setupGame(side=E,diff=1,observe=false){
  silence(true);orchestra=new FieldSound(sample);sim=new Battle(side,diff);selected=general(side);phase='ready';pointing=false;speed=1;fx=[];accum=0;
- sim.note(army(side)+'を指揮。敵大将・'+sim.foe.name+'の撃破を目指せ。');
+ spectator=observe;
+ if(!spectator)sim.note(army(side)+'を指揮。敵大将・'+sim.foe.name+'の撃破を目指せ。');
  sim.events=[];noteUntil=0;$('notice').classList.remove('show');$('inspect').style.display='none';
  buildMarkers();select(selected,false);switchPhase();setSpeed(1);guide();
  if(screenMode!=='title')draw(performance.now()/1000)
@@ -47,6 +49,7 @@ function setSpeed(n){
 function switchPhase(){
  dirty=true;nextFrame=0;
  let play=phase==='running';
+ if(!play)showBar();
  $('start').innerHTML=icon(play?'pause':phase==='ended'?'log':'play')+({ready:'開戦',running:'一時停止',paused:'再開',ended:'戦績'})[phase];
  $('start').classList.toggle('playing',play);
  text('watchPause',play?'一時停止':'再開'); updateSound();
@@ -126,7 +129,7 @@ function openPanel(key,portraitId=0){
  let html='',title='';dlg.classList.toggle('gallery',key==='gallery');
  if(key==='help'){
   title='遊び方';
-  html='<h3>一　合戦に勝つには</h3><p>敵の大将を敗走させれば勝利。16時まで決着がつかなければ、残存兵力の多い軍が勝ちます。開戦前は下の陣営名から東軍・西軍を選べます。</p><h3>二　武将に命令する</h3><p>味方の兵や部隊名を選び、敵を押すと攻撃、地面を押すと移動します。開戦前や一時停止中にも指示できます。最初は全部隊が委任で動きます。</p><p><b>進軍</b>　敵か目的地を指定。到着後は守備。<br><b>守備</b>　現在地に留まり、受ける損害を軽減。<br><b>鼓舞</b>　士気を24回復し、18秒間戦力を強化。再使用は58秒後。<br><b>委任</b>　選択した武将の判断で部隊を動かします。</p><h3>三　勝機をつかむ</h3><p>大将の近くでは味方が強くなります。兵力か士気が尽きた部隊は敗走します。小早川秀秋は正午に優勢な軍へ加勢します。小早川隊の部隊名から密約を結ぶこともできます。</p><h3>四　兵種と地形</h3><p>各隊の槍足軽・刀武者・騎馬武者・弓足軽・鉄砲足軽の割合は異なります。弓と鉄砲は射程に入ると自動で攻撃し、進軍の移動中は休止します。弓が当たると移動が鈍り、鉄砲の一斉射後は自隊の移動が少し遅くなります。</p><p>川は橋と浅瀬で渡れます。橋は縦列、浅瀬と坂は減速。林は視界を狭め、騎馬は平地で速く進みます。岩と柵は自動で迂回します。橋か浅瀬を選び、続けて行き先を指定するとそこを経由します。</p><h3>五　動く屏風を楽しむ</h3><p>「軍議」から「兵種と武将の図鑑」を開き、兵の動作と武将の号令をコマ送りで鑑賞できます。「武将の肖像」では絵の全体と出典を確認できます。</p><p>右下の「群像図」「金屏風」で画風を切り替えられます。「部隊名」を消しても兵を直接選べます。「絵巻で観戦」または V キーで、進行中の戦場を自動追尾します。Esc キーで指揮に戻ります。</p><p class="minor">戦場はピンチ操作やホイール、＋で拡大し、ドラッグで移動。上部の兵力で部隊一覧を、左下で戦況を確認できます。スペースで開戦・一時停止、数字の1〜5で味方を選択、Q・W・E・Rで順に進軍・守備・鼓舞・委任、Escで指定を取り消します。</p><p class="minor">音量は「軍議」で調整できます。M キーで消音・解除。F キーで描画速度を表示します。<br>兵数・布陣・参戦条件はゲーム用に調整しています。</p>'+major('close','戦場に戻る')
+  html='<h3>一　合戦に勝つには</h3><p>敵の大将を敗走させれば勝利。16時まで決着がつかなければ、残存兵力の多い軍が勝ちます。開戦前は下の陣営名から東軍・西軍を選べます。</p><h3>二　武将に命令する</h3><p>味方の兵や部隊名を選び、敵を押すと攻撃、地面を押すと移動します。開戦前や一時停止中にも指示できます。最初は全部隊が委任で動きます。</p><p><b>進軍</b>　敵か目的地を指定。到着後は守備。<br><b>守備</b>　現在地に留まり、受ける損害を軽減。<br><b>鼓舞</b>　士気を24回復し、18秒間戦力を強化。再使用は58秒後。<br><b>委任</b>　選択した武将の判断で部隊を動かします。</p><h3>三　勝機をつかむ</h3><p>大将の近くでは味方が強くなります。兵力か士気が尽きた部隊は敗走します。小早川秀秋は正午に優勢な軍へ加勢します。小早川隊の部隊名から密約を結ぶこともできます。</p><h3>四　兵種と地形</h3><p>各隊の槍足軽・刀武者・騎馬武者・弓足軽・鉄砲足軽の割合は異なります。弓と鉄砲は射程に入ると自動で攻撃し、進軍の移動中は休止します。弓が当たると移動が鈍り、鉄砲の一斉射後は自隊の移動が少し遅くなります。</p><p>川は橋と浅瀬で渡れます。橋は縦列、浅瀬と坂は減速。林は視界を狭め、騎馬は平地で速く進みます。岩と柵は自動で迂回します。橋か浅瀬を選び、続けて行き先を指定するとそこを経由します。</p><h3>五　動く屏風を楽しむ</h3><p>「軍議」から「兵種と武将の図鑑」を開き、兵の動作と武将の号令をコマ送りで鑑賞できます。「武将の肖像」では絵の全体と出典を確認できます。</p><p>「群像図」「金屏風」で画風を切り替えられます。金屏風の観戦では、左上の「金雲」で雲を消せます。「部隊名」を消しても兵を直接選べます。「絵巻で観戦」または V キーで、進行中の戦場を自動追尾します。Esc キーで指揮に戻ります。</p><p class="minor">戦場はピンチ操作やホイール、＋で拡大し、ドラッグで移動。上部の兵力で部隊一覧を、左下で戦況を確認できます。スペースで開戦・一時停止、数字の1〜5で味方を選択、Q・W・E・Rで順に進軍・守備・鼓舞・委任、Escで指定を取り消します。</p><p class="minor">音量は「軍議」で調整できます。M キーで消音・解除。F キーで描画速度を表示します。<br>兵数・布陣・参戦条件はゲーム用に調整しています。</p>'+major('close','戦場に戻る')
  }else if(key==='menu'){
   title='軍議';
   html='<p class="center">'+army(sim.side)+'　'+sim.me.name+'　／　難易度　'+['初級','標準','上級'][sim.difficulty]+'</p>'+volumeForm()+menuButton('sides',phase==='ready'?'陣営・難易度を選ぶ':'新しい合戦を始める','swap')+menuButton('army','自軍の部隊一覧','helm')+menuButton('history','戦況記録','log')+menuButton('help','遊び方','book')+menuButton('sprites','兵種と武将の図鑑','helm')+menuButton('portraits','武将の肖像','book')+menuButton('gallery','元の屏風絵を鑑賞','fit')+menuButton('credits','音の出典','sound')+menuButton('backTitle','表題に戻る','play')+(document.fullscreenEnabled?menuButton('fullscreen',document.fullscreenElement?'全画面を解除':'全画面表示','fit'):'')+major('close','戦場に戻る')
@@ -154,7 +157,7 @@ function openPanel(key,portraitId=0){
   title='戦況記録';
   html=sim.log.map(e=>'<div class="log"><b>'+e.time+'</b><span>'+e.msg+'</span></div>').join('')+major('close','戦場に戻る')
  }else if(key==='result'){
-  title=sim.winner===0?'引き分け':sim.side===sim.winner?'勝利':'敗北';
+  title=sim.winner===0?'引き分け':spectator?army(sim.winner)+'勝利':sim.side===sim.winner?'勝利':'敗北';
   html='<div class="portrait resultPic" style="'+portrait(general(sim.winner||sim.side))+'"></div><p class="center">'+clock(sim.t)+'　'+sim.reason+'<br>'+(sim.winner!==0?army(sim.winner)+'が関ヶ原を制しました。':'')+'</p><div class="log"><b>西軍</b> 残存兵力　'+fmt(sim.total(W))+' 人</div><div class="log"><b>東軍</b> 残存兵力　'+fmt(sim.total(E))+' 人</div>'+major('resetSame','もう一度遊ぶ')+menuButton('sides','陣営・難易度を変更')+menuButton('history','戦況を振り返る');
  }else if(key==='sprites'){
   title='兵種と武将の図鑑';html=SpriteGallery.html()+major('close','戦場に戻る')
@@ -176,6 +179,10 @@ function action(k,b){
  if(k==='watch'){watchGame();return}
  if(['setSide','setDiff','army','help','menu','history','credits'].includes(k))cue('click');
  if(k==='new'){newBattle();cue('click');return}
+ if(k==='mist'){
+  art.mist=!art.mist;b.setAttribute('aria-pressed',art.mist);
+  dirty=true;return
+ }
  if(k==='art'){pixel=!pixel;paintMode();return}
  if(k==='names'){namesVisible=!namesVisible;tokenLayer.classList.toggle('noNames',!namesVisible);b.setAttribute('aria-pressed',namesVisible);draw(performance.now()/1000);return}
  if(k==='watchPause'){togglePlay();return}
@@ -211,6 +218,9 @@ dlg.addEventListener('cancel',e=>{e.preventDefault();closePanel()});
 document.addEventListener('pointerdown',soundStart,{passive:true});
 document.addEventListener('keydown',soundStart,{capture:true});
 document.addEventListener('click',e=>{
+ // A touch may retarget its compatibility click to a just-revealed button.
+ // Keyboard activation (detail 0) never belongs to the wake-up gesture.
+ if(wakeTap&&e.detail){wakeTap=false;return}
  if(e.target===dlg){closePanel();return}
  if(e.target.closest('#artView img')){e.target.classList.toggle('large');return}
  let b=e.target.closest('button');if(!b||b.disabled)return;
@@ -306,21 +316,28 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('resize',()=>{if(company){resizeStage();guide()}});
 
-let unlocked=false;
+let unlocked=false,wakeTap=false;
 function showBar(){
  if(screenMode==='watch'){mouseAt=performance.now();gameEl.classList.remove('calm')}
 }
 window.addEventListener('pointermove',showBar);
-window.addEventListener('pointerdown',()=>{unlocked=true;showBar()});
+window.addEventListener('pointerdown',e=>{
+ if(e.isPrimary)wakeTap=screenMode==='watch'&&gameEl.classList.contains('calm');
+ unlocked=true;showBar()
+});
 window.addEventListener('keydown',()=>{unlocked=true;showBar()},{capture:true});
 document.addEventListener('visibilitychange',()=>{last=performance.now();updateSound()});
 function setMode(mode){
+ if(mode==='watch')commandView=screenMode==='play'?view:null;
+ const restore=screenMode==='watch'&&mode==='play'?commandView:null;
+ if(mode!=='watch')commandView=null;
  screenMode=mode;
  gameEl.className=mode==='play'?'':mode==='watch'?'film':'film opening';
  $('inspect').style.display='none';$('notice').classList.remove('show');
- pointers.clear();held=null;pinch=null;showBar();resizeStage();updateSound()
+ pointers.clear();held=null;pinch=null;showBar();resizeStage(restore);updateSound()
 }
 function paintMode(){
+ $('mist').hidden=pixel;
  for(const b of document.querySelectorAll('.artButton')){b.textContent=pixel?'群像図':'金屏風';b.title=pixel?'金屏風に切り替える':'群像図に切り替える'}
  draw(performance.now()/1000)
 }
@@ -341,13 +358,14 @@ function watchGame(){
  if(!company)return;
  const fromTitle=screenMode==='title';
  if(phase==='ended'){openPanel('result');return}
- if(fromTitle){resetScore();setupGame(E,1)}
+ if(fromTitle){resetScore();setupGame(E,1,true)}
  company.resumeShot=!fromTitle&&(sim.t>2||speed!==1);company.lens=null;setMode('watch');filmClock=0;
  text('joinNow',fromTitle?'指揮を執る':'指揮に戻る');
  if(phase!=='running')togglePlay();else updateSound();
  last=performance.now();draw(last/1000)
 }
 function returnToGame(){
+ spectator=false;
  setMode('play');if(phase==='running')phase='paused';switchPhase();guide();last=performance.now();draw(last/1000)
 }
 
@@ -393,7 +411,7 @@ function loop(now){
   }else{
    if(sim.events.length)processEvents();
    if(sim.winner!==null){
-    phase='ended';setMode('play');draw(now*.001);switchPhase();cue(sim.winner===sim.side?'win':'lose');openPanel('result')
+    phase='ended';setMode('play');draw(now*.001);switchPhase();cue(spectator||sim.winner===sim.side?'win':'lose');openPanel('result')
    }else if(!chooseUnit().hp){select(sim.me.id,true);notify('選択した部隊が敗走。大将に戻りました。')}
    if(phase==='running'&&audioCtx&&audioEnabled&&seLevel)orchestra.tick(dt,company,screenMode==='watch'?emakiCamera(company,filmClock,fw,fh):view);
    if(now-lastUI>110){refreshHUD();guide();lastUI=now}
@@ -405,7 +423,7 @@ function loop(now){
  requestAnimationFrame(loop)
 }
 async function ready(){
- const images={};for(const k of ['silk','field'])images[k]=$('asset-'+k);
+ const images={};for(const k of ['silk','field','mistnorth','mistbanks','mistfront'])images[k]=$('asset-'+k);
  // Preload the banner and caption faces before caching any canvas text.
  const type=document.fonts?.load?['400 16px Sen','700 16px Sen','400 28px Yuji']
   .map(face=>document.fonts.load(face,'関ヶ原')):[];

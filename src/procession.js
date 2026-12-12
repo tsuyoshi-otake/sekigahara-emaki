@@ -37,6 +37,7 @@ class Procession{
   }
   // Settle the initial spacing offscreen. A company that has not received a
   // movement order should look the same immediately before and after the bell.
+  this.remaining=this.units.map(group=>group.length);
   this.grid=Array.from({length:crowdRow*(Math.ceil(MAXY/crowdCell)+2)},()=>[]);
   for(let i=0;i<5;i++){
    this.clearGrid();
@@ -123,25 +124,75 @@ class Procession{
  volleys(a){
   if(a.ranged){
    const v=a.u.volleys.find(v=>v.role===a.role&&!v.cancelled);
-   if(!v)a.volley=null;
-   else if(a.volley!==v){a.volley=v;a.variantIndex++;a.fired=false}
-   if(v?.fired&&!a.fired){
-    a.fired=true;
-    const x=v.aim.x+sn(a.seed)*17,y=v.aim.y+cs(a.seed)*22;
+   if(!v){a.volley=null;a.mark=null;a.release=null;return}
+   if(a.volley!==v){a.volley=v;a.variantIndex++;a.fired=false;a.release=null}
+   if(!a.fired){
+    const target=v.aim||this.b.units[v.target];
+    a.mark=Terrain.snap({x:target.x+sn(a.seed)*17,y:target.y+cs(a.seed)*22},true);
+    if(!v.fired)return;
+    a.fired=true;a.release={x:a.x,y:a.y};
     this.shots.push({a,role:a.role,variant:a.variantIndex%3,start:v.launch,impact:v.impact,
-     x:a.x,y:a.y,face:a.face,end:Terrain.snap({x,y},true),event:v});
+     ...a.release,face:a.face,end:a.mark,event:v});
    }
   }
-  if(a.u.rangedHitAt===this.t&&(a.key+Math.round(this.t*10))%3===0&&!a.lord){
-   a.shock=1;a.reaction++;
+ }
+ impacts(group){
+  // An impact belongs to the unit in the simulation. Give its visual reaction
+  // to the closest retainer at the actual end of each successful trajectory.
+  for(const shot of this.shots){
+   if(!shot.event.hit||shot.event.target!==group[0].u.id||shot.reacted)continue;
+   shot.reacted=true;
+   let nearest=null,best=Infinity;
+   for(const a of group){
+    if(a.flight||a.lord)continue;
+    const d=(a.x-shot.end.x)**2+(a.y-shot.end.y)**2;
+    if(d<best){best=d;nearest=a}
+   }
+   if(nearest&&nearest.shock<1){nearest.shock=1;nearest.reaction++}
+  }
+ }
+ retire(u){
+  const group=this.units[u.id];
+  if(u.rangedHitAt===this.t)this.impacts(group);
+  // At minimum the unit still represents its lord and both ranged ranks.
+  const keep=u.hp>0?Math.max(3,Math.ceil(group.length*Math.pow(u.hp/u.cap,.78))):0;
+  if(this.remaining[u.id]<=keep)return;
+  // Damage and volleys are computed for a whole company. Keep a visible
+  // representative of each firing rank while there is room beside the lord.
+  const reserve={bow:0,gun:0,front:0};
+  for(const a of group)if(!a.flight){
+   if(a.ranged)reserve[a.role]++;
+   if(a.melee)reserve.front++;
+  }
+  while(this.remaining[u.id]>keep){
+   // Keep the commander as the unit anchor until a rout. Prefer the soldier
+   // struck in the current exchange over an arbitrary member of the rear rank.
+   let victim=null,best=-1;
+   for(const a of group){
+    if(a.flight||a.lord&&keep)continue;
+    if(a.ranged&&keep>=3&&reserve[a.role]===1)continue;
+    if(a.melee&&keep>=4&&reserve.front===1)continue;
+    const score=a.shock>0?2+a.shock:a.fighting&&a.foe&&!a.foe.flight?1:0;
+    if(score>=best){best=score;victim=a}
+   }
+   const a=victim;
+   this.remaining[u.id]--;
+   if(a.ranged)reserve[a.role]--;
+   if(a.melee)reserve.front--;
+   a.flight=true;a.foe=null;a.volley=null;a.fighting=false;
+   // A depleted unit flees. A transfer or a distant, unhit retainer leaving
+   // the formation must not look like a soldier collapsing without a blow.
+   if(!keep||!u.damage||!best||a.rider||a.bearer)continue;
+   a.fall=true;a.vx=a.vy=a.pace=0;
+   if(!a.shock){a.shock=1;a.reaction++}
   }
  }
  destination(a,dt){
   const {u,foe}=a,sign=u.side||1;
   a.fighting=false;
   if(a.flight){
-   a.face=sign;
    if(a.fall)return a;
+   a.face=sign;
    if(u.id===9&&!a.lord&&a.depth<0&&a.run>.45&&a.run<1.05)return a;
    return {x:sign===1?1480:20,y:clamp(a.y+sn(a.seed)*80,56,612)};
   }
@@ -262,24 +313,19 @@ class Procession{
   this.t=this.b.t;this.match-=dt;
   if(this.match<=0){this.match=.32;this.matchFighters()}
   const t=this.t;this.clearGrid();
-  for(const u of this.b.units)if(u.moving||u.contact)this.lastMarch[u.id]=t;
-  for(const a of this.agents){a.prevX=a.x;a.prevY=a.y}
-  let company,keep;
+  for(const u of this.b.units){
+   if(u.moving||u.contact)this.lastMarch[u.id]=t;
+   this.retire(u);
+  }
   for(const a of this.agents){
    if(!a.life)continue;
-   const {u,i}=a;
-   if(company!==u){
-    company=u;
-    const n=this.units[u.id].length;
-    keep=u.hp>0?Math.max(1,Math.ceil(n*Math.pow(u.hp/u.cap,.78))):0;
-   }
-   if(i>=keep&&!a.flight){
-    a.flight=true;a.foe=null;a.volley=null;a.fall=u.hp>0&&!a.rider&&!a.bearer&&a.key%3!==0;
-   }
+   const {u}=a;
+   a.prevX=a.x;a.prevY=a.y;a.prevFace=a.face;
    if(a.flight){a.run+=dt;a.life=clamp(1-(a.run-(a.fall?3:4))*.5,0,1)}
+   if(a.fall)continue;
    a.shock=Math.max(0,a.shock-dt*2.8);
    if(!a.flight)this.volleys(a);
-   const before=a.face,goal=this.destination(a,dt);
+   const goal=this.destination(a,dt);
    // Let the rear ranks catch up after a march. Once in place, hold their
    // ground even if a messenger or another company passes through the file.
    const errand=a.role==='runner'&&(a.dispatch||a.bowAt>=0&&dist(a,goal)>4);
@@ -288,15 +334,20 @@ class Procession{
     a.vx=a.vy=0;
     if(!a.volley)a.face=u.facing;
    }else this.move(a,goal,dt);
-   if(before!==a.face)a.turnAt=t;
    if(!a.flight)this.separate(a,dt);
   }
-  // Later neighbours can push an actor back. Only the final displacement
-  // advances the gait, hoof sounds and dust, never the attempted velocity.
+  // Only actual progress along the intended path or the marching column
+  // counts as a stride. A sideways nudge or a shove backwards is not a step.
   for(const a of this.agents){
-   if(!a.life)continue;
-   const d=Math.hypot(a.x-a.prevX,a.y-a.prevY),pace=a.pace;
+   if(!a.life||a.fall)continue;
+   const dx=a.x-a.prevX,dy=a.y-a.prevY,pace=a.pace,u=a.u;
+   const speed=Math.hypot(a.vx,a.vy);
+   let d=speed?clamp((dx*a.vx+dy*a.vy)/speed,0,speed*dt):0;
+   if(!a.flight&&u.moving&&speed>0)d=Math.max(d,Math.min(dx*u.dx+dy*u.dy,u.speed*dt));
    a.pace=d/dt;
+   if(a.pace>9&&!a.fighting&&!a.flight&&!a.shock&&Math.abs(dx)>.35*Math.abs(dy)&&
+      (!a.volley||t-a.volley.start>=.8))a.face=Math.sign(dx);
+   if(a.prevFace!==a.face)a.turnAt=t;
    if(pace>9&&a.pace<=9)a.stopAt=t;
    a.walk+=d/(a.rider?40:25);
   }

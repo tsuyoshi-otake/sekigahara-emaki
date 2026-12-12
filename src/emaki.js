@@ -11,38 +11,9 @@ function poly(c,col,...p){
 }
 function oval(c,col,x,y,w,h){c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,0,0,TAU);c.fill()}
 const ink='#282323',cream='#e6ddc6',wine='#924335',steel='#405665',ocher='#b1905c';
-// Cloth, crest and edge colors for each of the eleven contingents.
-const silks=[
- ['#e0ddd0','#242831','#222831'],['#953a31','#e3cfb4','#b48c58'],['#d8d1ba','#302d2b','#363337'],['#3b5568','#e4e1cf','#ddd3b7'],['#352e2b','#ded7bc','#a18a61'],
- ['#e1dbc6','#292623','#883729'],['#80342e','#ded3b8','#ceb69d'],['#536f79','#e1dbca','#abb5ac'],['#435e70','#e5decc','#d5cbb2'],['#dfdcd1','#292829','#242330'],['#b69d68','#322823','#563b2b']];
-function mon(c,id,x,y,r,fg,bg){
- c.save();c.translate(x,y);c.scale(r,r);c.fillStyle=fg;c.strokeStyle=fg;c.lineWidth=.14;
- const circle=(x,y,r)=>oval(c,fg,x,y,r,r);
- if(id===0){
-  c.beginPath();c.arc(0,0,.96,0,TAU);c.stroke();
-  for(let i=0;i<3;i++){
-   c.rotate(TAU/3);oval(c,fg,-.15,-.47,.24,.28);oval(c,fg,.15,-.47,.24,.28);poly(c,fg,-.38,-.4,.38,-.4,0,-.03);
-   line(c,bg,.057,0,-.08,0,-.65);line(c,bg,.05,-.26,-.47,0,-.22,.26,-.47)
-  }
- }else if(id===9){c.beginPath();c.arc(0,0,.92,0,TAU);c.stroke();line(c,fg,.24,-.9,0,.9,0);line(c,fg,.24,0,-.9,0,.9)}
- else if(id===10||id===3){circle(0,0,.24);for(let i=0;i<8;i++)circle(.68*cs(TAU*i/8),.68*sn(TAU*i/8),.24)}
- else if(id===6||id===5){for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)circle(i*.62,j*.6,.23)}
- else if(id===8){for(let i=-1;i<=1;i++)circle(i*.6,0,.245);circle(0,-.6,.25);circle(0,.6,.25)}
- else if(id===2){poly(c,fg,-1,0,0,-1,1,0,0,1);poly(c,bg,-.57,0,0,-.57,.57,0,0,.57)}
- else if(id===4){c.beginPath();c.arc(0,0,.9,0,TAU);c.stroke();for(let i=-1;i<=1;i++)line(c,fg,.14,-.6,i*.4,.6,i*.4)}
- else if(id===7){
-  for(let j=0;j<3;j++){
-   c.rotate(TAU/3);
-   oval(c,fg,0,-.54,.23,.41);oval(c,bg,0,-.56,.084,.26);
-   line(c,fg,.1,0,-.22,.2,.1)
-  }
- }
- else circle(0,0,.78);
- c.restore()
-}
 class Workshop{
  constructor(images,create){
-  this.img=images;this.make=create;this.cache=new Map();
+  this.img=images;this.mist=true;this.make=create;this.cache=new Map();
   this.dust=[];this.rng=seeded(3146);
   for(let i=0;i<6;i++)this.dust.push(this.smoke(i));
   this.cacheBytes=0;this.limit=52*1024*1024;
@@ -86,57 +57,8 @@ class Workshop{
   const prefix=pixel?'silk/':small?'wide/':'gold/';
   return this.cached(prefix+key,()=>makeCel(this,key,w,h,pixel,small,paint))
  }
- banner(id,step,variant,pixel){
-  const z=this.detail||2;
-  return this.figure('b'+[id,step,variant,z],51*z,90*z,pixel,c=>{
-   c.scale(z,z);c.translate(32,88);
-   let [bg,fg,edge]=silks[id];
-   if(id!==7&&id!==9){
-    if(variant===1)[bg,fg]=[fg,bg];
-    if(variant===2){bg=cream;fg=id<5?steel:wine}
-   }
-   const wave=step*TAU/10;
-   const breadth=[16,12.5,20][variant];
-   const r=j=>-j*(variant===2?.109:.046)+sn(j*.077+wave)*j*.018;
-   line(c,ink,1.35,0,0,r(43),-43,r(82),-82);
-   line(c,'#b38c63',.5,.35,0,r(82)+.35,-82);
-   line(c,ink,1,r(79)+3,-79,r(79)-breadth-2,-79.8);
-   if(variant===1)poly(c,cream,r(81),-81,r(81)+11,-82+sn(wave),r(81)+8,-80,r(81)+10,-79,r(81),-79);
-   const pt=(a,i)=>[r(i)-1-a*(breadth+1.45*sn(i*.154+wave)), -i+a*(1.8*sn(i*.115+wave)+.4)];
-   const hem=variant===2?40:variant===1?22:26;
-   for(let i=hem;i<79;i+=2){
-    let a=pt(0,i),b=pt(1,i),d=pt(1,i+2.3),e=pt(0,i+2.3);
-    let col=bg;
-    if(id===2&&i<48&&Math.floor(i/7)%2)col=fg;
-    if(id===4&&i<44)col=fg;
-    if(variant===1&&id!==9&&id!==4&&i>38&&i<56)col=fg;
-    poly(c,col,...a,...b,...d,...e);
-    if(id===9&&i<60){
-     // Diagonal two-tone sashimono. Follow each fold of the moving cloth.
-     const split=y=>clamp((y-30)/30,0,1);
-     poly(c,fg,...a,...pt(1-split(i),i),...pt(1-split(i+2.3),i+2.3),...e)
-    }
-    const fold=sn(i*.154+wave);
-    poly(c,fold>0?'rgba(255,246,200,'+.12*fold+')':'rgba(45,29,28,'+(-.16*fold)+')',...a,...b,...d,...e);
-    line(c,'rgba(43,30,16,.5)',.55,...b,...d)
-   }
-   line(c,edge,.82,...pt(0,hem+2),...pt(1,hem+2));
-   const t=pt(.5,variant===2?65:68);
-   mon(c,id,t[0],t[1],breadth*.38,fg,bg);
-   if(variant===2&&id!==9){
-    for(let j=0;j<9;j++){
-     const p=x=>pt(x,46+.9*sn(x*9+wave));
-     line(c,fg,1.45,...p(j/9),...p((j+1)/9))
-    }
-   }
-   if(id===5&&!variant){
-    c.font='bold 7px Sen,"Noto Serif CJK JP",serif';c.fillStyle=fg;c.textAlign='center';
-    for(let j=0;j<3;j++){let p=pt(.5,56-j*9);c.fillText(['大一','大万','大吉'][j],p[0],p[1]+3)}
-   }else if(!variant&&(id===3||id===8||id===10)){
-    const p=pt(.5,47);mon(c,id,p[0],p[1],5.2,fg,bg)
-   }
-   for(let j=hem+4;j<79;j+=10)line(c,ink,.68,...pt(0,j),r(j)+.6,-j)
-  })
+ banner(id,step,variant,pixel,mirror=false){
+  return paintedBanner(this,id,step,variant,pixel,mirror)
  }
  smoke(i){
   let c=this.make(136,58),a=c.getContext('2d'),rand=this.rng;
@@ -237,34 +159,48 @@ function emakiCamera(scene,time,w,h,title=false){
  if(title){
   tx=733+sn(time*.19)*64;ty=318+sn(time*.25)*58;
   zoom=1.32+.24*(.5+.5*sn(time*.18-.9));head='';sub='';
- }else if(time>=41||scene.resumeShot){
-  const b=scene.b, key=Math.floor(time/41)*8+i;
-  const live=b.units.filter(u=>u.hp&&u.side),front=live.filter(u=>u.contact);
-  const pair=front.length?front:live;
-  if(scene.lens?.key!==key||!scene.lens?.focus.hp){
-   const focus=(i===4?b.units[0]:i===5?b.units[5]:i===6&&b.units[10].side&&b.units[10].hp?b.units[10]:pair[(i+Math.floor(time/41)*3)%pair.length])||b.units[0];
-   scene.lens={key,focus}
-  }
-  const u=scene.lens.focus,foe=u.contact&&b.units[u.engaged];
-  if(i===0||i===7){head='関ヶ原';sub=['辰の刻','巳の刻','午の刻','未の刻','申の刻'][Math.floor((b.t+30)/60)];}
-  else{
-   tx=(foe?(u.x+foe.x)*.5:u.x)+(e-.5)*78;ty=(foe?(u.y+foe.y)*.5:u.y)-22;
-   head=i===2||i===6?'':u.name;sub=army(u.side)+(u.leader?'大将':u.contact?'交戦中':u.moving?'進軍中':'布陣');
-  }
- }else if((i===2||i===6||i===1||i===3)&&scene.b.t>4){
-  let a=i===2||i===1?scene.b.units[6]:scene.b.units[7];
-  if(!a.hp||!a.contact)a=scene.b.units.find(u=>u.hp&&u.contact&&u.side===-1)||a;
-  if(a&&a.contact){
-   let b=scene.b.units[a.engaged];tx=lerp(tx,(a.x+b.x)/2,.65);ty=lerp(ty,(a.y+b.y)/2-24,.64);
-  }
- }
- if(!title){
-  const crossing=scene.b.firstCrossing,join=scene.b.units[10],now=scene.b.t;
+ }else{
+  const b=scene.b,units=b.units,crossing=b.firstCrossing,join=units[10],now=b.t;
+  const cycle=Math.floor(time/41),dynamic=cycle>0||scene.resumeShot,key=cycle*8+i;
   if(now-join.joinAt<5){
    tx=join.x;ty=join.y-25;zoom=2.65;head='小早川秀秋';sub=army(join.side)+'に参戦';
   }else if(crossing&&now-crossing.time<3.8){
-   const unit=scene.b.units[crossing.id];
+   const unit=units[crossing.id];
    tx=unit.x;ty=unit.y-25;zoom=3.15;head=unit.name;sub=crossing.kind==='bridge'?'橋に迫る':'浅瀬を渡る';
+  }else if(i===0||i===7){
+   if(dynamic){head='関ヶ原';sub=['辰の刻','巳の刻','午の刻','未の刻','申の刻'][Math.floor((now+30)/60)]}
+  }else if(dynamic||((i<=3||i===6)&&now>4)){
+   // Keep the same subject for a cut, even if it briefly leaves contact.
+   const lens=scene.lens?.key===key?scene.lens:(scene.lens={key});
+   if(!lens.focus?.hp){
+    const live=units.filter(u=>u.hp&&u.side),front=live.filter(u=>u.contact);
+    const pool=front.length?front:live,opening=units[i<=2?6:7];
+    if(dynamic)lens.focus=(i===4?units[0]:i===5?units[5]:i===6&&join.side&&join.hp?join:pool[(i+cycle*3)%pool.length])||units[0];
+    else lens.focus=opening.hp&&opening.contact?opening:front.find(u=>u.side===W)||opening;
+    lens.foe=null;lens.caption=''
+   }
+   const u=lens.focus,enemy=u.contact&&units[u.engaged],hold=.28;
+   // A short release delay keeps both framing and caption stable near the
+   // engagement boundary. These timers are in film seconds, even at 4x.
+   if(!lens.foe?.hp||time>lens.until)lens.foe=null;
+   if(enemy?.hp&&(!lens.foe||lens.foe===enemy)){lens.foe=enemy;lens.until=time+hold}
+   const foe=lens.foe,x=foe?(u.x+foe.x)*.5:u.x,y=foe?(u.y+foe.y)*.5:u.y;
+   if(dynamic){
+    tx=x+(e-.5)*78;ty=y-22;
+    head=i===2||i===6?'':u.name;
+    const status=u.leader?'大将':foe?'交戦中':u.moving?'進軍中':'布陣';
+    if(lens.pending!==status){lens.pending=status;lens.since=time}
+    if(!lens.caption||time-lens.since>=hold)lens.caption=status;
+    sub=army(u.side)+lens.caption
+   }else if(foe){tx=lerp(tx,x,.65);ty=lerp(ty,y-24,.64)}
+   // Sound and drawing can request the same frame. A zero delta must not
+   // advance the pan twice. New cuts start directly on their own subject.
+   const dt=time-lens.time;
+   if(dt>=0&&dt<.5){
+    const blend=Math.min(1-Math.exp(-dt*6),dt*140/(Math.hypot(tx-lens.x,ty-lens.y)||1));
+    tx=lerp(lens.x,tx,blend);ty=lerp(lens.y,ty,blend)
+   }
+   lens.x=tx;lens.y=ty;lens.time=time
   }
  }
  if(w/h<1.5){zoom*=Math.min(2.7,1.7/(w/h))}
@@ -282,7 +218,7 @@ function displayPosition(a,alpha){
  return {x:lerp(a.prevX,a.x,alpha),y:lerp(a.prevY,a.y,alpha)}
 }
 class Panorama{
- constructor(kit){this.art=kit;this.layers=new Layers(kit);this.retainers=[];this.press=[];this.hitboxes=[];
+ constructor(kit){this.bearings=new WeakMap();this.art=kit;this.layers=new Layers(kit);this.retainers=[];this.press=[];this.hitboxes=[];
   const r=seeded(91916);
   // A rear guard and each lord's curtain enclosures. The runners use separate paths.
   for(let [id,x,y,z] of [[5,145,297,1],[0,1351,300,1],[9,282,76,.64],[3,1189,82,.65],[10,756,568,.64]]){
@@ -345,13 +281,14 @@ class Panorama{
    c.drawImage(art.dust[a.key%6],p.x-ww*.5-a.face*q*27*k,p.y-(10+q*13)*k,ww,ww*.44)
   }
   c.globalAlpha=1;
+  if(v.caption&&!pixel&&art.mist)queueMist(deck,v,art.img,adrift?tm:0);
   deck.sort((a,b)=>a.p.y-b.p.y);this.hitboxes=[];
   for(let {p,k,a,guard,scenery} of deck){
    if(scenery){scenery(c);continue}
    if(guard){
     let {id,side,seed,flag}=guard;
     c.save();c.translate(p.x,p.y);c.scale(-side*k,k);
-    if(flag)drawCel(c,art.banner(id,Math.floor(t*3+seed)%10,0,pixel),-23,-75,44,78);
+    if(flag)drawCel(c,art.banner(id,Math.floor(t*3+seed)%10,0,pixel,side>0),-23,-75,44,78);
     const role=flag?'flag':seed<.64?'horse':seed<4?'spear':'bow';
     const rider=role==='horse',frames=rider?6:4;
     const anim={state:'idle',variant:flag?0:Math.floor(seed)%3,frames,frame:Math.floor(t*2+seed)%frames};
@@ -359,11 +296,7 @@ class Panorama{
     draw(c,art,{role,u:guard,i:Math.floor(seed)},anim,pixel);
     c.restore();continue
    }
-   let face=a.face,u=a.u;
-   if(v.rotated){
-    const target=a.foe||s.b.units[a.volley?.target]||s.b.units[u.engaged];
-    face=(target&&target.hp!==0?Math.sign(target.y-a.y):a.pace>9&&Math.abs(a.vy)>4?Math.sign(a.vy):0)||face;
-   }
+   const u=a.u,dir=actorBearing(v,a,s.t,this.bearings),face=directionFace(dir);
    if(!a.flight)this.hitboxes.push([a.u.id,p.x,p.y,k,a.rider?27:10,a.bearer?74:a.rider?47:24]);
    c.save();c.translate(p.x,p.y);c.scale(k*face,k);
    if(a.life!==1)c.globalAlpha=a.life;
@@ -373,7 +306,7 @@ class Panorama{
    }
    const anim=Motion.pose(a,s.t||t);
    if(a.bearer){
-    const cloth=art.banner(u.id,Math.floor(tm*5+a.seed)%10,a.variant,pixel);
+    const cloth=art.banner(u.id,Math.floor(tm*5+a.seed)%10,a.variant,pixel,face<0);
     const lift=anim.state==='signal'?(u.id===5?9:4)*sn(anim.frame*Math.PI/8):0;
     const delay=u.id===1?[.44,0,.22][a.variant]:0;
     const wave=u.id===1?sn(Math.PI*clamp((tm-u.signalAt-delay)/.85,0,1)):0;
@@ -390,8 +323,7 @@ class Panorama{
     c.restore()
    }
    if(a.lord&&u.id===8&&Terrain.kind(a)==='hill')c.rotate(clamp(a.vy/280,-.1,.1));
-   if(a.rider)drawRider(c,art,a,anim,pixel);
-   else drawInfantry(c,art,a,anim,pixel);
+   drawFacing(c,art,a,anim,pixel,dir);
    c.restore()
   }
   drawVolleys(c,v,s,adrift,art,tm);
@@ -429,21 +361,20 @@ class Panorama{
 function drawVolleys(c,v,s,animated,art,tm){
  for(const shot of s.shots){
   const origin=v.point(shot),dest=v.point(shot.end),k=v.unit*shot.a.size*clamp(.81+(origin.y-v.oy)/v.ph*.32,.79,1.2);
-  const face=Math.sign(dest.x-origin.x)||shot.face;
-  const tip=infantryEffectOrigin(shot.role,shot.variant);
+  const dir=screenBearing(v,shot.end.x-shot.x,shot.end.y-shot.y),face=directionFace(dir);
+  const tip=effectOrigin(shot.role,shot.variant,dir);
   const x=origin.x+tip.x*face*k,y=origin.y+tip.y*k;
   const time=Math.max(0,tm-shot.start),phase=clamp(time/(shot.impact-shot.start),0,1);
   const dx=dest.x-x,dy=dest.y-y-13*k;
   c.save();
   if(shot.role==='bow'&&phase<1){
-   const lift=Math.min(85*k,Math.hypot(dx,dy)*.3);
-   c.translate(x+phase*dx,y+phase*dy-4*lift*phase*(1-phase));
-   c.rotate(Math.atan2(dy-4*lift*(1-2*phase),dx));c.scale(k,k);
+   const arc=arrowPath(phase,dx,dy,face===1?tip.angle:Math.PI-tip.angle,k);
+   c.translate(x+arc.x,y+arc.y);c.rotate(arc.angle);c.scale(k,k);
    line(c,'#3c2616',1.3,-17,0,0,0);
    poly(c,ink,3,0,-2,-1.7,-1,0,-2,1.7);
    poly(c,cream,-13,0,-18,-1.8,-17,0,-18,1.8)
   }else if(shot.role==='gun'){
-   c.translate(x,y);c.scale(k*face,k);
+   c.translate(x,y);c.scale(k*face,k);c.rotate(tip.angle);
    if(animated&&time<.105)poly(c,'#ffdb78',-2,0,7,-3,5,-1,14,0,5,1,8,4);
    for(let j=0;j<4;j++){
     const f=clamp(time*1.55-j*.055,0,1),r=4+f*(8+j);

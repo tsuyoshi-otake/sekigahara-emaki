@@ -38,6 +38,11 @@ art.figure=(key,w,h,pixel,paint)=>{
  }
  return originalFigure(key,w,h,pixel,paint)
 };
+// Include all cloth widths, the gold fan and reversed inscriptions in the
+// clipping check above, even when an angle is rare in the opening formation.
+for(let id=0;id<11;id++)for(let step=0;step<10;step++){
+ for(const variant of [0,1,2])for(const mirror of [false,true])art.banner(id,step,variant,false,mirror);
+}
 for(const pixel of [true,false]){
  const paper=art.paper(pixel),original=pixel?images.silk:images.field;
  assert.equal(art.paper(pixel),paper);
@@ -50,10 +55,11 @@ for(const pixel of [true,false]){
   assert.equal(new Set(outfits).size,3,role+' clothing variants');
  }
  c.imageSmoothingEnabled=!pixel;
- function render(actor,anim){
+ function render(actor,anim,dir=2){
   c.clearRect(-56,-72,112,85);
-  const draw=actor.rider?drawRider:drawInfantry;
-  draw(c,art,actor,anim,pixel);
+  c.save();c.scale(directionFace(dir),1);
+  drawFacing(c,art,actor,anim,pixel,dir);
+  c.restore();
   assert(canvas.data().some(x=>x>0),'blank pose');
   return hash(canvas);
  }
@@ -74,6 +80,24 @@ for(const pixel of [true,false]){
  assert.equal(hooves.size,1,'The 30 idle cels must all have planted hooves');
  for(const group of scene.units)signals.add(render(group[0],{state:'signal',frame:4,frames:8,variant:0}));
  assert.equal(signals.size,11);
+ const cast=[...Object.keys(Motion.clips),'runner','flag','drum'].map(role=>scene.agents.find(a=>a.role===role));
+ cast.push(...scene.units.map(group=>group[0]));
+ for(const a of cast){
+  const idle={state:'idle',variant:0,frame:0,frames:a.rider?6:4};
+  const views=new Set(directionName.map((_,dir)=>render(a,idle,dir)));
+  assert.equal(views.size,8,a.u.name+' '+a.role+' directions');
+ }
+ const horse=cast.find(a=>a.role==='horse');
+ for(let dir=0;dir<8;dir++){
+  const planted=new Set();
+  for(let variant=0;variant<5;variant++)for(let frame=0;frame<6;frame++){
+   render(horse,{state:'idle',variant,frame,frames:6},dir);
+   const feet=c.getImageData(78,141,68,6).data;
+   assert(feet.some(x=>x!==0));
+   planted.add(createHash('sha256').update(feet).digest('hex'));
+  }
+  assert.equal(planted.size,1,'idle hooves '+directionName[dir]);
+ }
  // Exercise actual depth ordering. Record which drawImage calls put the
  // moving soldier and the same tree on screen before and after crossing.
  function checkDepth(ctx,view){
@@ -88,7 +112,7 @@ for(const pixel of [true,false]){
   for(const tree of [trees[11],bank]){
    let plant,retainer;
    tree.scenery({drawImage:image=>plant=image});
-   const actor={...scene.agents.find(a=>a.role==='spear'),...tree.world};
+   const actor={...scene.agents.find(a=>a.role==='spear'),...tree.world,pace:0,fighting:false};
    const test=new Panorama(art);test.retainers=[];test.press=[];
    const state={agents:[actor],b,shots:[],hits:[],t:0};
    const axis=view.rotated?'x':'y';
@@ -96,7 +120,8 @@ for(const pixel of [true,false]){
    try{
     for(const side of [-1,1]){
      actor[axis]=tree.world[axis]+side*10;
-     drawInfantry({drawImage:image=>retainer=image},art,actor,Motion.pose(actor,0),pixel);
+     const dir=screenBearing(view,actor.face,0);
+     drawFacing({drawImage:image=>retainer=image},art,actor,Motion.pose(actor,0),pixel,dir);
      const order=[];
      ctx.drawImage=(image,...args)=>{
       if(image===plant)order.push('tree');
@@ -125,5 +150,5 @@ for(const pixel of [true,false]){
   assert.notEqual(still,paint());
   assert(art.cacheBytes<=52*1024*1024);
  }
- console.log(pixel?'群像図':'金屏風','288 unique cels, 11 distinct lords, planted hooves, landscape and portrait depth passed');
+ console.log(pixel?'群像図':'金屏風','288 unique cels, 19 figures × 8 directions, planted hooves, landscape and portrait depth passed');
 }

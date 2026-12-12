@@ -15,9 +15,13 @@ const Motion=(()=>{
  function pose(a,t){
   const role=a.lord?'horse':a.role,u=a.u;
   const use=(state,variant,phase)=>clip(role,state,variant,phase);
-  if(a.fall)return use('fall',0,a.run/.63);
+  if(a.fall){
+   // Finish the recoil already in progress, then collapse without turning.
+   const recoil=.24,elapsed=a.run-(a.shock?recoil*Math.max(.25,a.shock):0);
+   return elapsed<0?use('react',a.reaction,1+elapsed/recoil):use('fall',0,elapsed/.63);
+  }
   if(a.flight&&a.lord&&u.id===9&&a.run<1.1)return use('signal',0,a.run/1.1);
-  if(a.flight)return use('run',0,a.walk%1);
+  if(a.flight)return a.pace>9?use('run',0,a.walk%1):use('idle',0,0);
   const ago=t-u.signalAt;
   if(a.lord&&ago<1.35)return use('signal',0,ago/1.35);
   if(a.role==='drum'&&u.buff>0&&ago<2)return use('signal',0,ago*2%1);

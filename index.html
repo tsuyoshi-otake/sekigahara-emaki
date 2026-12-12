@@ -10,6 +10,9 @@
 <body>
 <img id="art" hidden alt="" src="assets/byobu.webp">
 <img id="asset-field" hidden alt="" src="assets/field.webp">
+<img id="asset-mistnorth" hidden alt="" src="assets/mistnorth.webp">
+<img id="asset-mistbanks" hidden alt="" src="assets/mistbanks.webp">
+<img id="asset-mistfront" hidden alt="" src="assets/mistfront.webp">
 <img id="asset-silk" hidden alt="" src="assets/silk.webp">
 
 <svg aria-hidden="true" id="defs" xmlns="http://www.w3.org/2000/svg" width="0" height="0"><defs>
@@ -64,6 +67,7 @@
   <canvas id="stage" aria-label="動く関ヶ原合戦図屏風"></canvas>
   <div id="filmBar" class="mapBtn">
     <button data-action="art" class="artButton" title="群像図に切り替える">金屏風</button>
+    <button data-action="mist" id="mist" aria-pressed="true" title="金雲の表示を切り替える">金雲</button>
     <button data-action="sound" class="audioToggle" aria-label="音の切り替え"><svg class="icon"><use href="#sound"/></svg></button>
   </div>
   <div id="opening">
@@ -121,13 +125,19 @@
 <script src="src/motion.js"></script>
 <script src="src/procession.js"></script>
 <script src="src/infantry.js"></script>
+<script src="src/foot-view.js"></script>
 <script src="src/riders.js"></script>
+<script src="src/mounted-view.js"></script>
+<script src="src/facing.js"></script>
 <script src="src/landscape.js"></script>
 <script src="src/paper.js"></script>
 <script src="src/borders.js"></script>
+<script src="src/mist.js"></script>
 <script src="src/layers.js"></script>
 <script src="src/bounds.js"></script>
 <script src="src/cels.js"></script>
+<script src="src/attire.js"></script>
+<script src="src/standards.js"></script>
 <script src="src/emaki.js"></script>
 <script src="src/portraits.js"></script>
 <script src="src/gallery.js"></script>

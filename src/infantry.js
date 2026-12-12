@@ -3,23 +3,23 @@
 const Infantry = (() => {
  const cloth = [
   // lacquer, shade, edge, trousers, sash
-  ['#445467','#283440','#798593','#d6cbb0','#dcd7c6'],
-  ['#963e30','#5c2e29','#b56349','#c6b198','#dfd4b7'],
+  ['#393a3b','#222326','#666361','#d6cbb0','#dcd7c6'],
+  ['#963d2e','#58281f','#c4684c','#c6b198','#dfd4b7'],
   ['#393838','#222223','#69645b','#8c7e69','#994332'],
-  ['#987748','#514131','#b69c6c','#d3c3a6','#333b44'],
-  ['#365d46','#233e31','#718064','#954a33','#dbcfb5'],
-  ['#bfb49a','#665441','#ded4bb','#536253','#36362e'],
-  ['#354e60','#233340','#668087','#768086','#d0bd94'],
-  ['#79483a','#493531','#a4745e','#d6c6a5','#b59c73']
+  ['#544337','#312923','#8a755e','#d3c3a6','#333b44'],
+  ['#34433a','#232a25','#696f5b','#954a33','#dbcfb5'],
+  ['#51473c','#302923','#917e64','#536253','#36362e'],
+  ['#343c42','#20272b','#616967','#768086','#d0bd94'],
+  ['#503731','#302421','#8c6950','#d6c6a5','#b59c73']
  ];
- const colors = [0,1,5,6,2,7,2,4,7,6,3];
+ const colors = [0,1,5,6,2,7,6,4,7,6,3];
  const ink='#362d27',skin='#d5b28e',shadow='#99684e',thread='#bda47a',iron='#2f2f2e';
  // A common company colour under three cuts of clothing. Reuse these cels
  // across ranks rather than creating a new set of frames for each actor.
  const outfits=cloth.map(([coat,shade,edge,hakama,sash])=>[
-  [coat,shade,edge,hakama,sash,coat],
+  [coat,shade,edge,hakama,sash,coat===cloth[1][0]?coat:shade],
   [coat,shade,edge,shade,sash,'#d9d1bf'],
-  [coat,shade,edge,'#c3b390',hakama,coat===cloth[4][0]?'#275439':'#435647']
+  [coat,shade,edge,'#c3b390',hakama,coat===cloth[4][0]?'#37513e':'#425261']
  ]);
  // The longer skeleton uses the existing field scale, foot pivot and hit area.
  const stature=.9;
@@ -230,7 +230,7 @@ const Infantry = (() => {
    oval(c,coat,2.19,-2,.6,.66)
   }else if(p.role==='sword'){
    c.save();c.translate(-3.27,-1.73);c.rotate(.29);lamellae(c,pal,2.04,4.72,3,1.44);c.restore();
-   oval(c,wash(c,-4,-5,4,-2,ink,'#685f56',iron),-.88,-3.15,4.7,3.42);
+   oval(c,wash(c,-4,-5,4,-2,dark,light,coat),-.88,-3.15,4.7,3.42);
    for(let j=-2;j<=2;j++)fold(c,ink,.27,-.89,-6.5,j*1.84,-5.69,j*2-1,-2.29);
    contour(c,iron,-5.51,-2.26,2.73,-3.11,5.14,-1.88,1,-1.66,-4.5,-.92);
    line(c,thread,.23,-5.1,-1.28,1.51,-1.95,4.82,-2);
@@ -491,10 +491,11 @@ const Infantry = (() => {
   drawCel(c,sprite,-ox,-oy,width,height)
  }
  function origin(role,variant){
-  const {px,py,dx,dy}=prop(pose(role,{state:'attack',variant,frame:3,frames:8}));
+  const {px,py,dx,dy,angle}=prop(pose(role,{state:'attack',variant,frame:3,frames:8}));
   const distance=role==='bow'?3:20;
-  return {x:(px+distance*dx)*stature,y:(py+distance*dy)*stature}
+  return {x:(px+distance*dx)*stature,y:(py+distance*dy)*stature,angle}
  }
- return {draw,origin}
+ const palette=a=>outfits[colors[a.u.id]][(a.i??0)%3];
+ return {draw,origin,palette,pose,prop,gear,lamellae,quiver}
 })();
 const drawInfantry=Infantry.draw, infantryEffectOrigin=Infantry.origin;

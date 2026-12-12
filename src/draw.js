@@ -20,7 +20,7 @@ function buildMarkers(){
  }
  resizeStage()
 }
-function resizeStage(){
+function resizeStage(restore){
  fw=field.clientWidth;fh=field.clientHeight;
  dpr=Math.min(screenMode==='play'?1.7:1.4,window.devicePixelRatio||1);
  canvas.width=fw*dpr;canvas.height=fh*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -35,7 +35,13 @@ function resizeStage(){
   l.w=l.vertical?us*1.68:us*((fw<=490?1.25:4.9)+l.u.name.length);l.h=l.vertical?(l.u.name.length*1.1+1.25)*us:us*1.75;
   l.el.style.width=l.w+'px';l.el.style.height=l.h+'px';l.drawX=null
  }
- setView(1,0,0)
+ if(!restore||restore.z===1){setView(1,0,0);return}
+ if(restore.w===fw&&restore.h===fh){setView(restore.z,restore.ox,restore.oy);return}
+ // The phone may have rotated during the film. Preserve the map point at
+ // the centre of the previous command view, not its old screen offsets.
+ const focus=restore.inverse(restore.w/2,restore.h/2);
+ const p=paintView(fw,fh,restore.z,0,0,rotated).point(focus);
+ setView(restore.z,fw/2-p.x,fh/2-p.y)
 }
 function setView(s,x,y){
  dirty=true;
@@ -150,7 +156,9 @@ function draw(t,alpha=1){
  painter.draw(ctx,camera,company,animTime,pixel,film?-1:selected,!reduced,alpha);
  if(film)tiltShift();
  painter.finish(ctx,fw,fh,screenMode==='watch',camera.caption);
- if(film)return;
+ // Floating orders belong only to the command view. Leaving them queued
+ // keeps the renderer active even when the film is paused.
+ if(film){fx.length=0;return}
  placeMarkers(alpha);
  for(let u of sim.units)route(u,sim.t);
  fx=fx.filter(f=>t-f.start<f.life);

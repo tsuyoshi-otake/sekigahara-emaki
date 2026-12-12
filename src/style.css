@@ -440,3 +440,7 @@ footer.lacquer{background:linear-gradient(110deg,#27241d,#171715 50%,#27241e);bo
  .sitters .portrait{width:29px;height:29px}
  .sitters button{padding:2px 4px}
 }
+
+#filmBar #mist[hidden]{display:none}
+#mist[aria-pressed=true]{color:#f4ce87}
+#mist[aria-pressed=false]{color:#ccc1a7;text-decoration:line-through}
