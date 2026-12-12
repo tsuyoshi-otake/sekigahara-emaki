@@ -483,8 +483,10 @@ const riderInk=(()=>{
  }
  function outfit(a,state){
   const {u}=a,hero=a.lord||a.role==='lord';
-  const home=hero&&(u.id===0||u.id===5)&&!u.moving&&!u.contact&&
-   (state==='idle'||state==='signal'||state==='brace'||state==='stop')&&
+  // A captain may still be catching up after the unit stops. Once settled,
+  // keep the camp seat through both the signal and the rally that follows it.
+  const home=hero&&(u.id===0||u.id===5)&&!u.moving&&!u.contact&&!a.flight&&a.standing!==false&&
+   (state==='idle'||state==='signal'||state==='rally'||state==='brace'||state==='stop')&&
    Math.abs(u.y-330)<45&&Math.abs(u.x-(u.id===0?1320:180))<75;
   const kit=u.id,id=hero?u.id:(a.i%2||kit===1?-1:-2);
   const h=hero&&kit===10?scarlet:houses[kit],coat=hero?h[3]:((a.i||0)+kit*3)%coats.length;

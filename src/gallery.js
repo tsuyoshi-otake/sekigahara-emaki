@@ -142,7 +142,7 @@ const SpriteGallery=(()=>{
     <div class="sg-clips" role="group" aria-label="動作"></div>
     <div class="sg-insignia" hidden>
      <canvas width="176" height="396" role="img"></canvas>
-     <dl><dt>旗印</dt><dd class="sg-standard"></dd><dt>甲冑</dt><dd class="sg-armor"></dd></dl>
+     <dl><dt>旗印（考証）</dt><dd class="sg-standard"></dd><dt>甲冑</dt><dd class="sg-armor"></dd></dl>
     </div>
    </div>
   </div>`;
@@ -185,7 +185,7 @@ const SpriteGallery=(()=>{
  }
  function mount(contents,battleArt,pixel){
   const art=new Workshop(battleArt.img,battleArt.make);
-  art.detail=6;art.limit=12*1024*1024;
+  art.historicFlags=battleArt.historicFlags;art.detail=6;art.limit=12*1024*1024;
   const root=contents.querySelector('.sg'),find=sel=>root.querySelector(sel);
   const person=find('.sg-person'),view=find('.sg-view'),ctx=view.getContext('2d');
   const range=find('.sg-range'),count=find('.sg-count'),portraitEl=find('.portrait');
@@ -203,6 +203,8 @@ const SpriteGallery=(()=>{
    if(!actor.lord)return;
    const id=actor.u.id,c=flag.getContext('2d');
    flag.setAttribute('aria-label',entries[+person.value][1]+'隊の旗印');
+   // The cited examples show the researched set even in classic mode.
+   art.historicFlags=true;
    flag.height=id===0?626:396;
    c.save();c.translate(139,366);c.scale(4.1,4.1);
    drawCel(c,art.banner(id,0,0,pixel,false),-32,-84,51,90);c.restore();
@@ -210,6 +212,7 @@ const SpriteGallery=(()=>{
     c.save();c.translate(85,616);c.scale(2.76,2.76);
     drawCel(c,art.banner(id,0,2,pixel,false),-32,-84,51,90);c.restore()
    }
+   art.historicFlags=battleArt.historicFlags;
    find('.sg-standard').textContent=standardNotes[id];
    find('.sg-armor').textContent=armorNotes[id]
   }

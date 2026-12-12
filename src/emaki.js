@@ -13,7 +13,7 @@ function oval(c,col,x,y,w,h){c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,0,0
 const ink='#282323',cream='#e6ddc6',wine='#924335',steel='#405665',ocher='#b1905c';
 class Workshop{
  constructor(images,create){
-  this.img=images;this.mist=true;this.make=create;this.cache=new Map();
+  this.img=images;this.mist=true;this.historicFlags=false;this.make=create;this.cache=new Map();
   this.dust=[];this.rng=seeded(3146);
   for(let i=0;i<6;i++)this.dust.push(this.smoke(i));
   this.cacheBytes=0;this.limit=52*1024*1024;
@@ -259,7 +259,7 @@ class Panorama{
    let p=point(displayPosition(a,alpha)),k=unit*a.size*clamp(.81+(p.y-oy)/ph*.32,.79,1.2);
    if(!visible(p,110*k))continue;
    deck.push({p,k,a});
-   if((a.pace>14||a.fighting)&&!a.fall&&(a.key%3===1||a.rider))trails.push({p,k,a})
+   if((a.stride>14||a.fighting)&&!a.fall&&(a.key%3===1||a.rider))trails.push({p,k,a})
   }
   if(select>=0){
    let a=s.units[select][0],p=point(displayPosition(a,alpha));
@@ -310,7 +310,7 @@ class Panorama{
     const lift=anim.state==='signal'?(u.id===5?9:4)*sn(anim.frame*Math.PI/8):0;
     const delay=u.id===1?[.44,0,.22][a.variant]:0;
     const wave=u.id===1?sn(Math.PI*clamp((tm-u.signalAt-delay)/.85,0,1)):0;
-    const lean=(a.flight?-.65:a.pace>9?-.16:-.02)-(1-u.morale/100)*.34-wave*.34;
+    const lean=(a.flight?-.65:lerp(-.02,-.16,clamp(a.stride/32,0,1)))-(1-u.morale/100)*.34-wave*.34;
     c.save();c.translate(3,-2-lift);c.rotate(lean+.035*sn(tm*2+a.seed));
     const scale=[1,.86,.82][a.variant];
     c.scale(scale,scale);drawCel(c,cloth,-32,-84,51,90);

@@ -40,9 +40,17 @@ art.figure=(key,w,h,pixel,paint)=>{
 };
 // Include all cloth widths, the gold fan and reversed inscriptions in the
 // clipping check above, even when an angle is rare in the opening formation.
-for(let id=0;id<11;id++)for(let step=0;step<10;step++){
- for(const variant of [0,1,2])for(const mirror of [false,true])art.banner(id,step,variant,false,mirror);
+for(const historic of [true,false]){
+ art.historicFlags=historic;
+ for(let id=0;id<11;id++)for(let step=0;step<10;step++){
+  for(const variant of [0,1,2])for(const mirror of [false,true])art.banner(id,step,variant,false,mirror);
+ }
 }
+const classic=art.banner(9,0,0,false);
+art.historicFlags=true;
+assert.notEqual(hash(classic),hash(art.banner(9,0,0,false)));
+art.historicFlags=false;
+assert.equal(art.banner(9,0,0,false),classic);
 for(const pixel of [true,false]){
  const paper=art.paper(pixel),original=pixel?images.silk:images.field;
  assert.equal(art.paper(pixel),paper);

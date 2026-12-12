@@ -25,6 +25,6 @@ if(process.argv.includes('--render')){
   Function('require','images','createCanvas',source+'\n'+read('tests/render.js'))(require,art,createCanvas);
  }).catch(e=>{console.error(e);process.exitCode=1});
 }else{
- const suite=['tests/terrain.js','tests/ranks.js','tests/battle.js','tests/camera.js','tests/casualty.js','tests/facing.js'];
+ const suite=['tests/terrain.js','tests/ranks.js','tests/battle.js','tests/camera.js','tests/casualty.js','tests/facing.js','tests/camp.js','tests/movement.js'];
  Function('require',source+'\n'+suite.map(read).join('\n'))(require);
 }

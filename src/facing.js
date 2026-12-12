@@ -19,12 +19,17 @@ function actorBearing(v,a,t,history){
  }
  if(a.fall)return old.dir;
  if(a.volley&&!a.volley.cancelled&&a.mark&&t-a.volley.start<.8){
+  old.pending=null;
   const base=a.fired&&a.release||a;
-  old.dir=screenBearing(v,a.mark.x-base.x,a.mark.y-base.y)
- }else if(a.fighting&&a.foe){
-  old.dir=screenBearing(v,a.foe.x-a.x,a.foe.y-a.y,old.dir)
- }else if(a.pace>9&&a.prevX!==undefined&&!a.shock){
-  old.dir=screenBearing(v,a.x-a.prevX,a.y-a.prevY,old.dir)
+  old.dir=screenBearing(v,a.mark.x-base.x,a.mark.y-base.y,a.fired?undefined:old.dir)
+ }else{
+  // Require a sustained change before turning. Use simulation time so that
+  // a second draw of the same tick cannot confirm a transient direction.
+  let dir=old.dir;
+  if(a.fighting&&a.foe)dir=screenBearing(v,a.foe.x-a.x,a.foe.y-a.y,old.dir);
+  else if(a.gait&&a.pace>5&&!a.shock)dir=screenBearing(v,a.travelX,a.travelY,old.dir);
+  if(dir!==old.pending){old.pending=dir;old.since=t}
+  if(t-old.since>=.06)old.dir=dir
  }
  return old.dir
 }

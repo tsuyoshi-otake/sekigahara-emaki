@@ -61,6 +61,8 @@
   assert(steps>15);
   // A pure shove against the intended gait, outside a marching column.
   rider.u.moving=false;
+  // Start the isolated shove at rest with no previous crowd impulse.
+  rider.travelX=rider.travelY=rider.neighbours=rider.stride=rider.gait=0;
   const move=s.move.bind(s),separate=s.separate.bind(s),before=rider.walk;
   s.move=(a,p,t)=>{if(a!==rider)return move(a,p,t);a.vx=30;a.vy=0;a.x+=1};
   s.separate=(a,t)=>{if(a!==rider)return separate(a,t);a.x-=2};

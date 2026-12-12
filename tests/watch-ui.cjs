@@ -39,6 +39,13 @@ async function run(){
    return winner;
   };
   await start();
+  const flags='#filmBar [data-action=flags]';
+  assert.equal(await page.textContent(flags),'旗・絵巻');
+  await page.tap(flags);
+  assert.equal(await page.evaluate(()=>art.historicFlags),true);
+  assert.equal(await page.textContent(flags),'旗・考証');
+  await page.tap(flags);
+  assert.equal(await page.evaluate(()=>art.historicFlags),false);
   await page.tap('#mist');
   assert.equal(await page.evaluate(()=>art.mist),false);
   await page.tap('#filmBar [data-action=art]');

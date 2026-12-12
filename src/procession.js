@@ -7,6 +7,7 @@ class Procession{
   this.b=battle;this.t=battle.t;this.agents=[];this.units=[];this.match=0;
   this.hits=[];this.shots=[];this.r=seeded(16351);
   this.lastMarch=battle.units.map(()=>-10);
+  this.fronts=[];
   const r=this.r;
   for(const u of battle.units){
    const group=[];
@@ -30,7 +31,7 @@ class Procession{
      rider,bearer,lord,ranged,melee,size:lord?1.04:(rider?.66:.73)+r()*.105,
      variant:i===11?2:i===23?1:0,tint:u.id===10?8:(u.side===E?4:0)+(i+u.id)%4,
      cadence:.80+r()*.39,shock:0,reaction:0,vx:0,vy:0,charge:r(),foe:null,walk:r()*10,
-     pace:0,life:1,flight:false,run:0,fall:false,stopAt:-10,turnAt:-10,bowAt:-10,
+     travelX:0,travelY:0,pace:0,stride:0,gait:0,life:1,flight:false,run:0,fall:false,stopAt:-10,turnAt:-10,bowAt:-10,
      volley:null,variantIndex:i,signalAt:-10,dispatch:null};
     group.push(a);this.agents.push(a);
    }
@@ -41,8 +42,23 @@ class Procession{
   this.grid=Array.from({length:crowdRow*(Math.ceil(MAXY/crowdCell)+2)},()=>[]);
   for(let i=0;i<5;i++){
    this.clearGrid();
-   for(const a of this.agents)this.separate(a,1/30);
+   for(const a of this.agents)this.separate(a);
+   for(const a of this.agents)this.resolve(a,1/30,true);
   }
+ }
+ // Contacts in the simulation may alternate between two equally close
+ // enemies. Keep the visual formation intact through brief interruptions.
+ trackFront(u){
+  const prev=this.fronts[u.id],id=u.contact?u.engaged:-1,t=this.t;
+  if(!prev||u.order==='move'||u.via||u.side!==prev.side||!u.hp){
+   this.fronts[u.id]={side:u.side,engaged:id,facing:u.facing};
+   return
+  }
+  if(prev.next!==id){prev.next=id;prev.since=t}
+  const old=this.b.units[prev.engaged];
+  if(!old?.hp||dist(u,old)>114||t-prev.since>=.15)prev.engaged=id;
+  if(prev.turn!==u.facing){prev.turn=u.facing;prev.turnAt=t}
+  if(t-prev.turnAt>=.13)prev.facing=u.facing;
  }
  matchFighters(){
   // Pair only opposing companies in actual contact; don't duel on opposite banks.
@@ -51,7 +67,9 @@ class Procession{
    if(!a.melee||a.flight||a.u.side!==W)continue;
    for(const group of this.units){
     const v=group[0].u;
-    if(v.side!==E||!v.hp||a.u.engaged!==v.id&&v.engaged!==a.u.id)continue;
+    if(v.side!==E||!v.hp)continue;
+    const left=this.fronts[a.u.id]||a.u,right=this.fronts[v.id]||v;
+    if(left.engaged!==v.id&&right.engaged!==a.u.id)continue;
     for(const b of group){
      if(!b.melee||b.flight)continue;
      const dx=a.x-b.x,dy=a.y-b.y,d=dx*dx+dy*dy*2;
@@ -85,8 +103,9 @@ class Procession{
  rearRank(a,x,y,lane){
   const {u,threat}=a,bow=a.role==='bow';
   // Turn both rear ranks with the front, even on a vertical approach.
-  if(u.contact){
-   const enemy=this.b.units[u.engaged],d=dist(enemy,u)||1;
+  const front=this.fronts[u.id]||u;
+  if(front.engaged>=0){
+   const enemy=this.b.units[front.engaged],d=dist(enemy,u)||1;
    const dx=(enemy.x-u.x)/d,dy=(enemy.y-u.y)/d;
    const standOff=(bow?187:147)+sn(a.seed)*10;
    x=enemy.x-dx*standOff+dy*lane*u.side;
@@ -183,12 +202,14 @@ class Procession{
    // A depleted unit flees. A transfer or a distant, unhit retainer leaving
    // the formation must not look like a soldier collapsing without a blow.
    if(!keep||!u.damage||!best||a.rider||a.bearer)continue;
-   a.fall=true;a.vx=a.vy=a.pace=0;
+   a.fall=true;a.vx=a.vy=a.pace=a.stride=a.gait=0;
    if(!a.shock){a.shock=1;a.reaction++}
   }
  }
  destination(a,dt){
   const {u,foe}=a,sign=u.side||1;
+  const front=this.fronts[u.id]||u,contact=front.engaged>=0;
+  const engaged=a.fighting;
   a.fighting=false;
   if(a.flight){
    if(a.fall)return a;
@@ -201,12 +222,12 @@ class Procession{
    if(dest)return dest;
   }
   if(foe&&!foe.flight&&u.order!=='move'&&dist(a,u)<158&&
-     (u.engaged===foe.u.id||foe.u.engaged===u.id)&&Terrain.clear(a,foe)){
+     (front.engaged===foe.u.id||(this.fronts[foe.u.id]||foe.u).engaged===u.id)&&Terrain.clear(a,foe)){
    const gap=(a.rider?23:13)+(foe.rider?23:13);
    const dir=Math.sign(foe.x-a.x)||a.face;
    if(Math.abs(foe.x-a.x)>7)a.face=dir;
    const d=dist(a,foe);
-   if(d<gap+15&&u.contact){
+   if(d<gap+(engaged?22:15)&&contact){
     a.fighting=true;
     const before=a.charge;
     a.charge+=dt*(.58+a.cadence*.28);
@@ -216,13 +237,13 @@ class Procession{
     }
    }
    const beat=sn(a.charge*TAU-.95);
-   const front=(u.x+foe.u.x)/2+clamp(a.depth-48,-30,30)*dir;
-   return {x:lerp(foe.x-dir*(gap+3),front-dir*gap*.5,.26)+dir*6*beat,
+   const middle=(u.x+foe.u.x)/2+clamp(a.depth-48,-30,30)*dir;
+   return {x:lerp(foe.x-dir*(gap+3),middle-dir*gap*.5,.26)+dir*6*beat,
     y:lerp(foe.y,(u.y+foe.u.y)/2+a.dy,.35)};
   }
-  const facing=u.facing;
+  const facing=front.facing;
   let depth=a.depth,dy=a.dy;
-  if(u.contact){
+  if(contact){
    if(a.lord)depth=-40;
    else if(a.melee)depth=Math.min(depth*.62,49);
    if(u.id===7||u.id===6)dy*=1.18;
@@ -234,8 +255,8 @@ class Procession{
   }
   if(u.id===2&&since<1.4&&depth<0)depth+=18*sn(Math.PI*since/1.4);
   if(u.id===3&&a.lord&&this.t-a.turnAt<.32)return a;
-  if(u.id===4&&a.lord&&since<.62&&!u.contact)return a;
-  if(u.id===8&&!u.moving&&!u.contact&&!a.lord){depth*=.72;dy*=.76}
+  if(u.id===4&&a.lord&&since<.62&&!contact)return a;
+  if(u.id===8&&!u.moving&&!contact&&!a.lord){depth*=.72;dy*=.76}
   if(u.id===10&&u.signal==='join'&&!a.lord&&since<clamp((80-depth)/160,0,1))return a;
   if(a.ranged&&a.volley&&!a.volley.cancelled&&this.t-a.volley.start<.8){
    const target=this.b.units[a.volley.target];
@@ -246,7 +267,7 @@ class Procession{
   const marching=u.order==='move'||u.via;
   if(a.ranged&&!marching)({x,y}=this.rearRank(a,x,y,dy));
   const crossing=Terrain.crossings.find(c=>Math.abs(u.x-c.x)<c.halfWidth+82&&Math.abs(u.y-c.y)<c.halfHeight+30);
-  if(crossing&&(!u.contact||marching)){
+  if(crossing&&(!contact||marching)){
    // Fold into files before entering the narrows; unfold on the far bank.
    const width=crossing.kind==='bridge'?12:21;
    // Leave the banks spread out. Only the ranks about to step onto a deck
@@ -264,7 +285,7 @@ class Procession{
   const speed=Math.min(d/dt,d*(a.fighting?6:3.6),velocity*a.cadence*Terrain.speed(a,a.rider));
   if(!a.fighting&&!a.flight&&!a.foe){
    if(Math.abs(dx)>7&&speed>10)a.face=Math.sign(dx);
-   else if(!a.volley||this.t-a.volley.start>=.8)a.face=a.u.facing;
+   else if(!a.volley||this.t-a.volley.start>=.8)a.face=a.prevFace;
   }
   const push=a.shock*a.face*23;
   const blend=1-Math.exp(-dt*14);
@@ -273,7 +294,7 @@ class Procession{
   const q={x:clamp(a.x+a.vx*dt,20,1480),y:clamp(a.y+a.vy*dt,56,612)};
   // A horse is wider than its ground anchor. When holding the bank,
   // leave space for the outer hooves without blocking a bridge or ford.
-  if(a.rider&&a.u.contact&&a.u.order!=='move'&&!a.u.via&&!a.flight){
+  if(a.rider&&this.fronts[a.u.id].engaged>=0&&a.u.order!=='move'&&!a.u.via&&!a.flight){
    for(const sign of [-1,1]){
     const reach=sign*(a.lord?16:12);
     if(Terrain.kind({x:q.x+reach,y:q.y})!=='river')continue;
@@ -288,12 +309,29 @@ class Procession{
  clearGrid(){
   for(const bin of this.grid)if(bin.length)bin.length=0;
  }
- nudge(a,dx,dy){
-  if(a.standing)return;
-  const to={x:clamp(a.x+dx,20,1480),y:clamp(a.y+dy,56,612)};
-  const pos=Terrain.moveActor(a,to);a.x=pos.x;a.y=pos.y;
+ // Accumulate contacts against a single set of predicted locations. Moving
+ // an actor during the pair loop lets later collisions undo earlier pushes.
+ resolve(a,dt,placing=false){
+  if(a.standing){a.travelX=a.travelY=0;return}
+  // Each additional overlapping neighbour contributes progressively less.
+  // Limit the combined shove and ease changes in velocity, not screen pixels.
+  let x=a.x,y=a.y;
+  if(a.neighbours&&!a.flight){
+   const k=Math.min(.28,dt*8,.86/a.neighbours,dt*95/(Math.hypot(a.pushX,a.pushY)||1));
+   x+=a.pushX*k;y+=a.pushY*k;
+  }
+  const start=placing?a:{x:a.prevX,y:a.prevY,key:a.key,rider:a.rider};
+  if(!placing){
+   const k=1-Math.exp(-dt*12);
+   x=lerp(start.x+a.travelX,x,k);y=lerp(start.y+a.travelY,y,k);
+  }
+  // Recheck the complete step against the bank, fences and trunks.
+  const p=Terrain.moveActor(start,{x:clamp(x,20,1480),y:clamp(y,56,612)});
+  if(!placing){a.travelX=p.x-start.x;a.travelY=p.y-start.y}
+  a.x=p.x;a.y=p.y;
  }
- separate(a,dt){
+ separate(a){
+  a.pushX=a.pushY=a.neighbours=0;
   const cell=(Math.floor(a.y/crowdCell)+1)*crowdRow+Math.floor(a.x/crowdCell)+1;
   for(let row=cell-crowdRow;row<=cell+crowdRow;row+=crowdRow)for(let i=row-1;i<=row+1;i++){
    const bin=this.grid[i];
@@ -302,15 +340,18 @@ class Procession{
     const dx=a.x-b.x,dy=(a.y-b.y)*1.2,dd=dx*dx+dy*dy;
     const req=(a.rider?25:14)+(b.rider?25:14);
     if(dd>=req*req||dd<.0001)continue;
-    const q=Math.sqrt(dd),p=(req-q)/q*Math.min(.42,dt*10);
-    this.nudge(a,dx*p,dy*p/1.2);
-    this.nudge(b,-dx*p,-dy*p/1.2);
+    const q=Math.sqrt(dd),p=(req-q)/q;
+    const x=dx*p,y=dy*p/1.2;
+    const weight=Math.min(1,(req-q)*.2);
+    a.pushX+=x;a.pushY+=y;a.neighbours+=weight;
+    b.pushX-=x;b.pushY-=y;b.neighbours+=weight;
    }
   }
   this.grid[cell].push(a);
  }
  update(dt){
   this.t=this.b.t;this.match-=dt;
+  for(const u of this.b.units)this.trackFront(u);
   if(this.match<=0){this.match=.32;this.matchFighters()}
   const t=this.t;this.clearGrid();
   for(const u of this.b.units){
@@ -334,21 +375,28 @@ class Procession{
     a.vx=a.vy=0;
     if(!a.volley)a.face=u.facing;
    }else this.move(a,goal,dt);
-   if(!a.flight)this.separate(a,dt);
+   if(!a.flight)this.separate(a);
   }
   // Only actual progress along the intended path or the marching column
   // counts as a stride. A sideways nudge or a shove backwards is not a step.
   for(const a of this.agents){
    if(!a.life||a.fall)continue;
-   const dx=a.x-a.prevX,dy=a.y-a.prevY,pace=a.pace,u=a.u;
+   this.resolve(a,dt);
+   const dx=a.travelX,dy=a.travelY,u=a.u;
    const speed=Math.hypot(a.vx,a.vy);
    let d=speed?clamp((dx*a.vx+dy*a.vy)/speed,0,speed*dt):0;
    if(!a.flight&&u.moving&&speed>0)d=Math.max(d,Math.min(dx*u.dx+dy*u.dy,u.speed*dt));
    a.pace=d/dt;
-   if(a.pace>9&&!a.fighting&&!a.flight&&!a.shock&&Math.abs(dx)>.35*Math.abs(dy)&&
-      (!a.volley||t-a.volley.start>=.8))a.face=Math.sign(dx);
-   if(a.prevFace!==a.face)a.turnAt=t;
-   if(pace>9&&a.pace<=9)a.stopAt=t;
+   // Use a short moving average and separate enter/exit thresholds. Do
+   // not count a shove as a stride or let it restart the stopping pose.
+   const gait=a.gait;
+   a.stride=a.standing?0:lerp(a.stride,a.pace,1-Math.exp(-dt*11));
+   a.gait=a.stride<(gait?6:12)?0:a.stride>(gait===2?23:34)?2:1;
+   if(!a.fighting&&!a.flight&&!a.shock&&(!a.volley||t-a.volley.start>=.8)){
+    a.face=a.gait&&Math.abs(dx)>.35*Math.abs(dy)&&Math.abs(dx)>.12?Math.sign(dx):a.prevFace;
+   }
+   if(a.prevFace!==a.face&&t-a.turnAt>.3)a.turnAt=t;
+   if(gait&&!a.gait)a.stopAt=t;
    a.walk+=d/(a.rider?40:25);
   }
   this.hits=this.hits.filter(h=>t-h.time<.48);

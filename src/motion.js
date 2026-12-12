@@ -21,7 +21,7 @@ const Motion=(()=>{
    return elapsed<0?use('react',a.reaction,1+elapsed/recoil):use('fall',0,elapsed/.63);
   }
   if(a.flight&&a.lord&&u.id===9&&a.run<1.1)return use('signal',0,a.run/1.1);
-  if(a.flight)return a.pace>9?use('run',0,a.walk%1):use('idle',0,0);
+  if(a.flight)return a.gait?use('run',0,a.walk%1):use('idle',0,0);
   const ago=t-u.signalAt;
   if(a.lord&&ago<1.35)return use('signal',0,ago/1.35);
   if(a.role==='drum'&&u.buff>0&&ago<2)return use('signal',0,ago*2%1);
@@ -33,7 +33,7 @@ const Motion=(()=>{
   if(a.fighting)return use('attack',a.key+Math.floor(a.charge),a.charge%1);
   if(a.volley?.fired&&t-a.volley.start<1.15)return use('retreat',0,(t-a.volley.start-.8)/.35);
   if(t-a.turnAt<.26)return use('turn',0,(t-a.turnAt)/.26);
-  if(a.pace>9)return use(a.pace>29?'run':'walk',0,a.walk%1);
+  if(a.gait)return use(a.gait===2?'run':'walk',0,a.walk%1);
   if(t-a.stopAt<.34)return use('stop',0,(t-a.stopAt)/.34);
   if(u.order==='guard'&&ago<1.8)return use('brace',0,ago/1.8);
   if((u.buff>0||u.signal==='join')&&ago<2)return use('rally',0,ago/2);

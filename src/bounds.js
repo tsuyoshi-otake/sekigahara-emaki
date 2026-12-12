@@ -65,11 +65,11 @@ const goldBounds=(()=>{
   if(typeof key!=='string')return [0,0,w,h];
   // At 2x the three different banners and the gold fan occupy separate
   // strips of a 102 × 180 stage. Leave room for folds and mirrored text.
-  if(key[0]==='b'&&w===102&&h===180){
+  if((key[0]==='b'||key[0]==='B')&&w===102&&h===180){
    const [id,,variant]=key.slice(1).split(',');
    if(variant==='0')return [16,8,52,172];
    if(variant==='1')return [22,8,62,172];
-   if(variant==='2')return id==='0'?[20,8,80,172]:[0,8,68,172]
+   if(variant==='2')return key[0]==='b'&&id==='0'?[20,8,80,172]:[0,8,68,172]
   }
   const foot=key.startsWith('foot:');
   if(!foot&&!key.startsWith('rider/'))return [0,0,w,h];
