@@ -78,6 +78,9 @@ const queueBorderTrees=(()=>{
       canRead=false
      }
     }
+    // Reuse the prepared pigments without changing the original opacity mask.
+    c.globalCompositeOperation='source-in';
+    c.drawImage(art.paper(pixel),ox+l,oy+t,w,h,0,0,w,h);
     pieces.push({tile,x:ox+x,y:oy+y,l:ox+l,t:oy+t,opacity:canRead ? .85 : .68})
    }
   }

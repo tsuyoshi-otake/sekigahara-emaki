@@ -54,7 +54,7 @@ const SpriteGallery=(()=>{
  .sg :focus-visible{outline:2px solid #174562;outline-offset:1px}
  .sg button[aria-pressed=true]{color:#fff6de;background:#882c1d;border-color:#6c1b10;box-shadow:inset 0 0 0 2px #882c1d,inset 0 0 0 3px #efc38795}
  .sg-pick,.sg-playback{display:grid;align-items:center;gap:7px;grid-template-columns:42px minmax(0,1fr) 42px}
- .sg-pick button{font:22px var(--sans)}
+ .sg-pick button{font:22px var(--serif)}
  .sg .sg-person{width:100%;padding:0 6px;text-align:center;font-size:18px;font-weight:700;letter-spacing:.1em}
  .sg-stage{position:relative;margin:10px 0;border:1px solid #866637;outline:1px solid #f4d898;outline-offset:-4px}
  .sg-view{width:100%;height:auto;display:block}
@@ -65,12 +65,12 @@ const SpriteGallery=(()=>{
  .sg-playback{grid-template-columns:42px minmax(0,1fr) 4.5em;gap:12px}
  .sg-playback .icon{width:18px;height:18px}
  .sg-range{width:100%;height:32px;accent-color:#8d2d1b;margin:0;cursor:pointer}
- .sg-count{text-align:right;font:14px var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap}
+ .sg-count{text-align:right;font:14px var(--serif);font-variant-numeric:tabular-nums;white-space:nowrap}
  .sg-panes,.sg-clips{display:grid;gap:5px}
  .sg-panes{grid-auto-flow:column;grid-auto-columns:1fr}
  .sg-clips{margin-top:10px}
  .sg-clips button{padding:0 14px;justify-content:space-between;min-height:43px}
- .sg-clips small{font:12px var(--sans)}
+ .sg-clips small{font:12px var(--serif)}
  .sg-clips.sg-move{grid-template-columns:1fr 1fr}
  .sg-move button{justify-content:center}
  .sg-move small{display:none}
@@ -130,7 +130,7 @@ const SpriteGallery=(()=>{
   const scale=rider?6:role==='flag'?4.25:role==='sword'||role==='spear'?7.8:8.7;
   c.save();
   c.imageSmoothingEnabled=true;
-  const paper=pixel?art.img.silk:art.img.field;
+  const paper=art.paper(pixel);
   c.drawImage(paper,0,0,880,476);
   const shade=c.createRadialGradient(432,242,52,432,242,490);
   shade.addColorStop(0,pixel?'#f7e3bb3b':'#ffe8ac36');

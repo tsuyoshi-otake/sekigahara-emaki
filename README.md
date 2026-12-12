@@ -9,6 +9,7 @@
 ## 戦場での見どころ
 
 - 「軍議」から「兵種と武将の図鑑」を開くと、両画風で兵や武将の動作を再生できます。スライダーを動かすと一時停止し、1コマずつ確認できます。
+- 交戦中、弓足軽は鉄砲足軽より後ろに展開し、敵の前衛が迫ると間を取ります。これは隊内の兵の動きです。命令、射程や損害の判定は引き続き部隊単位で行います。
 - 井伊直政の隊は騎馬、島左近の隊は槍足軽が中心です。旗手・使番・陣太鼓は部隊の動きや号令に応じて動きます。
 - 群像図では、井伊隊は朱、宇喜多隊は緑の具足と青い旗、島津隊は白黒に染め分けた旗が目印です。配色と意匠はゲーム用の演出です。
 - 待機中の馬は蹄を止め、耳や尾を動かします。林では兵が幹を回り込み、木の奥に入ると枝葉に隠れます。画面端の背景画の樹木は重なりだけを表現しています。
@@ -47,5 +48,5 @@ node tests/run.js --render
 - BGM は伊藤ケイスケ「[龍太鼓](https://opentracks.com/bgm/detail/23222/track/2)」のループ版です。[OpenTracksの音源利用ライセンス](https://opentracks.com/help/articles/license/)に従い、ゲーム内の音源を抽出して他の用途に使うことや再配布することを禁じます。この条件をお守りください。
 - 時代劇の効果音は [VSQ plus+](https://vsq.co.jp/plus/) の素材を加工しています。
 - [OpenGameArt](https://opengameart.org/) の CC0 素材を使用しています。蹄は congusbongus 編のうち StephenSaldanha、D4XX、MrFizzywig の音源、足音は HaelDB、交戦音は StarNinjas です。
-- フォントは Noto Serif CJK JP のサブセットです。[SIL OFL](assets/OFL.txt)
+- 題字脇の見出しや観戦字幕には [Yuji Syuku](https://github.com/Kinutafontfactory/Yuji)、説明文には Noto Serif CJK JP の標準・太字を使用しています。いずれもゲーム用のサブセットです。[Yuji のライセンス](assets/Yuji-OFL.txt) ／ [Noto のライセンス](assets/OFL.txt)
 - 屏風画像および収録素材の権利はそれぞれの権利者に帰属します。

@@ -1,20 +1,28 @@
 // Small, articulated byobu figures. The feet are the origin and face right.
-// Cel identity excludes actor ID, elapsed time and facing so a file of men
-// shares a small set of sheets, including across the two camera modes.
+// Each cut shares cels across soldiers, independent of elapsed time and facing.
 const Infantry = (() => {
  const cloth = [
   // lacquer, shade, edge, trousers, sash
-  ['#364f6c','#23354f','#7b8993','#eadabe','#f8ead4'],
-  ['#b43d22','#792916','#e96b3d','#f4dfb4','#ffedd3'],
-  ['#39363b','#201f25','#797174','#91836b','#e64626'],
-  ['#a9732e','#60432c','#e6bb68','#f5dfb5','#28394a'],
-  ['#35714e','#234536','#96a560','#af4c2d','#e8dfc4'], // Ukita, malachite over cinnabar
-  ['#cab480','#705038','#eed8a1','#738369','#38362e'],
-  ['#29567b','#172e45','#769295','#747e8f','#e2cea4'],
-  ['#774b44','#402d32','#bb8670','#ded3ad','#d3ae6b']
+  ['#445467','#283440','#798593','#d6cbb0','#dcd7c6'],
+  ['#963e30','#5c2e29','#b56349','#c6b198','#dfd4b7'],
+  ['#393838','#222223','#69645b','#8c7e69','#994332'],
+  ['#987748','#514131','#b69c6c','#d3c3a6','#333b44'],
+  ['#365d46','#233e31','#718064','#954a33','#dbcfb5'],
+  ['#bfb49a','#665441','#ded4bb','#536253','#36362e'],
+  ['#354e60','#233340','#668087','#768086','#d0bd94'],
+  ['#79483a','#493531','#a4745e','#d6c6a5','#b59c73']
  ];
  const colors = [0,1,5,6,2,7,2,4,7,6,3];
- const ink='#3e2c26',skin='#edbd8d',shadow='#b57049',thread='#e1b569',iron='#332e2b';
+ const ink='#362d27',skin='#d5b28e',shadow='#99684e',thread='#bda47a',iron='#2f2f2e';
+ // A common company colour under three cuts of clothing. Reuse these cels
+ // across ranks rather than creating a new set of frames for each actor.
+ const outfits=cloth.map(([coat,shade,edge,hakama,sash])=>[
+  [coat,shade,edge,hakama,sash,coat],
+  [coat,shade,edge,shade,sash,'#d9d1bf'],
+  [coat,shade,edge,'#c3b390',hakama,coat===cloth[4][0]?'#275439':'#435647']
+ ]);
+ // The longer skeleton uses the existing field scale, foot pivot and hit area.
+ const stature=.9;
  const lift=[0,.43,1,1,.89,.54,.28,.08],strike=[0,-.25,-.46,.57,1,.85,.44,.11];
 
  // The pose solver is also the source of the ranged effect attachment points.
@@ -28,8 +36,8 @@ const Infantry = (() => {
   let x=0,lower=.46*w,lean=1.4,bend=0,tilt=.06*b,look=1,spread=4,reach=0,raise=0;
   let arm=0,kneel=0,kick=0,step=0,air=0;
   if(walk){
-   step=(retreat?-1:1)*b*(run?9:6.5);
-   lean=retreat?-1.5:run?5.2:3;
+   step=(retreat?-1:1)*b*(run?11.6:7.6);
+   lean=retreat?-1.5:run?6.5:3.3;
    lower=(run?2:1.2)*(1-Math.abs(w));air=run?Math.max(0,Math.abs(w)-.7)*4:0;
    tilt+=run?.16:0;arm=b*(run?7:5);spread=1;
   }else if(idle){
@@ -64,8 +72,8 @@ const Infantry = (() => {
    spread+=wind*2;
   }else if(action){
    spread+=v*.6;reach=strike[f];x=reach*(v===1?.7:3);
-   lean+=reach*(v===1?.8:3);spread+=lift[f]*(v===1?4:3);
-   lower+=lift[f]*(v===1?3:1);tilt=.24*reach;
+   lean+=reach*(v===1?1.1:4);spread+=lift[f]*(v===1?5.5:4.4);
+   lower+=lift[f]*(v===1?4:2.4);tilt=.24*reach;
    if(v===2){kick=Math.max(0,-reach)*7;x+=2*lift[f]}
   }else if(hit){
    const q=[.38,1,.73,.24][Math.floor(t*4)];
@@ -89,18 +97,17 @@ const Infantry = (() => {
   }else if(state==='fall'){
    kneel=Math.min(1,t*4);bend=easing((t-.1)*1.4)*1.45;lean-=2*pulse;tilt+=.44*t;
   }
-  lower+=6*kneel;
-  const y=-12+lower-air,sx=x+lean,sy=y-9.5+Math.abs(lean)*.3-raise*.38;
-  return {role,v,f,state,x,y,sx,sy,w,b,look,tilt,bend,reach,arm,step,spread,
-   kick,air,walk,run,kneel,raise,size,action,hit};
+  lower+=9.5*kneel;
+  const y=-16.8+lower-air,sx=x+lean,sy=y-10.6+Math.abs(lean)*.3-raise*.38;
+  return {role,v,f,state,x,y,sx,sy,w,b,look,tilt,bend,reach,arm,step,spread,kick,air,walk,run,kneel,raise,size,action,hit};
  }
 
  // Ink outlines are deliberately finer than the stitching on the outer edge.
- function edge(c,fill,width=.31){
+ function edge(c,fill,width=.24){
   c.closePath();c.fillStyle=fill;c.fill();c.lineWidth=width;c.strokeStyle=ink;c.stroke()
  }
  function contour(c,color,...points){
-  poly(c,color,...points);c.lineWidth=.31;c.strokeStyle=ink;c.stroke()
+  poly(c,color,...points);c.lineWidth=.24;c.strokeStyle=ink;c.stroke()
  }
  function wash(c,x,y,X,Y,a,b,d){
   const g=c.createLinearGradient(x,y,X,Y);
@@ -135,15 +142,15 @@ const Infantry = (() => {
   fold(c,thread,.26,-r,-.05,0,-.47,r,-.18);
   for(const j of [-1,1]){
    oval(c,thread,j*(r-.31),.26,.23,.21);
-   line(c,'#c89347',.18,r*j,.3,(r+flare)*j,h-.26)
+   line(c,'#a38a5e',.18,r*j,.3,(r+flare)*j,h-.26)
   }
  }
  function leg(c,p,pal,sign){
   const [,dark,light,trouser]=pal;
-  const lift=p.walk?Math.max(0,-sign*p.w)*(p.run?6:4):sign<0?p.kick:0;
+  const lift=p.walk?Math.max(0,-sign*p.w)*(p.run?7.2:4.7):sign<0?p.kick:0;
   const ax=p.x+sign*1.4,ay=p.y-.3;
   let fx=sign*(p.spread+p.step),fy=-1-lift-p.air;
-  let kx=(ax+fx)*.5+1.7+lift*.56,ky=(ay+fy)*.5+.25;
+  let kx=(ax+fx)*.5+1.35+lift*.7,ky=(ay+fy)*.5+.25;
   if(p.kneel){
    const high=sign>0;
    if(p.state!=='idle')fx=lerp(fx,p.x+(high?8:-9),p.kneel);
@@ -155,7 +162,7 @@ const Infantry = (() => {
    fx=lerp(fx,sign*2.5,down);fy=lerp(fy,sign>0?5:8,down);
    kx=lerp(kx,sign>0?6:1,down);ky=lerp(ky,-.8,down)
   }
-  const d=joint(c,kx,ky,fx,fy);
+  const d=joint(c,kx,ky,fx,fy);c.scale(.81,1);
   contour(c,wash(c,-2,0,2,0,ink,light,dark),-1.9,-.6,1.6,-.65,1.29,d*.42,.92,d,-1.08,d,-1.63,d*.4);
   for(let s=-1;s<=1;s++)line(c,dark,.22,1.06*s,0,.68*s,d);
   for(let q of [.25,.67]){
@@ -164,21 +171,20 @@ const Infantry = (() => {
    line(c,'#ece0c0',.21,-1.1,q*d,-1.7,q*d+1,-1.74,q*d+.45)
   }
   c.restore();
-  c.save();c.translate(fx,fy);c.rotate(lift*.084);
+  c.save();c.translate(fx,fy);c.rotate(lift*.084);c.scale(.88,1);
   contour(c,dark,-1.08,-1.4,.96,-.88,1.84,-.4,2.82,-.32,3,.39,2.36,.68,-1.19,.78);
   line(c,ink,.71,-1.25,.86,.26,1,2.58,.79,3,.53);
-  line(c,'#e5bd7b',.35,-1.28,.75,.26,.91,2.5,.68,2.95,.47);
+  line(c,'#c8b692',.35,-1.28,.75,.26,.91,2.5,.68,2.95,.47);
   line(c,thread,.28,-.97,-.61,.7,.51,1.46,-.38,1.86,.62);
   c.restore();
-  const L=joint(c,ax,ay,kx,ky),r=p.size*3.14;
-  const flax=sign>0?trouser:'#af9777';
+  const L=joint(c,ax,ay,kx,ky),r=p.size*2.96;
   c.beginPath();c.moveTo(-r,-.55);c.quadraticCurveTo(-r*1.18,L*.41,-r,L*.7);
   c.bezierCurveTo(-r-.7,L+1.41,1.77,L+2.08,1.92,L+.86);
   c.quadraticCurveTo(3.55,L+.32,2.8,L*.44);c.lineTo(r,.64);
-  edge(c,wash(c,-r,0,r,0,'#876e55',flax,'#c2a179'));
+  edge(c,wash(c,-r,0,r,0,dark,trouser,sign>0?trouser:dark));
   for(let j=-1;j<=1;j++){
-   fold(c,'#81664d',.2,j*r*.6,-.1,j*1.36,L*.64,1.2*j-.71,L+.58);
-   fold(c,flax,.31,j*r*.6+.42,1,j*1.36+.32,L*.5,1.2*j-.29,L+.34)
+   fold(c,ink,.17,j*r*.6,-.1,j*1.36,L*.64,1.2*j-.71,L+.58);
+   fold(c,trouser,.31,j*r*.6+.42,1,j*1.36+.32,L*.5,1.2*j-.29,L+.34)
   }
   line(c,dark,.23,2.52,L*.63,1.18,L-.08,2.37,L-.18);
   line(c,'#624a37',.19,-r,L*.68,-r+.92,L-.57,-r+.23,L-.44);
@@ -186,14 +192,14 @@ const Infantry = (() => {
  }
  function head(c,p,pal){
   const [coat,dark,light,,sash]=pal;
-  c.save();c.translate(p.sx+p.look*.76,p.sy-3.69);c.scale(p.look*.91,.92);c.rotate(p.tilt);
+  c.save();c.translate(p.sx+p.look*.87,p.sy-3.34);c.scale(p.look*.705,.71);c.rotate(p.tilt);
   // Profile, ear, temple and cheek. Let a little of the paper show through.
   c.beginPath();c.moveTo(-2.3,-2.61);c.quadraticCurveTo(0,-4.14,2.8,-2.4);
   c.lineTo(3.16,-.46);c.lineTo(4.04,.63);c.lineTo(3.31,.79);
   c.lineTo(3.2,1.48);c.lineTo(3.45,1.86);c.lineTo(3.13,2.14);
   c.quadraticCurveTo(3.22,3.18,2.41,3.21);c.lineTo(.77,3.05);c.lineTo(.25,4.55);
-  c.lineTo(-2.77,3.1);edge(c,wash(c,-2.5,0,3,.25,'#a46547',skin,'#ffe2b4'),.23);
-  poly(c,'#be7950',-.65,.84,1.2,2.67,2.32,3.13,.73,2.98,-.41,3.8,-1.2,2.12);
+  c.lineTo(-2.77,3.1);edge(c,wash(c,-2.5,0,3,.25,'#a46547',skin,'#e5cdad'),.23);
+  poly(c,'#ae785a',-.65,.84,1.2,2.67,2.32,3.13,.73,2.98,-.41,3.8,-1.2,2.12);
   fold(c,ink,.32,1.05,-.91,1.46,-1.36,2.74,-.65);
   line(c,ink,.21,1.42,-.02,2.17,-.26,2.72,-.09);oval(c,ink,2.29,.03,.23,.3);
   line(c,shadow,.15,2.74,.04,3,.63,2.75,.78,3.24,.73);
@@ -208,7 +214,7 @@ const Infantry = (() => {
   c.quadraticCurveTo(.73,-6.65,3.01,-2.36);edge(c,'#332726');
   for(let i=0;i<4;i++)fold(c,'#68503e',.18,-3.87+i*.69,-.69,-3.51+i*.62,1.24,-2.15+i*.37,2);
   oval(c,skin,-.71,.42,.74,.92);fold(c,'#9a533d',.24,-1.21,.46,-.78,-.42,-.52,.8);
-  if(p.role==='runner'||p.role==='bow'||p.role==='drum'){
+  if(p.role==='runner'||p.role==='bow'||p.role==='drum'||(p.light&&p.role==='spear')){
    const trail=(p.walk?2:.72)*p.w;
    oval(c,ink,-3.98,-2.94,1.4,1.5);
    fold(c,'#82705b',.22,-5.22,-2.92,-4.59,-4.05,-3.61,-4.03);
@@ -230,11 +236,11 @@ const Infantry = (() => {
    line(c,thread,.23,-5.1,-1.28,1.51,-1.95,4.82,-2);
    c.beginPath();c.moveTo(2.37,-2.56);c.quadraticCurveTo(-2.91,-2.75,-.67,-9.3);
    c.quadraticCurveTo(-.64,-6.54,2.04,-5.47);c.quadraticCurveTo(5.19,-6.48,5.17,-9.62);
-   c.quadraticCurveTo(6.8,-3.14,2.37,-2.56);edge(c,wash(c,-.96,-9,4,-5,'#83572a','#edc767','#a86e2d'));
+   c.quadraticCurveTo(6.8,-3.14,2.37,-2.56);edge(c,wash(c,-.96,-9,4,-5,'#83572a','#ceac65','#a86e2d'));
    oval(c,thread,2.17,-4.53,.76,.65)
   }else{
    const r=p.role==='spear'?7.55:6.66;
-   const hat=pal===cloth[1]?coat:'#433f3c';
+   const hat=coat===cloth[1][0]?coat:'#433f3c';
    c.beginPath();c.moveTo(-r,-.92);c.quadraticCurveTo(-4.6,-2.6,-1.45,-6.55);
    c.quadraticCurveTo(1.6,-4.44,r,-2.33);c.quadraticCurveTo(-.33,-1.31,-r,-.92);
    edge(c,wash(c,-r,-2,r,-3,iron,hat,'#8b6e4b'));
@@ -249,25 +255,33 @@ const Infantry = (() => {
   c.restore()
  }
  function trunk(c,p,pal){
-  const [coat,dark,light,,sash]=pal;
+  const [coat,dark,light,,sash,sleeve]=pal;
   const {sx,sy,x,y,size}=p;
-  const r=4.32*size;
+  const r=3.96*size;
   contour(c,dark,sx-r,sy-1.5,sx+r,sy-1.5,x+r,y+1,x-r,y+1);
   c.save();c.translate(sx,sy);c.transform(1,0,(x-sx)/(y-sy),1,0,0);
-  lamellae(c,pal,r-.12,y-sy-.11,5,-.28);
+  if(p.light)contour(c,sleeve,-r,0,r,0,r-.54,y-sy,-r+.54,y-sy);
+  else lamellae(c,pal,r-.12,y-sy-.11,4,-.57);
+  contour(c,sash,-2.5,-1.37,-1.06,-2.03,1.04,-.5,2.35,-1.79,3.07,-1.25,.88,1.4);
   line(c,ink,1.09,-3.6,-1.34,.98,1.74,3.61,-1.33);
   line(c,thread,.47,-3.6,-1.34,.98,1.74,3.61,-1.33);
   fold(c,sash,.27,3.5,-1.15,3,1,1.49,1.42);c.restore();
   for(let s of [-1,1]){
    c.save();c.translate(x+s*r*.49,y-.31);
-   const swing=-(p.walk?1.61:.74)*p.w-.72;
+   const swing=-(p.walk?2.48:.74)*p.w-.72+s*(p.run?.87:0);
    c.transform(1,-s*.06,(s*.85+swing)/5,1,0,0);
-   lamellae(c,pal,r*.5,4.53+.4*s,3,.89);c.restore()
+   if(p.light){
+    const w=r*.54,h=5.4+.6*s;
+    contour(c,coat,-w,0,w,0,w+1,h,-w-1,h-.4);
+    fold(c,dark,.34,-w*.4,0,0,h*.75,-w,h-.4);
+    line(c,light,.32,-w-1,h-.9,w+1,h-.5)
+   }else lamellae(c,pal,r*.5,5.04+.4*s,3,.89);
+   c.restore()
   }
   const silk=wash(c,0,y-1.45,0,y+.21,'#ae8763',sash,'#9a744d');
   contour(c,silk,x-4.65,y-1.21,x+4.49,y-1.72,x+4.51,y-.19,x-4.53,y+.48);
   fold(c,'#795c44',.2,x-4.1,y-.79,x+.76,y-.31,x+4.13,y-1.08);
-  const tail=4*p.bend;
+  const tail=4*p.bend+(p.walk?0:p.light?4:2);
   for(let i of [-1,1]){
    const v=y+1.7*p.w*i;
    c.beginPath();c.moveTo(x-4,y-.96);c.bezierCurveTo(x-8,y+i,x-9+tail,v+i*2,x-14+tail,v+i);
@@ -280,12 +294,12 @@ const Infantry = (() => {
 
  // Draw the fingers in wrist space, then the cuff, sleeve folds and lacing.
  function arm(c,p,pal,hx,hy,near){
-  const [coat,dark,light]=pal;
+  const [,dark,light,,,sleeve]=pal;
   const ax=p.sx+(near?-2.35:2.3),ay=p.sy+1,dx=hx-ax,dy=hy-ay;
   const span=Math.hypot(dx,dy)||1;
-  const arc=Math.min(4.2,Math.sqrt(Math.max(0,30-span*span*.25)));
+  const arc=Math.min(5.55,Math.sqrt(Math.max(0,43-span*span*.25)));
   const ex=ax+.5*dx-dy/span*arc,ey=ay+.5*dy+Math.abs(dx/span)*arc;
-  const d=joint(c,ex,ey,hx,hy);
+  const d=joint(c,ex,ey,hx,hy);c.scale(.83,1);
   contour(c,wash(c,-1,0,1.7,0,dark,light,iron),-1.68,-.31,1.48,-.7,1.16,d-.36,-.93,d-.36);
   for(let j of [-1,0,1])line(c,dark,.15,1.11*j,0,.68*j,d-1.09);
   for(let u of [.28,.73])fold(c,thread,.21,-1.27,d*u,0,d*u+.43,1.19,d*u-.14);
@@ -300,14 +314,19 @@ const Infantry = (() => {
   c.beginPath();c.moveTo(-1.84,-1);c.bezierCurveTo(-2.73,L*.41,-2.83,L,-2.02,L+.65);
   c.lineTo(-2.34,L+1.21);c.quadraticCurveTo(-.56,L+2.21,1.96,L+.63);
   c.lineTo(1.76,L-.3);c.lineTo(2.43,L-.96);c.lineTo(1.59,-1.17);
-  edge(c,wash(c,-2.41,0,2,0,dark,coat,light));
+  edge(c,wash(c,-2.41,0,2,0,dark,sleeve,sleeve));
   fold(c,dark,.34,-2,L+.4,-.47,L-1.51,1.84,L-1.37);
   fold(c,light,.25,-1.59,L+.86,-.47,L-.93,1.84,L-.91);
   fold(c,dark,.32,-2.22,L-1.31,-.4,L-.4,.99,L-1.68);
-  if(near){
+  if(near&&p.light){
+   // A round dyed reserve at the top of an unarmoured sleeve.
+   oval(c,cream,-.26,1.82,1.29,1.23);
+   oval(c,dark,-.26,1.82,.95,.89);
+   line(c,cream,.36,-1,1.83,.47,1.83)
+  }else if(near){
    c.translate(.03,-2);
-   lamellae(c,pal,p.role==='sword'?3.28:2.42,5.27,3,.64);
-   line(c,'#eed599',.27,-2.35,4.91,0,5.12,2.34,4.9)
+   lamellae(c,pal,p.role==='sword'?3:2.22,5.34,3,.54);
+   line(c,'#d5c7a5',.27,-2.35,4.91,0,5.12,2.34,4.9)
   }
   c.restore()
  }
@@ -331,8 +350,8 @@ const Infantry = (() => {
   let px=sx+5,py=sy+5,angle=0,gap=0;
   if(role==='bow'){
    angle=action?-(v===2?.8:.23)*r:.06+sway;
-   px+=2+r*3;py=Math.min(-12,py-(v===2?8:5)*r);
-   gap=action?2+9*arm:3;
+   px+=3+r*4;py=Math.min(-12,py+1-(v===2?8:6)*r);
+   gap=action?2+10*arm:3;
   }else if(role==='gun'){
    angle=action?-.77*(1-r)-.26*arm:-.86+sway;
    px-=2+arm*1.4;py=Math.min(-10,py-r*4.2-arm*1.2);gap=5.3;
@@ -356,7 +375,7 @@ const Infantry = (() => {
   const dx=cs(angle),dy=sn(angle);
   const [fx,fy]=role==='bow'?[px,py]:[px+gap*dx,py+gap*dy];
   let nx=px-gap*dx,ny=py-gap*dy;
-  if(role==='bow'&&!action){nx=sx+2-arm*.3;ny=sy+6-arm*1.35}
+  if(role==='bow'&&!action){nx=sx+2-arm*.3;ny=sy+8-arm*1.35}
   if(role==='bow'&&action&&f>=3){nx=sx-2*r;ny=sy+5-5*r}
   if(role==='gun'&&p.hit&&v===2){nx=sx+2;ny=sy+5-arm}
   return {px,py,angle,dx,dy,gap,fx,fy,nx,ny}
@@ -367,7 +386,7 @@ const Infantry = (() => {
    case 'bow': {
     const d=p.kneel?3:0;
     line(c,cream,.29,-4,-17,-g.gap,0,-3,12-d);
-    for(const [w,color] of [[1.37,ink],[.78,'#ae6238'],[.18,thread]]){
+    for(const [w,color] of [[1.12,ink],[.61,'#925c3b'],[.18,thread]]){
      c.beginPath();c.moveTo(-4,-17);c.bezierCurveTo(-5,-15,2,-13,0,0);
      c.quadraticCurveTo(.65,8,-3,12-d);c.strokeStyle=color;c.lineWidth=w;c.stroke()
     }
@@ -386,7 +405,7 @@ const Infantry = (() => {
     for(let x of [-4,4,11,18])line(c,thread,.47,x,-1.5,x,.42);
     break;
    case 'spear':
-    line(c,ink,1.18,-18,0,23,0);line(c,'#bf8350',.31,-18,-.24,22,-.24);
+    line(c,ink,1.02,-18,0,23,0);line(c,'#bf8350',.31,-18,-.24,22,-.24);
     contour(c,'#89979a',20,0,22,-1.2,27,0,22,1.2);
     line(c,cream,.71,22,-.5,25,-.1);
     for(let j=0;j<7;j++)line(c,j%2?thread:wine,.38,17+j*.45,-.6,17.2+j*.45,.6);break;
@@ -398,7 +417,6 @@ const Infantry = (() => {
   }
   c.restore()
  }
-
  function support(c,p,pal){
   const {sx,sy,arm:a}=p;
   if(p.role==='drum'){
@@ -437,7 +455,6 @@ const Infantry = (() => {
    arm(c,p,pal,3,sy+6-p.raise*.5,true)
   }
  }
-
  function paint(c,p,pal){
   c.lineCap='round';c.lineJoin='round';
   if(p.bend){c.translate(4*p.bend,-5*p.bend-3*sn(2*p.bend));c.rotate(-p.bend)}
@@ -463,17 +480,20 @@ const Infantry = (() => {
  function draw(c,art,a,anim,pixel){
   const id=colors[a.u.id],role=a.role,z=art.detail||2;
   const [width,height,ox]=anim.state==='fall'?fallen:boxes[role],oy=height-5;
-  const key='foot:'+ [role,id,anim.state,anim.variant,anim.frame,anim.frames,z].join(':');
+  const cut=(a.i??0)%3;
+  const key='foot:'+ [role,id,cut,anim.state,anim.variant,anim.frame,anim.frames,z].join(':');
   const sprite=art.figure(key,width*z,height*z,pixel,ctx=>{
-   ctx.scale(z,z);ctx.translate(ox,oy);
-   paint(ctx,pose(role,anim),cloth[id])
+   ctx.scale(z,z);ctx.translate(ox,oy);ctx.scale(stature,stature);
+   const p=pose(role,anim);
+   p.light=role==='runner'||(cut===2&&role!=='sword');
+   paint(ctx,p,outfits[id][cut])
   });
   c.drawImage(sprite,-ox,-oy,width,height)
  }
  function origin(role,variant){
   const {px,py,dx,dy}=prop(pose(role,{state:'attack',variant,frame:3,frames:8}));
   const distance=role==='bow'?3:20;
-  return {x:px+distance*dx,y:py+distance*dy}
+  return {x:(px+distance*dx)*stature,y:(py+distance*dy)*stature}
  }
  return {draw,origin}
 })();

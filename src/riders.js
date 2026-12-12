@@ -1,30 +1,31 @@
 // Jointed cavalry cels. Draw in saddle/hoof coordinates so the gait, rider,
 // cloth and helmet ornament can change independently without stretching a tile.
 const drawRider=(()=>{
- const K='#382925', ivory='#ffedcc', pale='#efd18b', gold='#c9974b', red='#bf4029',
-  iron='#2a2a30', silver='#abb4bb', skin='#f2c792', shade='#aa6742';
+ const K='#302b28',ivory='#e5dbc3',pale='#cbb383',gold='#a58354',red='#943e32',
+  iron='#302f32',silver='#929d99',skin='#cda985',shade='#865b44';
  const {cos,sin,PI}=Math;
  // Lacquer, shadow, brocade, horse. IDs correspond to the portraits in busho.webp.
  const houses=[
-  ['#243c58','#141d2d','#305a82',0],['#b33b25','#662319','#c44932',1],
-  ['#222f43','#111929','#fcf2d8',2],['#224968','#112239','#6194ad',3],
-  ['#343539','#111728','#2c4043',1],['#942323','#421625','#e1d5b9',2],
-  ['#454046','#181d2b','#9c291b',0],['#376245','#1e352e','#bd5a36',1],
-  ['#2d5e77','#1d3041','#f1e6c8',0],['#254c67','#1e2938','#e8dec1',2],
-  ['#d49c43','#52291f','#ecc25a',1]
+  ['#364653','#21272f','#45596a',0],['#934233','#532923','#a64a36',1],
+  ['#38404a','#1e252a','#c7c1af',2],['#385466','#232c35','#73878b',3],
+  ['#343335','#221f24','#374c46',1],['#7c342c','#39252a','#bbb296',2],
+  ['#434246','#27252a','#79352c',0],['#385940','#22362b','#965439',1],
+  ['#40616b','#2b3540','#cec6ac',0],['#405565','#252931','#c4bda7',2],
+  ['#9f7943','#533f31','#bea369',1]
  ];
  const coats=[ // chest, shade, highlight, mane
-  ['#fbebce','#bcaba3','#fff8eb','#94817c'],['#423339','#211f27','#76524a','#211e23'],
-  ['#a5582b','#653331','#d38b48','#311f21'],['#a9a9a2','#5f5b60','#e7dbc6','#3a3437']
+  ['#d7d0ba','#afa593','#e2dac6','#8c7e72'],['#423738','#292529','#604a40','#262326'],
+  ['#90583a','#663e30','#aa7348','#362926'],['#9c9e9a','#665e58','#b3afa0','#39363a'],
+  ['#675049','#433333','#865f4e','#2d2928']
  ];
- function brush(c,fill,points,stroke=K,w=.38){
+ function brush(c,fill,points,stroke=K,w=.3){
   c.beginPath();c.moveTo(points[0],points[1]);
   for(let i=2;i<points.length;i+=6)c.bezierCurveTo(...points.slice(i,i+6));
   if(fill){c.closePath();c.fillStyle=fill;c.fill()}
   if(stroke){c.strokeStyle=stroke;c.lineWidth=w;c.stroke()}
  }
  function stroke(c,col,w,...path){
-  line(c,K,w+.59,...path);line(c,col,w,...path)
+  line(c,K,w+.4,...path);line(c,col,w,...path)
  }
  function disc(c,x,y,r,color){
   oval(c,K,x,y,r+.22,r+.22);oval(c,color,x,y,r,r)
@@ -36,19 +37,19 @@ const drawRider=(()=>{
   return g
  }
  function braid(c,x,y,w,h,color){
-  const rows=Math.max(1,Math.round(h/1.44));
+  const rows=Math.max(1,Math.round(h/1.76));
   c.save();c.translate(x,y);
   poly(c,K,-.28,-.33,w+.26,-.35,w+.16,h+.29,-.42,h+.31);
   for(let j=0;j<rows;j++){
    const sy=h*j/rows,dy=h/rows;
    poly(c,color,0,sy,w,sy,w,sy+dy-.2,0,sy+dy-.2);
-   line(c,'#ffcf7b99',.18,0,sy+.12,w,sy+.12);
-   for(let i=.5;i<w-.24;i+=1.07){
-    line(c,i%3<1?gold:pale,.26,i,sy+.26,i+.13,sy+dy-.32);
+   line(c,'#dac89e6e',.18,0,sy+.12,w,sy+.12);
+   for(let i=.5;i<w-.24;i+=1.36){
+    line(c,i%3<1?gold:K,.23,i,sy+.26,i+.13,sy+dy-.32);
    }
   }
-  line(c,gold,.32,0,0,0,h,w,h,w,0);
-  line(c,ivory,.17,.22,h-.2,w-.18,h-.2);
+  line(c,K,.28,0,0,0,h,w,h,w,0);
+  line(c,pale,.17,.22,h-.2,w-.18,h-.2);
   c.restore()
  }
  function knot(c,x,y,r){
@@ -62,11 +63,11 @@ const drawRider=(()=>{
  // own local frame so the weave follows the elbow when the rider turns.
  function sleeve(c,h,sx,sy,ex,ey,x,y){
   const shadow=h[1];
-  stroke(c,h[0],3.7,sx,sy,ex,ey);
+  stroke(c,h[0],3.13,sx,sy,ex,ey);
   line(c,shadow,1.32,sx-.72,sy+.8,ex-.43,ey+.81);
   c.save();c.translate(ex,ey);c.rotate(Math.atan2(y-ey,x-ex));
-  const w=Math.hypot(x-ex,y-ey);
-  brush(c,wash(c,0,-2,0,2,pale,h[0],shadow),[-1,-1.8,w*.17,-2.5,w*.74,-1.28,w,-1,
+  const w=Math.hypot(x-ex,y-ey);c.scale(1,.8);
+  brush(c,wash(c,0,-2,0,2,h[2],h[0],shadow),[-1,-1.8,w*.17,-2.5,w*.74,-1.28,w,-1,
    w+.26,-.6,w+.2,.62,w,.96,w*.77,.92,w*.12,2.73,-.68,2.02,-1.9,1.12,-1.92,-1.29,-1,-1.8]);
   for(let i=0;i<5;i++){
    const dx=i*w/5,dy=1.71-.17*i;
@@ -77,6 +78,7 @@ const drawRider=(()=>{
   c.restore()
  }
  function fist(c){
+  c.scale(.8,.8);
   brush(c,skin,[-1.14,-.8,-.48,-1.53,.87,-1.34,1.32,-.77,1.59,-.2,1.21,.76,.59,1.1,
    -.16,1.23,-1.31,.66,-1.35,.31,-1.47,-.05,-1.45,-.56,-1.14,-.8],K,.3);
   line(c,shade,.3,-.86,-.32,-.16,-.56,.55,-.21);
@@ -113,7 +115,7 @@ const drawRider=(()=>{
  // Plant each hoof during stance. During swing the fore knee folds forward,
  // the hind hock folds back, and the pastern follows the arc of the foot.
  function leg(c,m,f,front,near){
-  const localX=front?10:-10,localY=front?2:1;
+  const localX=front?11:-11,localY=front?2:1;
   const x=localX*cos(m.pitch)-localY*sin(m.pitch),y=localX*sin(m.pitch)+localY*cos(m.pitch);
   const phase=(m.t+(front?.51:0)+(near?0:m.gallop?.15:.26))%1;
   const stance=m.gallop?.36:.63,plant=phase<stance;
@@ -121,39 +123,43 @@ const drawRider=(()=>{
   const da=plant?1-2*phase/stance:-cos(PI*swing);
   const heel=front?1:-1;
   const hock=front?m.rear*(near?1:.8):0;
-  const footX=localX+(near?-2.1:2.1)+m.stride*da+heel*(m.stop?4*m.rise:1)
+  // Stagger the four stationary feet. Different mounts bear more weight on
+  // opposite diagonals. Keep the offsets fixed throughout all idle clips.
+  const spread=m.stride?1.35:front?2.5:3.1;
+  const footX=localX+(near?-spread:spread)*m.stance+m.stride*da+heel*(m.stop?4*m.rise:1)
     +hock*(near?7:2)+m.fall*heel*6;
-  const footY=19+m.lift+4*m.rear-11*m.fall-k*(m.gallop?8:m.walk?5:3)
+  const footY=21.2-(near?0:.7)+m.lift+4*m.rear-11*m.fall-k*(m.gallop?8:m.walk?5:3)
    -hock*15;
   const col=near?f[0]:f[1], light=near?f[2]:f[0];
   // Lower limb bends at the carpus or hock. A second bend defines the stifle.
   const dx=footX-x,dy=footY-y;
-  const bend=Math.sqrt(Math.max(0,20*20-dx*dx-dy*dy));
-  const fold=(front?.16:1.08)+bend*(front?.055:.135)+k*4.4+hock*5+m.fall*4;
+  const bend=Math.sqrt(Math.max(0,22*22-dx*dx-dy*dy));
+  const fold=(front?.06:.83)+bend*(front?.031:.134)+k*4.4+hock*5+m.fall*4;
   const midX=x+dx*.55+heel*fold,midY=y+dy*.55;
-  const rootX=front?x+dx*.26+.5:x+dx*.22+1.9;
+  const rootX=front?x+dx*.26+.35:x+dx*.22+1.55;
   const rootY=y+Math.min(dy*.35,5.7);
-  c.beginPath();c.moveTo(x,y);c.lineTo(rootX,rootY);c.lineTo(midX,midY);c.lineTo(footX,footY);
-  c.strokeStyle=K;c.lineWidth=2.56;c.stroke();
-  line(c,col,2,x,y,rootX,rootY,midX,midY,footX,footY);
-  stroke(c,col,4.66,x,y,rootX,rootY);
-  line(c,col,3,rootX,rootY,midX,midY);
-  brush(c,null,[rootX+1,rootY,midX+1,midY-1,midX+.4,midY+1,footX+.58,footY],light,.48);
-  brush(c,null,[rootX-1,rootY,midX-1,midY-1,midX-.84,midY+1,footX-.63,footY],f[1],.35);
-  oval(c,col,midX,midY,1.6,1.45);
+  // Taper the cannon toward the fetlock and let the pastern tilt to the toe.
+  const ankle=footX-.9+k*.9;
+  stroke(c,col,1.42,rootX,rootY,midX,midY,ankle,footY-1.3,footX,footY+.8);
+  stroke(c,col,front?4.1:4.86,x,y,rootX,rootY);
+  brush(c,col,[rootX-2,rootY-1,rootX-2,rootY+2,midX-1.25,midY-1,midX-1,midY,
+   midX-.1,midY+1,midX+1,midY+1,midX+1,midY,
+   midX+1,midY-2,rootX+2,rootY+1,rootX+2,rootY-1],null);
+  brush(c,null,[rootX+1,rootY,midX+1,midY-1,midX+.4,midY+1,ankle+.42,footY-1],light,.32);
+  oval(c,col,midX,midY,1.1,1.21);oval(c,col,ankle,footY-1.22,1,.8);
   c.save();c.translate(footX,footY);c.rotate(.7*k-.36*hock);
-  line(c,f[2],1.7,0,-.8,.65,1);
-  poly(c,K,-.7,.6,1.6,.2,3.2,2.4,-1,2.4);line(c,'#b79a73',.6,.2,.8,1.3,.7,2.1,1.8);
+  line(c,light,1.29,-.61,-.69,.21,.81);
+  poly(c,K,-.7,.6,1.22,.33,2.65,2.4,-.92,2.4);line(c,'#a78f71',.34,.2,.8,1.3,.7,1.8,1.8);
   c.restore()
  }
  function tail(c,m,f){
-  const y=(m.swish?8*m.beat-1:1.2*m.beat)+7-9*m.wind-2*m.fall;
-  const x=-30-4*m.wind+2*m.beat;
-  brush(c,f[3],[-13,-3,-23,-6,-23,y-4,x,y,x+7,y+5,-22,y+2,-18,2,-16,0,-14,0,-13,-3]);
-  for(let i=0;i<11;i++){
-   const a=y-2+i*.52,flourish=sin(m.cycle+i*.43);
+  const y=(m.swish?8*m.beat-1:1.2*m.beat)+11-11*m.wind-2*m.fall;
+  const x=-25-8*m.wind+1.34*m.beat;
+  brush(c,f[3],[-13,-3,-23,-6,-23,y-4,x-1.3,y+1.2,x+4,y+1,-21,y+1,-18,2,-16,0,-14,0,-13,-3]);
+  for(let i=0;i<8;i++){
+   const a=y-2+i*.48,flourish=sin(m.cycle+i*.43);
    brush(c,null,[-14,-2,-22,-5+i*.48,-24,a+1.2*flourish,x+1,a,
-    x-.4,a,x-.7,a+1,x-.4+i*.19,a+.5],i%3===0?f[1]:i%3===1?'#ffeccc70':K,i%3===1?.19:.32)
+    x-.4,a,x-.7,a+1,x-1+i*.25+flourish,a+.5],i%3===0?f[1]:i%3===1?'#ccbd924a':K,i%3===1?.19:.32)
   }
  }
  function fringe(c,x,y,w,m){
@@ -161,9 +167,9 @@ const drawRider=(()=>{
    let u=x+i*w/4,v=y+sin(i*.91)*1.4;
    let dx=-3*m.wind+.8*cos(m.cycle+i);
    line(c,K,.86,u,v,u+dx,v+4.7);
-   poly(c,i%2?'#b1321b':red,u-.55,v,u+.53,v,u+dx+1.8,v+4.3,u+dx-1.25,v+4.5);
-   line(c,'#ec8b56',.36,u+.03,v,u+dx+1,v+4.2);
-   line(c,'#902d1a',.27,u-.16,v,u+dx-.34,v+4.3);
+   poly(c,i%2?'#853528':red,u-.55,v,u+.53,v,u+dx+1.8,v+4.3,u+dx-1.25,v+4.5);
+   line(c,'#b97455',.36,u+.03,v,u+dx+1,v+4.2);
+   line(c,'#6d3024',.27,u-.16,v,u+dx-.34,v+4.3);
    disc(c,u,v,.54,gold);oval(c,pale,u+.12,v-.14,.23,.18)
   }
  }
@@ -177,15 +183,15 @@ const drawRider=(()=>{
    brush(c,null,[-16+j*.8,.57,-15,-6+j*.5,-10,-5+j,-7,-4+j*.5],j===1?f[2]:f[1],.32)
   }
   brush(c,null,[9,3,10,5,13,5,14,2],f[2],.7);
-  const hx=17+m.wind*2+m.sway*.75-m.rear*2-3*m.turn,hy=-10+m.sway-2*m.rear;
+  const hx=16.8+m.wind*2.6+m.sway*.75-m.rear*2-3*m.turn,hy=-12.9+m.sway-2*m.rear;
   // The neck follows the ears and poll, while the bit has an independent pitch.
   brush(c,f[0],[3,-5,7,-10,hx-5,hy-6,hx+2,hy-2,
-   hx+4,hy+5,15,0,15,3,13,2,10,-4,3,-5],null);
+   hx+4,hy+5,16,1,15,4,13,2,10,-4,3,-5],null);
   brush(c,'#48282133',[hx+1,hy+3,hx-1,hy+7,12,-1,14,5,16,2,15,0,hx+1,hy+3],null);
   for(let j=0;j<3;j++){
    brush(c,null,[hx-2-j*.7,hy-1,hx-2-j,hy+4,11-j,0,13-j,1],j===1?f[2]:f[1],.25)
   }
-  brush(c,null,[hx+2,hy-2,hx+4,hy+5,15,0,15,3],K,.84);
+  brush(c,null,[hx+2,hy-2,hx+4,hy+5,16,1,15,4],K,.44);
   for(let i=0;i<6;i++){
    const dt=i/6;
    let a=6+(hx-5)*dt,b=-5+(hy+3)*dt-2.6*sin(dt*PI);
@@ -193,10 +199,11 @@ const drawRider=(()=>{
     a-1,b-2.2,a+3,b-2.7,a+3,b],K,.24);
    brush(c,null,[a+2,b-1,a-1,b-2,a-2,b+1,a-5-m.wind*3,b+1+m.beat],'#fff1ca70',.27)
   }
-  c.save();c.translate(hx,hy);c.rotate((m.sway*.071)-m.rear*.36-m.turn*.38);
+  c.save();const r=.14+m.sway*.071-m.rear*.36-m.turn*.38;
+  c.translate(hx,hy);c.rotate(r);c.scale(.88,.85);
   for(let j=0;j<2;j++){
    const x=j*2-2,tip=x+(j?2.4:-2.7)*m.ears;
-   const high=-6.5+j*.8+m.ears;
+   const high=-5.92+j*.8+m.ears;
    brush(c,f[0],[x-1,-1,tip-2,high+3,tip-.3,high+1,tip-.44,high,tip+1,high+1,x+2,-3,x+1,-2]);
    poly(c,f[1],x-.55,-2,tip-.11,high+.83,x+.73,-2)
   }
@@ -221,23 +228,24 @@ const drawRider=(()=>{
   disc(c,.1,-.96,.61,gold);disc(c,6,6,.69,gold);oval(c,K,6,6,.36,.36);
   for(let i=0;i<4;i++)oval(c,pale,1+i*1.11,-.46+i*1.39,.21,.21);
   c.restore();
-  const r=m.sway*.071-m.rear*.36-m.turn*.38;
-  brush(c,null,[7,-7,10,2,hx,hy+11,hx+6*(cos(r)-sin(r)),hy+6*(cos(r)+sin(r))],K,1.25);
-  brush(c,null,[7,-7,10,2,hx,hy+11,hx+6*(cos(r)-sin(r)),hy+6*(cos(r)+sin(r))],red,.72);
-  line(c,red,1.4,-16,-2,-8,.4,10,1,16,-.2);
-  fringe(c,-15,-1.3,9,m);fringe(c,9,.2,8,m);
+  const bx=hx+5.28*cos(r)-5.1*sin(r),by=hy+5.28*sin(r)+5.1*cos(r);
+  const lx=7.29*cos(m.lean)+5*sin(m.lean)-1,ly=7.29*sin(m.lean)-5*cos(m.lean)+m.saddle;
+  brush(c,null,[lx,ly,lx+4,ly+7,bx-5,by+4,bx,by],K,.82);
+  brush(c,null,[lx,ly,lx+4,ly+7,bx-5,by+4,bx,by],red,.44);
+  line(c,red,.81,-16,-2,-8,.4,10,1,16,-.2);
+  if(m.id>=0){fringe(c,-15,-1.3,8,m);fringe(c,9,.2,7,m)}
   poly(c,K,-10,-5,8,-6,7,6,-10,6);
   poly(c,h[1],-9,-4,7,-5,6,5,-9,5);
-  for(let i=-7;i<5;i+=4)for(let j=-3;j<4;j+=3)knot(c,i,j,.94);
-  line(c,pale,.75,-8,-2,-8,4,5,4,6,-3);
+  if(m.id>=0)for(let i=-7;i<5;i+=4)for(let j=-3;j<4;j+=3)knot(c,i,j,.94);
+  line(c,m.id>=0?pale:h[2],.65,-8,-2,-8,4,5,4,6,-3);
   line(c,red,.36,-8.5,-2,-8.5,5.23,5.27,5.23,6.62,-2);
-  for(let i=-9;i<=5;i+=1.33)line(c,pale,.26,i,4.2,i+.6,5,i+1.1,4.2)
+  if(m.id>=0)for(let i=-9;i<=5;i+=1.33)line(c,pale,.26,i,4.2,i+.6,5,i+1.1,4.2)
  }
  function portrait(c,id,h,back,m){
-  c.save();c.scale(back?-1:1,1);
+  c.save();c.scale(back?-.8:.8,.69);
   const beard=id===0||id===6||id===9?ivory:id===2||id===4?K:null;
   // Profile and layered cheek guard.
-  brush(c,wash(c,.1,1,4,-1,shade,skin,'#f9dfaf'),[-2,-1,-2,-3,1,-3.2,3.28,-2.42,
+  brush(c,wash(c,.1,1,4,-1,shade,skin,'#ddc39c'),[-2,-1,-2,-3,1,-3.2,3.28,-2.42,
    3.36,-1.05,3.61,-.42,4.84,.84,5.06,1.12,4.34,1.08,4.05,1.29,
    4.31,2.03,4.18,2.84,3.58,3.26,2.3,3.99,.43,2.65,-.8,1.85,-2,1.1,-2,.1,-2,-1],K,.28);
   const brow=id===1||id===2||m.attack?.45:0;
@@ -268,11 +276,11 @@ const drawRider=(()=>{
    line(c,'#836140',.8,-2,-2.6,3,-2.9)
   }else if(id===-2){
    oval(c,K,-1.6,-2.4,4.7,2.8);line(c,ivory,1.7,-5,-1,3.6,-2.1);
-   line(c,ivory,1.4,-4,-1,-8,-2,-13-m.wind*3,-1+m.beat*2);
+   line(c,ivory,1.23,-4,-1,-8,-2,-11-m.wind*3,-1+m.beat*1.4);
    line(c,ivory,1.1,-5,0,-10,2+m.beat)
   }else{
    const dome=id===1?red:id===3?silver:id===10?gold:iron;
-   brush(c,wash(c,-5,-1,1,-5,K,dome,id===1?'#d66f45':'#61524b'),[-5,-.6,-5,-7,2,-7.3,4,-2,1,-2,-1,-2,-5,-.6]);
+   brush(c,wash(c,-5,-1,1,-5,K,dome,id===1?'#a75c46':'#61524b'),[-5,-.6,-5,-7,2,-7.3,4,-2,1,-2,-1,-2,-5,-.6]);
    poly(c,K,-5,-1,0,-2,6,-2,5,-1,.6,-1,-.5,4,-6,3);
    for(let j=0;j<4;j++)brush(c,null,[-4+j*2.19,-1.38,-4+2*j,-3.9,-3+j,-4.5,-.74,-5.21],j%2===1?K:gold,.24);
    c.save();c.translate(-4.93,-.72);c.transform(1,-.079,-.23,1,0,0);
@@ -339,7 +347,7 @@ const drawRider=(()=>{
    const arc=Math.sin((m.q-.42)*PI);
    // Four different silhouettes at the accent frame.
    x=[7+7*m.rise,6+8*m.rise,7+5*m.rise,6-18*turn][v];
-   y=[-9,-14+6*arc,-13+9*arc,-10][v];
+   y=[-9,-14+6*arc,-11+6*arc,-10][v];
   }else if(signal&&hero){
    x+=(signalPoints[id][0]-x)*signal;y+=(signalPoints[id][1]-y)*signal
   }else if(hero&&!m.look){x=8.9;y=-7.6+m.beat*.82}
@@ -365,19 +373,17 @@ const drawRider=(()=>{
   fist(c);c.restore()
  }
  function rider(c,m,h,hero,onFoot=false){
-  const id=m.id,flap=2.2*m.beat,cape=hero?20:14;
-  c.save();c.rotate(m.lean);
-  const cx=-cape-4*m.wind,cy=-4-10*m.wind+flap;
-  brush(c,wash(c,cx,cy-4,cx+2,cy+8,h[1],h[2],h[1]),[-2,-12,-10,-15,cx+7,cy-4,cx,cy,
-   cx+6,cy-1,cx+3,cy+6,cx+1.4,cy+7,cx+9,cy+3,-9,2,-2,-3]);
-  brush(c,null,[cx+2,cy,cx+6,cy-3,-9,-12,-4,-10],'#ffe8b996',.59);
-  brush(c,null,[cx+4,cy+4,cx+10,cy+1,-8,-3,-2,-7],'#ffeac575',.33);
-  if(hero){
-   knot(c,cx+5,cy+1,.91);knot(c,-8,cy*.34-5.4,.85);knot(c,cx+5.2,cy+4,.68)
-  }
-  brush(c,null,[-4,-7,-10,-8,cx+9,cy+2,cx+3,cy+.8],h[1],.42);
-  line(c,gold,.41,-5,-4,cx+7,cy+4,cx+3,cy+5);
-  if(hero)mon(c,id,-11,cy*.56-3.5,2.55,id===2||id===5||id===8||id===9?K:pale,h[2]);
+  const id=m.id,flap=1.1*m.beat;
+  c.save();c.rotate(m.lean);c.scale(.81,1);
+  // Split riding coat. The hem hangs down beside the saddle at rest and
+  // streams behind its owner at a gallop.
+  const cx=(hero?-15:-10)-8*m.wind,cy=1.8-7*m.wind+flap;
+  brush(c,h[2],[-2,-12,-9,-12,cx+4,cy-6,cx,cy,
+   cx+2,cy-.44,cx+3,cy-1,cx+5,cy-2.5,cx+2,cy+1,cx+4,cy+2,cx+3,cy+3,
+   cx+8,cy+1,-7,2,-2,-3]);
+  brush(c,null,[cx+2,cy-1,cx+5,cy-2,-7,-8,-4,-10],h[1],.42);
+  line(c,pale,.43,-5,-2,cx+7,cy+1,cx+4,cy+2);
+  if(hero)mon(c,id,cx*.49-1.1,cy*.56-4.4,1.54,id===2||id===5||id===8||id===9?K:pale,h[2]);
   sleeve(c,h,2,-10,4,-5,9,-5);
   c.save();c.translate(9,-5);fist(c);c.restore();
   poly(c,K,-6,-12,2,-13,5,-10,4,-3,7,3,-8,3,-5,-4);
@@ -389,50 +395,50 @@ const drawRider=(()=>{
   if(id===4)for(let i=0;i<5;i++)disc(c,-3+i*1.7,-8+2*sin(i*.78),1.14,gold);
   const farArm=m.signal>.08&&id!==2&&id!==9;
   if(farArm)hand(c,m,h,hero);
-  c.save();c.translate(.2,-15);c.rotate(-m.lean*.6+.12*m.beat);
+  c.save();c.translate(.72,-14.44);c.rotate(-m.lean*.6+.12*m.beat);
   portrait(c,id,h,m.look>.47,m);c.restore();
   if(!farArm)hand(c,m,h,hero);
-  c.save();c.translate(-6.8,-12.7);c.rotate(.24);
-  braid(c,0,0,6.75,6.86,h[0]);c.restore();
+  c.save();c.translate(-6.24,-11.9);c.rotate(.24);
+  braid(c,0,0,5.6,5.85,h[0]);c.restore();
   c.restore();
   if(!onFoot){
    // Knee and stirrup pivot below the saddle even when the captain turns.
    const dx=m.wind*1.6;
-   stroke(c,iron,3.4,1,0,5,3,2+dx,10);
-   brush(c,h[1],[0,0,1,-2,6,-1,6.9,2,7,4.5,5,5,3,5,2,3,0,2,0,0]);
+   stroke(c,iron,2.74,1,0,5,3,2+dx,10);
+   brush(c,m.id<0?h[2]:h[1],[0,0,1,-2,6,-1,6.9,2,7,4.5,5,5,3,5,2,3,0,2,0,0]);
    line(c,gold,.38,3,1,6,2.4,5,4.4,2+dx,9);
    line(c,pale,.38,4,4,1+dx,9);
-   for(let j=0;j<4;j++)line(c,gold,.32,3.05+dx-j*.45,5+j,5.44+dx-j*.45,5.95+j);
+   for(let j=0;j<4;j++)line(c,pale,.3,3.05+dx-j*.45,5+j,5.44+dx-j*.45,5.95+j);
    knot(c,4,2,.96);
    stroke(c,iron,1.9,2+dx,10,6+dx,10);
-   line(c,gold,1,1+dx,7,1+dx,11.5,6+dx,11.5,6+dx,10)
+   line(c,gold,.56,1+dx,7,1+dx,11.5,6+dx,11.5,6+dx,10)
   }
-  c.save();c.translate(-5.7,-1.6);c.transform(1,.15,-.38,1,0,0);
-  braid(c,0,0,7.42,7.05,h[0]);c.restore()
+  c.save();c.translate(-4.3,-1.11);c.transform(1,.15,-.38,1,0,0);
+  braid(c,0,0,5.52,5.82,h[0]);c.restore()
  }
  function litter(c,m,h){
   const motion=m.walk||m.gallop,step=motion?m.beat:0;
   const sway=step*1.4-.75*m.breathe;
   for(const s of [-1,1]){
-   const x=s*21,y=-19+sway+s*step;
+   const x=s*21,y=-22+sway+s*step;
    for(const d of [-1,1]){
     let px=x+d*(step*6+1.5),foot=-1-(motion?Math.max(0,d*cos(m.cycle)*4):0);
-    stroke(c,iron,2.5,x,y+10,(px+x)*.5+2,y+14,px,foot);
+    stroke(c,iron,2.5,x,y+10,(px+x)*.5+2,y+15,px,foot);
     for(let j=0;j<3;j++)line(c,'#cfb583',.44,px-1,foot-2-j,px+1.36,foot-1.5-j);
     line(c,ivory,.75,px,foot-1,px+2,foot-1);line(c,K,1.3,px-.7,foot,px+2.5,foot)
    }
    stroke(c,h[0],6.3,x,y+9,x+1,y+2);
    braid(c,x-2.86,y+2.58,6,5.75,h[0]);
    line(c,ivory,1.13,x-3.3,y+6.7,x+3.4,y+6.7);
-   disc(c,x+1,y-2.7,3.15,skin);poly(c,iron,x-4,y-4,x+1,y-8,x+7,y-4);
+   c.save();c.translate(x,y);c.scale(.77,.73);c.translate(-x,-y);disc(c,x+1,y-2.7,3.15,skin);poly(c,iron,x-4,y-4,x+1,y-8,x+7,y-4);
    poly(c,shade,x-1,y-4,x+1,y-.5,x-2,y-1.6);poly(c,skin,x+3.6,y-3.5,x+5,y-2.21,x+3.5,y-2);
    line(c,K,.35,x+1.5,y-3.67,x+3.17,y-3.47);oval(c,K,x+2.94,y-3,.33,.31);
    for(let j=-2;j<3;j++)line(c,'#a58b62',.27,x+1,y-7.47,x+1+j*1.88,y-4.77);
    line(c,gold,.36,x-3.5,y-4.49,x+6.4,y-4.49);
-   line(c,K,.26,x+1.33,y-1.33,x+3.15,y-1.36)
+   line(c,K,.26,x+1.33,y-1.33,x+3.15,y-1.36);c.restore()
   }
-  c.save();c.translate(0,-19+sway);c.rotate(step*.045);
-  stroke(c,'#6f3823',2.4,-29,0,29,0);
+  c.save();c.translate(0,-22+sway);c.rotate(step*.045);
+  stroke(c,'#6a4330',1.76,-29,1.25,29,1.25);
   poly(c,K,-15,-16,13,-16,13,2,-15,2);
   poly(c,'#6e3025',-14,-16,12,-16,12,-1,-14,-1);
   line(c,gold,1.5,-14,0,-14,-17);line(c,gold,1.5,13,0,13,-17);
@@ -445,8 +451,8 @@ const drawRider=(()=>{
   }
   line(c,gold,1.3,-14,-5,14,-5);line(c,gold,1,-12,2,12,2);mon(c,8,0,-1.3,3,ivory,h[0]);
   for(const x of [-21,21]){
-   sleeve(c,h,x-2,1,x,6,x+4.6,-1);
-   c.save();c.translate(x+4.6,-1);fist(c);c.restore()
+   sleeve(c,h,x-2,1,x,6,x+4.6,.5);
+   c.save();c.translate(x+4.6,.5);fist(c);c.restore()
   }
   c.restore()
  }
@@ -464,11 +470,12 @@ const drawRider=(()=>{
   c.translate(0,y);rider(c,m,h,true,true)
  }
  function mounted(c,m,h,f,hero){
-  c.translate(0,-21.5-m.lift-4*m.rear+11*m.fall);
+  m.saddle=-5.6+1.13*m.beat*m.wind;
+  c.translate(0,-23.7-m.lift-4*m.rear+11*m.fall);
   for(const front of [false,true])leg(c,m,f,front,false);
   for(const front of [false,true])leg(c,m,f,front,true);
   c.rotate(m.pitch);horse(c,m,f,h);
-  c.translate(-1,-5.6+1.13*m.beat*m.wind);rider(c,m,h,hero)
+  c.translate(-1,m.saddle);rider(c,m,h,hero)
  }
  return function drawRider(c,art,a,anim,pixel){
   const {state,variant,frame,frames}=anim;
@@ -476,14 +483,13 @@ const drawRider=(()=>{
   const home=hero&&(u.id===0||u.id===5)&&!u.moving&&!u.contact&&
    (state==='idle'||state==='signal'||state==='brace'||state==='stop')&&
    Math.abs(u.y-330)<45&&Math.abs(u.x-(u.id===0?1320:180))<75;
-  const kit=u.id;
-  const id=hero?u.id:a.i%2?-1:-2;
-  const h=houses[kit],f=coats[hero?h[3]:(h[3]+(id===-1?1:2))%4];
-  const z=art.detail||2;
-  const key='rider/'+[kit,id,home,state,variant,frame,frames,z].join('/');
+  const kit=u.id,id=hero?u.id:a.i%2?-1:-2;
+  const h=houses[kit],coat=hero?h[3]:((a.i||0)+kit*3)%coats.length,f=coats[coat];
+  const z=art.detail||2,key='rider/'+[kit,id,coat,home,state,variant,frame,frames,z].join('/');
   const tile=art.figure(key,88*z,70*z,pixel,g=>{
    g.scale(z,z);g.translate(44,66);g.lineCap='round';g.lineJoin='round';
-   const m=pose(anim,id);
+   const m=pose(anim,id);m.stance=coat%2?1:-1;
+   if(!hero){m.sway+=(coat-2)*.58;m.lean+=(coat-2)*.048}
    if(id===8)litter(g,m,h);
    else if(home)camp(g,m,h);
    else mounted(g,m,h,f,hero)

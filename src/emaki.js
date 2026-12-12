@@ -10,11 +10,11 @@ function poly(c,col,...p){
  c.fillStyle=col;c.beginPath();c.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.closePath();c.fill()
 }
 function oval(c,col,x,y,w,h){c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,0,0,TAU);c.fill()}
-const ink='#251e1d',cream='#f5e8c9',wine='#ae3122',steel='#385970',ocher='#c99441';
+const ink='#282323',cream='#e6ddc6',wine='#924335',steel='#405665',ocher='#b1905c';
 // Cloth, crest and edge colors for each of the eleven contingents.
 const silks=[
- ['#eee8d7','#202c36','#222831'],['#b4291f','#f5dab0','#e3b354'],['#e5dcc2','#282427','#363337'],['#254f72','#f7f2d9','#fdf1cd'],['#352e2b','#f7ebca','#b29967'],
- ['#e7dfc6','#26211d','#a22618'],['#91251e','#f4e4c0','#f7d7ac'],['#47687e','#eee4c9','#c2c6b8'],['#346789','#f6edcf','#efe2c5'],['#e9dec8','#302e31','#242330'],['#d3a34d','#322823','#543118']];
+ ['#e0ddd0','#242831','#222831'],['#953a31','#e3cfb4','#b48c58'],['#d8d1ba','#302d2b','#363337'],['#3b5568','#e4e1cf','#ddd3b7'],['#352e2b','#ded7bc','#a18a61'],
+ ['#e1dbc6','#292623','#883729'],['#80342e','#ded3b8','#ceb69d'],['#536f79','#e1dbca','#abb5ac'],['#435e70','#e5decc','#d5cbb2'],['#dfdcd1','#292829','#242330'],['#b69d68','#322823','#563b2b']];
 function mon(c,id,x,y,r,fg,bg){
  c.save();c.translate(x,y);c.scale(r,r);c.fillStyle=fg;c.strokeStyle=fg;c.lineWidth=.14;
  const circle=(x,y,r)=>oval(c,fg,x,y,r,r);
@@ -62,6 +62,9 @@ class Workshop{
    return tile
   })
  }
+ paper(pixel){
+  return preparedPaper(this,pixel)
+ }
  sheet(key,w,h,paint){
   const old=this.cache.get(key);
   if(old){this.cache.delete(key);this.cache.set(key,old);return old}
@@ -97,7 +100,7 @@ class Workshop{
      // Bind the translucent edge to an ink shade. Keep thin crests and cords.
      const f=a<143?.76:1;
      rgba[i+3]=Math.min(255,2*a);
-     for(let j=0;j<3;j++)rgba[i+j]=Math.round(((rgba[i+j]-109)*1.18+108)*f/12)*12
+     for(let j=0;j<3;j++)rgba[i+j]=Math.round(((rgba[i+j]-109)*1.045+109)*f/8)*8
     }
     c.putImageData(data,0,0)
    }else{c.save();paint(c);c.restore()}
@@ -117,16 +120,20 @@ class Workshop{
     if(variant===2){bg=cream;fg=id<5?steel:wine}
    }
    const wave=step*TAU/10;
-   let r=(j)=>-j*(variant===2?.18:.074)+sn(j*.077+wave)*j*.022;
+   const breadth=[16,12.5,20][variant];
+   const r=j=>-j*(variant===2?.109:.046)+sn(j*.077+wave)*j*.018;
    line(c,ink,1.35,0,0,r(43),-43,r(82),-82);
    line(c,'#b38c63',.5,.35,0,r(82)+.35,-82);
-   line(c,ink,1,r(79)+3,-79,r(79)-18,-79.8);
-   const pt=(a,i)=>[r(i)-1-a*(16+1.6*sn(i*.154+wave)), -i+a*(1.8*sn(i*.115+wave)+.4)];
-   for(let i=26;i<79;i+=2){
+   line(c,ink,1,r(79)+3,-79,r(79)-breadth-2,-79.8);
+   if(variant===1)poly(c,cream,r(81),-81,r(81)+11,-82+sn(wave),r(81)+8,-80,r(81)+10,-79,r(81),-79);
+   const pt=(a,i)=>[r(i)-1-a*(breadth+1.45*sn(i*.154+wave)), -i+a*(1.8*sn(i*.115+wave)+.4)];
+   const hem=variant===2?40:variant===1?22:26;
+   for(let i=hem;i<79;i+=2){
     let a=pt(0,i),b=pt(1,i),d=pt(1,i+2.3),e=pt(0,i+2.3);
     let col=bg;
     if(id===2&&i<48&&Math.floor(i/7)%2)col=fg;
     if(id===4&&i<44)col=fg;
+    if(variant===1&&id!==9&&id!==4&&i>38&&i<56)col=fg;
     poly(c,col,...a,...b,...d,...e);
     if(id===9&&i<60){
      // Diagonal two-tone sashimono. Follow each fold of the moving cloth.
@@ -137,13 +144,22 @@ class Workshop{
     poly(c,fold>0?'rgba(255,246,200,'+.12*fold+')':'rgba(45,29,28,'+(-.16*fold)+')',...a,...b,...d,...e);
     line(c,'rgba(43,30,16,.5)',.55,...b,...d)
    }
-   line(c,edge,.9,...pt(0,28),...pt(1,28));
-   let t=pt(.5,68);mon(c,id,t[0],t[1],6.1,fg,bg);
+   line(c,edge,.82,...pt(0,hem+2),...pt(1,hem+2));
+   const t=pt(.5,variant===2?65:68);
+   mon(c,id,t[0],t[1],breadth*.38,fg,bg);
+   if(variant===2&&id!==9){
+    for(let j=0;j<9;j++){
+     const p=x=>pt(x,46+.9*sn(x*9+wave));
+     line(c,fg,1.45,...p(j/9),...p((j+1)/9))
+    }
+   }
    if(id===5&&!variant){
     c.font='bold 7px Sen,"Noto Serif CJK JP",serif';c.fillStyle=fg;c.textAlign='center';
     for(let j=0;j<3;j++){let p=pt(.5,56-j*9);c.fillText(['大一','大万','大吉'][j],p[0],p[1]+3)}
-   }else if(id===3||id===8||id===10||(variant===1&&id!==9)){let p=pt(.5,47);mon(c,id,p[0],p[1],5.2,fg,bg)}
-   for(let j=0;j<5;j++)line(c,ink,.68,...pt(0,34+j*10),r(34+j*10)+.6,-34-j*10)
+   }else if(!variant&&(id===3||id===8||id===10)){
+    const p=pt(.5,47);mon(c,id,p[0],p[1],5.2,fg,bg)
+   }
+   for(let j=hem+4;j<79;j+=10)line(c,ink,.68,...pt(0,j),r(j)+.6,-j)
   })
  }
  smoke(i){
@@ -156,9 +172,27 @@ class Workshop{
   }return c
  }
  curtain(id,pixel){
-  return this.sheet('camp'+id+pixel,530,202,c=>{
-   c.scale(2,2);c.translate(132,64);
+  return this.sheet('camp'+id+pixel,530,304,c=>{
+   c.scale(2,2);c.translate(132,115);
    const [bg,fg]=silks[id],knot='#725138',y=[12,6,0,4,8,12,16];
+   // The two headquarters are marked above the curtains by a fan of
+   // streamers and one broad, slightly tilted command standard.
+   if(id===0||id===5){
+    for(let j=0;j<6;j++){
+     const x=(id===0?1:-1)*(j*24-68),t=-82+j*4;
+     line(c,ink,1,x,2,x,t);
+     line(c,knot,.6,x-1,t+3,x+13,t+3);
+     poly(c,id===0?'#e5e1d6':j%2?'#433938':'#9c4336',x+.6,t+3,x+12,t+3,x+11,t+42,x+1,t+41);
+     poly(c,cream,x,t,x+14,t-.6,x+11,t+.9,x+13,t+1.7,x,t+2);
+     if(j%2===0)mon(c,id,x+6,t+11,4,id===0?ink:cream,bg)
+    }
+    c.save();c.translate(id===0?-93:93,-22);c.rotate(id===0?-.26:.26);
+    if(id===5)c.scale(-1,1);
+    line(c,ink,1.55,0,20,0,-87);line(c,knot,1,-2,-85,39,-85);
+    poly(c,bg,1,-84,37,-84,36,-71,38,-54,36,-33,1,-35);
+    line(c,fg,2.2,1,-44,10,-44,28,-42,37,-43);
+    mon(c,id,18,-65,12,fg,bg);c.restore()
+   }
    for(let j=0;j<7;j++){
     const x=-114+j*38;
     line(c,ink,1.4,x,y[j]+20,x,y[j]-38);
@@ -174,7 +208,20 @@ class Workshop{
        [.22,'#4d311922'],[.46,'#fffee722'],[.78,'#633a2618'],[.89,'#fff7d424'],[1,'#432d1c62']])
      folds.addColorStop(t,col);
     c.fillStyle=folds;c.fill();
-    c.save();c.globalAlpha=.84;mon(c,id,19,-9,11.4,fg,bg);c.restore();
+    if(id===0||id===5){
+     const dye=id===0?'#74899899':'#8d4333b0';
+     for(const t of [-30,3]){
+      c.beginPath();c.moveTo(1,t);c.quadraticCurveTo(19,t+4,37,t);
+      c.lineWidth=4;c.strokeStyle=dye;c.stroke()
+     }
+    }
+    if((id!==0&&id!==5)||j%2===id%2){
+     c.save();c.globalAlpha=.88;mon(c,id,19,-10,id===0||id===5?8.8:10.7,fg,bg);c.restore()
+    }
+    for(let i=0;i<7;i++){
+     const x=3+i*5.3,t=-33+1.9*sn(x/38*Math.PI);
+     line(c,cream,.85,x,t+1,x,t-1,x+1.1,t-.9)
+    }
     for(const edge of [-32,11.1]){
      c.beginPath();c.moveTo(1,edge);c.quadraticCurveTo(19,edge+4.5,37,edge);
      c.lineWidth=.7;c.strokeStyle='#89694f91';c.stroke()
@@ -183,7 +230,7 @@ class Workshop{
     c.restore()
    }
    c.globalCompositeOperation='source-atop';
-   c.fillStyle=c.createPattern(this.weave[+pixel],'repeat');c.fillRect(-125,-45,250,90)
+   c.fillStyle=c.createPattern(this.weave[+pixel],'repeat');c.fillRect(-132,-115,265,152)
   })
  }
 }
@@ -201,8 +248,8 @@ function emakiCamera(scene,time,w,h,title=false){
  [4.8,1018,233,2.28,776,245,3.04,'井伊直政','先陣を駆ける'],
  [10,745,228,3.85,685,200,3.16,'',''],
  [15.4,455,418,1.98,845,446,2.65,'関ヶ原','両軍激突'],
- [20.5,1275,326,3.74,1328,302,3.16,'徳川家康','東軍を指揮'],
- [25.5,173,320,3.04,212,300,3.54,'石田三成','西軍を率いる'],
+ [20.5,1230,264,2.68,1295,280,2.79,'徳川家康','東軍を指揮'],
+ [25.5,172,264,2.63,209,272,2.85,'石田三成','西軍を率いる'],
  [30.5,736,504,2.3,718,427,2.85,'',''],
  [35.2,661,288,1.62,750,324,1.02,'天下分け目','関ヶ原'],
  [41,0,0,1,0,0,1,'','']];
@@ -272,7 +319,8 @@ class Panorama{
   const art=this.art, deck=[],trails=[],tm=s.t;
   c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='medium';
   const paper=paintedBounds(v,pixel);
-  c.drawImage(pixel?art.img.silk:art.img.field,paper.ox,oy,paper.pw,ph);
+  c.drawImage(art.paper(pixel),paper.ox,oy,paper.pw,ph);
+  if(!v.rotated)preparedPaper.village(c,art,pixel,paper);
   drawLandscape(c,v,art,pixel,tm,deck);
   queueBorderTrees(art,pixel,paper,deck);
   c.imageSmoothingEnabled=!pixel||unit<1.65;
@@ -280,9 +328,9 @@ class Panorama{
   if(!v.rotated){
    for(let camp of this.press){
     let p=point(camp),k=unit*camp.z;
-    if(!visible(p,168*k))continue;
+    if(!visible(p,182*k))continue;
     const panel=art.curtain(camp.id,pixel);
-    deck.push({p,kind:'curtain',scenery:ctx=>ctx.drawImage(panel,p.x-131*k,p.y-84*k,265*k,101*k)})
+    deck.push({p,kind:'curtain',scenery:ctx=>ctx.drawImage(panel,p.x-132*k,p.y-145*k,265*k,152*k)})
    }
    for(let a of this.retainers){
     const p=point(a);
@@ -300,8 +348,8 @@ class Panorama{
   if(select>=0){
    let a=s.units[select][0],p=point(a);
    c.save();c.translate(p.x,p.y);c.scale(unit,unit);
-   oval(c,'rgba(252,223,126,.26)',0,1,48,14);
-   c.beginPath();c.ellipse(0,1,47,13,0,0,TAU);c.strokeStyle='#503416';c.lineWidth=3;c.stroke();c.strokeStyle='#fff5bc';c.lineWidth=1.6;c.stroke();
+   oval(c,'rgba(238,220,170,.34)',0,1,48,14);
+   c.beginPath();c.ellipse(0,1,47,13,0,0,TAU);c.strokeStyle='#503416';c.lineWidth=3;c.stroke();c.strokeStyle='#f4e7c8';c.lineWidth=1.6;c.stroke();
    c.restore()
   }
   for(let {p,k,a} of trails){
@@ -326,9 +374,9 @@ class Panorama{
     if(flag)c.drawImage(art.banner(id,Math.floor(t*3+seed)%10,0,pixel),-23,-75,44,78);
     const role=flag?'flag':seed<.64?'horse':seed<4?'spear':'bow';
     const rider=role==='horse',frames=rider?6:4;
-    const anim={state:'idle',variant:0,frames,frame:Math.floor(t*2+seed)%frames};
+    const anim={state:'idle',variant:flag?0:Math.floor(seed)%3,frames,frame:Math.floor(t*2+seed)%frames};
     const draw=rider?drawRider:drawInfantry;
-    draw(c,art,{role,u:guard,i:1},anim,pixel);
+    draw(c,art,{role,u:guard,i:Math.floor(seed)},anim,pixel);
     c.restore();continue
    }
    let face=a.face,u=a.u;
@@ -339,7 +387,10 @@ class Panorama{
    if(!a.flight)this.hitboxes.push([a.u.id,p.x,p.y,k,a.rider?27:10,a.bearer?74:a.rider?47:24]);
    c.save();c.translate(Math.round(p.x),Math.round(p.y));c.scale(k*face,k);
    if(a.life!==1)c.globalAlpha=a.life;
-   if(!a.fall)oval(c,'rgba(75,45,23,.16)',0,0,a.rider?22:8,a.rider?3:1.5);
+   if(!a.fall){
+    const w=a.rider?21:8;
+    poly(c,'#49372726',-w-3,-.8,-w*.6,-2,w*.7,-1,w+2,.3,w*.4,1.8,0,1,-w,2)
+   }
    const anim=Motion.pose(a,tm||t);
    if(a.bearer){
     const cloth=art.banner(u.id,Math.floor(tm*5+a.seed)%10,a.variant,pixel);
@@ -348,10 +399,11 @@ class Panorama{
     const wave=u.id===1?sn(Math.PI*clamp((tm-u.signalAt-delay)/.85,0,1)):0;
     const lean=(a.flight?-.65:a.pace>9?-.16:-.02)-(1-u.morale/100)*.34-wave*.34;
     c.save();c.translate(3,-2-lift);c.rotate(lean+.035*sn(tm*2+a.seed));
-    c.drawImage(cloth,-32,-84,51,90);
+    const scale=[1,.86,.82][a.variant];
+    c.scale(scale,scale);c.drawImage(cloth,-32,-84,51,90);
     if(u.id===10&&u.side){
      // Add a small ally streamer, never replace Kobayakawa's crest.
-     const color=u.side===E?'#215985':'#a82418';
+     const color=u.side===E?'#364f61':'#8b392d';
      poly(c,color,-1,-69,16,-66,12,-62,16,-57,-1,-59);
      mon(c,general(u.side),6,-63,3.7,cream,color);
     }
@@ -362,7 +414,7 @@ class Panorama{
    else drawInfantry(c,art,a,anim,pixel);
    c.restore()
   }
-  drawVolleys(c,v,s,adrift);
+  drawVolleys(c,v,s,adrift,art);
   for(let item of s.hits){
    let p=point(item),f=(tm-item.time)/.65;
    if(!visible(p,60*unit))continue;
@@ -370,7 +422,7 @@ class Panorama{
    c.drawImage(art.dust[item.seed%6],p.x-(23+14*f)*unit,p.y-(7+16*f)*unit,(42+28*f)*unit,22*unit);
    if(f<.36)for(let j=0;j<4;j++){
     let angle=j*2.4+item.seed,r=unit*(1+28*f);
-    c.fillStyle=j%2?'#fff7cc':'#eba337';
+    c.fillStyle=j%2?'#fff7cc':'#c68d57';
     c.fillRect(p.x+r*cs(angle),p.y+sn(angle)*r,unit*2.1,unit*1.46)
    }
    c.restore()
@@ -378,11 +430,11 @@ class Panorama{
   if(adrift)for(let [x,y,r,z] of this.leaves){
    let xx=(x*pw+t*(6+r*9))%pw+ox,yy=oy+(y*ph+t*7+8*sn(t*.93+z*9))%ph;
    if(xx<0||xx>w||yy<0||yy>h)continue;
-   c.globalAlpha=.3+.25*sn(t+z*7);c.fillStyle=r<.46?'#fdf2cc':'#b34023';c.fillRect(xx,yy,unit*2.3,unit*1.46)
+   c.globalAlpha=.3+.25*sn(t+z*7);c.fillStyle=r<.46?'#fdf2cc':'#914333';c.fillRect(xx,yy,unit*2.3,unit*1.46)
   }
   c.restore()
  }
- finish(c,w,h,film,cap,captionFont='Sen, "Noto Serif CJK JP"'){
+ finish(c,w,h,film,cap,captionFont='Yuji, Sen, "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", serif'){
   c.save();
   let wash=c.createRadialGradient(.5*w,.47*h,.16*h,.5*w,.47*h,Math.hypot(w,h)*.55);
   wash.addColorStop(0,'rgba(90,47,11,0)');wash.addColorStop(.7,'rgba(61,39,17,.03)');wash.addColorStop(1,film?'rgba(34,24,16,.42)':'rgba(50,35,19,.25)');
@@ -393,20 +445,23 @@ class Panorama{
    if(cap&&cap.head){
     const size=Math.min(h*.112,w*.09);
     c.globalAlpha=cap.alpha;
-    c.textAlign='center';c.textBaseline='middle';c.shadowColor='#201c13a0';c.shadowBlur=size*.17;
+    c.textAlign='center';c.textBaseline='middle';c.shadowColor='#1f1916db';c.shadowBlur=size*.15;
     function vertical(str,x,y,fs,fill){
-     c.fillStyle=fill;c.font='bold '+fs+'px '+captionFont;
-     for(let [i,l] of [...str].entries())c.fillText(l,x,y+i*fs*1.08)
+     c.fillStyle=fill;c.font='400 '+fs+'px '+captionFont;
+     c.strokeStyle='#36281e55';c.lineWidth=Math.max(1,fs*.053);c.lineJoin='round';
+     for(let [i,l] of [...str].entries()){
+      const top=y+i*fs*1.08;c.strokeText(l,x,top);c.fillText(l,x,top)
+     }
     }
-    vertical(cap.head,w-size*1.18,band+size*1.05,size,'#fff9e9');
-    vertical(cap.sub,size*1.13,h-band-size*.9-(cap.sub.length-1)*size*.75,size*.695,'#fff9e9')
+    vertical(cap.head,w-size*1.18,band+size*1.05,size,'#f7f1e4');
+    vertical(cap.sub,size*1.13,h-band-size*.9-(cap.sub.length-1)*size*.75,size*.695,'#f7f1e4')
    }
   }
   c.restore()
  }
 }
 
-function drawVolleys(c,v,s,animated){
+function drawVolleys(c,v,s,animated,art){
  for(const shot of s.shots){
   const origin=v.point(shot),dest=v.point(shot.end),k=v.unit*shot.a.size*clamp(.81+(origin.y-v.oy)/v.ph*.32,.79,1.2);
   const face=Math.sign(dest.x-origin.x)||shot.face;
@@ -427,8 +482,9 @@ function drawVolleys(c,v,s,animated){
    if(animated&&time<.105)poly(c,'#ffdb78',-2,0,7,-3,5,-1,14,0,5,1,8,4);
    for(let j=0;j<4;j++){
     const f=clamp(time*1.55-j*.055,0,1),r=4+f*(8+j);
-    c.globalAlpha=.66*(1-f);
-    oval(c,j%2?'#fff6da':'#c7baa2',4+f*(20+j*4),-f*(12+j*5)+j-2,r*1.35,r)
+    c.globalAlpha=.72*(1-f);
+    const w=5*r;
+    c.drawImage(art.dust[(shot.a.key+j)%6],4+f*(18+j*4)-w*.5,-f*(11+j*5)+j-2-r,w,2*r)
    }
   }
   c.restore();

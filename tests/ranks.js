@@ -38,6 +38,26 @@
   stationary(riders);
  }
 
+ // The rear ranks turn with the front. A flanker can push the archer
+ // away from his slot, but must not override a player's movement order.
+ {
+  const test=new Battle(E,1),scene=new Procession(test);
+  const u=test.units[1],enemy=test.units[6],unit=scene.units[u.id];
+  const bow=unit.find(a=>a.role==='bow'),gun=unit.find(a=>a.role==='gun');
+  Object.assign(u,{x:960,y:360,contact:true,engaged:enemy.id});
+  Object.assign(enemy,{x:960,y:280});
+  for(const a of [bow,gun])Object.assign(a,{x:960,y:399,dy:0,depth:-45});
+  const archer=scene.destination(bow,dt),musketeer=scene.destination(gun,dt);
+  assert(archer.y>musketeer.y&&musketeer.y>u.y+50);
+  assert.equal(archer.x,u.x);
+  const flank=scene.units[enemy.id].find(a=>a.melee);
+  Object.assign(flank,{x:915,y:399});scene.matchFighters();
+  assert.equal(bow.threat,flank);
+  assert(scene.destination(bow,dt).x>archer.x+20);
+  assert(test.order(u,'move',{x:1020,y:360}));
+  assert.deepEqual(scene.destination(bow,dt),{x:1005,y:360});
+ }
+
  // Crossing a bridge in opposite directions should not lock two allied companies.
  for(const y of [210,214,218]){
   const swap=new Battle(E,1);

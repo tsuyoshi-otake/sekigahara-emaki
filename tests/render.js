@@ -4,10 +4,32 @@ const {createHash}=require('node:crypto');
 const hash=canvas=>createHash('sha256').update(canvas.data()).digest('hex');
 const art=new Workshop(images,createCanvas);
 const b=new Battle(),scene=new Procession(b),painter=new Panorama(art);
+// Compare the original image against the rendering, independent of resolution.
+// The mean channel spread catches a return of the high-chroma yellow field.
+function chroma(image){
+ const tile=createCanvas(150,72),ctx=tile.getContext('2d');
+ ctx.drawImage(image,0,0,150,72);
+ let sum=0;
+ const data=tile.data();
+ for(let i=0;i<data.length;i+=4){
+  const [r,g,b]=[data[i],data[i+1],data[i+2]];
+  sum+=Math.max(r,g,b)-Math.min(r,g,b)
+ }
+ return sum/(150*72)
+}
 const canvas=createCanvas(224,170),c=canvas.getContext('2d');
 c.translate(112,145);c.scale(2,2);
 for(const pixel of [true,false]){
+ const paper=art.paper(pixel),original=pixel?images.silk:images.field;
+ assert.equal(art.paper(pixel),paper);
+ const spread=chroma(paper);
+ assert(spread>12&&spread<chroma(original)*.85,'Check the colour of the paper');
  const frames=new Set(),signals=new Set(),hooves=new Set();
+ for(const role of ['bow','spear','gun','sword']){
+  const a=scene.agents.find(a=>a.role===role);
+  const outfits=[0,1,2].map(i=>render({...a,i},{state:'idle',variant:0,frame:0,frames:4}));
+  assert.equal(new Set(outfits).size,3,role+' clothing variants');
+ }
  c.imageSmoothingEnabled=!pixel;
  function render(actor,anim){
   c.clearRect(-56,-72,112,85);
@@ -42,28 +64,31 @@ for(const pixel of [true,false]){
   assert.equal(trees.length,Terrain.trees.length);
   assert.equal(trees.length,38);
   for(const tree of trees)assert.deepEqual(tree.p,view.point(tree.world));
-  const tree=trees[11];
-  let pine,retainer;
-  tree.scenery({drawImage:image=>pine=image});
-  const actor={...scene.agents.find(a=>a.role==='spear'),...tree.world};
-  const test=new Panorama(art);test.retainers=[];test.press=[];
-  const state={agents:[actor],b,shots:[],hits:[],t:0};
-  const axis=view.rotated?'x':'y';
-  const draw=ctx.drawImage.bind(ctx);
-  try{
-   for(const side of [-1,1]){
-    actor[axis]=tree.world[axis]+side*10;
-    drawInfantry({drawImage:image=>retainer=image},art,actor,Motion.pose(actor,0),pixel);
-    const order=[];
-    ctx.drawImage=(image,...args)=>{
-     if(image===pine)order.push('tree');
-     if(image===retainer)order.push('soldier');
-     draw(image,...args)
-    };
-    test.draw(ctx,view,state,0,pixel,-1,false);
-    assert.deepEqual(order,side<0?['soldier','tree']:['tree','soldier']);
-   }
-  }finally{ctx.drawImage=draw}
+  const bank=props.find(p=>p.kind==='reeds');
+  assert(bank,'Missing riverbank');
+  for(const tree of [trees[11],bank]){
+   let plant,retainer;
+   tree.scenery({drawImage:image=>plant=image});
+   const actor={...scene.agents.find(a=>a.role==='spear'),...tree.world};
+   const test=new Panorama(art);test.retainers=[];test.press=[];
+   const state={agents:[actor],b,shots:[],hits:[],t:0};
+   const axis=view.rotated?'x':'y';
+   const draw=ctx.drawImage.bind(ctx);
+   try{
+    for(const side of [-1,1]){
+     actor[axis]=tree.world[axis]+side*10;
+     drawInfantry({drawImage:image=>retainer=image},art,actor,Motion.pose(actor,0),pixel);
+     const order=[];
+     ctx.drawImage=(image,...args)=>{
+      if(image===plant)order.push('tree');
+      if(image===retainer)order.push('soldier');
+      draw(image,...args)
+     };
+     test.draw(ctx,view,state,0,pixel,-1,false);
+     assert.deepEqual(order,side<0?['soldier','tree']:['tree','soldier']);
+    }
+   }finally{ctx.drawImage=draw}
+  }
   const paper=paintedBounds(view,pixel),border=[];
   assert(paper.ox<=0&&paper.ox+paper.pw>=view.w-.001);
   queueBorderTrees(art,pixel,paper,border);

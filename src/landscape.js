@@ -21,7 +21,7 @@ const drawLandscape=(()=>{
   }
   const {features,river,crossings}=Terrain;
   const bridge=crossings.find(a=>a.kind==='bridge'),ford=crossings.find(a=>a.kind==='ford');
-  const bark=pixel?'#56402a':'#614228',water=pixel?'#608785':'#528180';
+  const bark=pixel?'#523b2b':'#4c372d',water=pixel?'#71918e':'#454958';
   c.scale(res,res);
   if(rotated)c.transform(0,1,1,0,0,0);
   c.translate(-left,-top);
@@ -58,27 +58,68 @@ const drawLandscape=(()=>{
    if(s<4){upright(x,y);body();c.restore()}
    else prop('rock',x,y,Math.ceil(s)+2,Math.ceil(sy*1.3)+2,Math.ceil(sy*.3)+2,body)
   }
+  const dye=seeded(15709);
+  function grainMark(x,y,color,w=1,h=.65){
+   c.fillStyle=color;c.fillRect(x,y,w,h)
+  }
+  // Susuki bends in a common wind. Individual tufts sit in the same depth
+  // queue as the retainers, so a file can pass in front of or behind a bank.
+  function reeds(x,y,dx,dy,size=1){
+   const count=Math.ceil(Math.hypot(dx,dy)/9);
+   for(let i=0;i<=count;i++){
+    const u=i/count,crest=sn(Math.PI*u);
+    const px=x+u*dx+dye()*3,py=y+u*dy+4*sn(7*u)+dye()*2;
+    const h=size*(.46+.48*crest+.23*dye());
+    const dark=i%7<3,wind=.24+.18*sn(i*.9);
+    upright(px,py);wash(0,0,21,5,'#39432ac3');c.restore();
+    prop('reeds',px,py,36,34,5,()=>{
+     for(let j=0;j<78;j++){
+      const root=(dye()-.5)*18,depth=j/78,y=depth*3-2+dye()*2;
+      const plume=j%4===0&&j<68,high=h*(plume?12+6*dye():4+10*dye())*(1-depth*.4);
+      const dx=(wind+dye()*.9-.53)*high,x=root+dx,tip=y-high;
+      const leaf=depth<.48?(j%3?'#28312a':'#483b31'):j%2?'#48593b':'#727846';
+      line(c,leaf,.4+dye()*.55,root,y,root+dx*.24,y-high*.62,x,tip);
+      if(plume){
+       const silk=dark&&j<45?'#372d29':j%3?'#ebe3cf':'#afa475';
+       const span=(3+dye()*4)*h;
+       for(let k=0;k<10;k++){
+        const f=k*.1;
+        grainMark(x+f*span+dye()-.7,tip-span*f*(1.2-.55*f)+dye()*1.4,silk,.55+dye()*.55,.75)
+       }
+      }
+      grainMark(root,y-.7,dye()<.45?'#a6a26199':'#2b352b8e')
+     }
+    })
+   }
+  }
   function grass(x,y,s=1){
    upright(x,y);c.scale(s,s);
-   for(let i=-3;i<=3;i++){
-    const h=1.5+r()*4;
-    line(c,i%2?'#635c2da8':'#ede19d99',.62,i*.8,0,i*1.1,-h*.82,i*1.56,-h)
+   for(let i=-5;i<=5;i++){
+    const h=1+dye()*4;
+    line(c,i%2?'#545a36ad':'#848048aa',.47,i*.46,0,i*.55,-h*.72,i*.9+dye(),-h);
+    if(!i||i%3===1)grainMark(i*.9+1,-h-.45,'#e8ddaec1',.85,.65)
    }
    c.restore()
   }
   // The roots come from the movement map. Rotation affects projection only,
   // never tree species, posture, brushwork, or the position of a trunk.
+  const tufts=new Map();
   function tree({x,y},i){
-   const rand=seeded(14967+i*87),maple=i%5===2;
-   const size=.77+rand()*.39,mirror=rand()<.5?1:-1;
+   const rand=seeded(14967+i*87),maple=i%5===2||i===13||i===21||i===28;
+   const size=.79+rand()*.39,mirror=rand()<.5?1:-1;
    upright(x,y);
-   wash(1,0,20*size,4.3*size,'#3a2d1a75');c.restore();
-   prop('tree',x,y,48,65,6,()=>{
+   wash(1,0,20*size,4.3*size,'#372c217c');
+   for(let j=0;j<60;j++){
+    const ox=(dye()-.5)*22,oy=(dye()-.5)*4;
+    grainMark(ox,oy,j%3===0?'#33373079':j%5===0?'#d0b378a8':'#6a713683')
+   }
+   c.restore();
+   prop('tree',x,y,48,66,6,()=>{
     c.scale(size*mirror,size*(.88+rand()*.22));
-    const dark=maple?'#6d3a20':pixel?'#343b23':'#343425';
-    const mid=maple?'#99411f':pixel?'#3f4d31':'#3d4b3a';
-    const bright=maple?'#be602d':pixel?'#64713d':'#64704d';
-    const fleck=maple?'#e39a45':'#a7a161';
+    const dark=maple?'#64352e':pixel?'#243832':'#242d24';
+    const mid=maple?'#883c32':pixel?'#324e3e':'#3b4d38';
+    const bright=maple?'#ae493a':pixel?'#58765a':'#5e714e';
+    const fleck=maple?'#c87750':'#989969';
     // A broad ink line under a warmer, broken centre leaves an irregular edge.
     function limb(w,...p){
      line(c,'#3d3020',w+.73,...p);
@@ -92,48 +133,61 @@ const drawLandscape=(()=>{
       }
      }
     }
+    // Reuse small dabs of leaves, but grow every trunk and fork separately.
     function tuft(ox,oy,w){
-     for(let j=0;j<9;j++){
-      const x=ox+(j-4)*w*.24+rand()*2,y=oy+Math.abs(j-4)*.64+rand()*2;
-      const k=w*(.18+rand()*.26);
-      oval(c,dark,x,y,k,k*.58);
-      oval(c,mid,x-.25,y-.7,k*.96,k*.5);
-      for(let n=0;n<12;n++){
-       const a=.15+rand()*2.84,d=k*(.55+.57*rand());
-       const tx=x+cs(a)*d,ty=y-1-sn(a)*d*.79;
-       const col=n%4===0?dark:n%5===0?fleck:bright;
-       if(maple)oval(c,col,tx,ty,.36+rand()*.71,.3+rand()*.44);
-       else line(c,col,.25+rand()*.24,x+(tx-x)*.54,y+(ty-y)*.43,tx,ty)
+     const key=(maple?12:0)+Math.floor(12*rand());
+     if(!tufts.has(key)){
+      const outer=c,tile=art.make(32*res,24*res);
+      c=tile.getContext('2d');c.scale(res,res);
+      foliage(16,10,8,seeded(8652+key*151));
+      c=outer;tufts.set(key,tile)
+     }
+     c.drawImage(tufts.get(key),ox-2*w,oy-w*1.25,4*w,3*w)
+    }
+    function foliage(ox,oy,w,rand){
+     for(let j=0;j<8;j++){
+      const x=ox+(j-3.5)*w*.255+rand()*1.7,y=oy+Math.abs(j-3.5)*.56+rand()*2;
+      const k=w*(.26+rand()*.25),h=k*(maple?1.25:.67);
+      oval(c,dark,x,y,k,h*.7);
+      oval(c,mid,x-.25,y-.85,k*.95,h*.8);
+      for(let n=0;n<32;n++){
+       const a=rand()*TAU,d=.5+.74*rand();
+       const tx=x+cs(a)*d*k,ty=y-.8-sn(a)*d*h;
+       const col=ty>y?(n%2?mid:dark):n%7===0?fleck:n%3===0?mid:bright;
+       if(!maple&&n%4===0)line(c,col,.37,x+(tx-x)*.58,y+(ty-y)*.46,tx,ty);
+       grainMark(tx-.65,ty-.45,col,.66+rand()*.9,.65+rand()*.86)
       }
      }
     }
-    const bend=1+rand()*5,lean=-3+rand()*12;
-    limb(4,-1,0,bend,-6,-1,-13,lean,-20,lean-1,-26);
-    limb(1.6,-3,0,1,-5,bend-1,-9);
+    const bend=1+rand()*5,lean=-5+rand()*13;
+    limb(4.1,-1,0,bend,-6,-1,-13,lean,-20,lean-1,-26);
+    limb(1.65,-3,0,1,-5,bend-1,-9);
     limb(.93,-2,-2,-7,0,-11,-1);limb(.92,0,-2,6,0,9,-.7);
     const clusters=[];
+    const crown=29+rand()*8;
+    limb(1.72,lean-1,-25,lean-3,-28,lean,-crown);
     for(let j=0;j<5;j++){
-     const dir=j%2?-1:1,lift=j*5.5+9;
+     const dir=j%2?-1:1,lift=8+j*5;
      const px=(j===0?bend:j===1?-1:lean),py=-lift;
-     const bx=px+dir*(j===4?5:5+9*rand()),by=py+rand()*6-3;
-     const tx=bx+dir*(4+3*rand()),ty=by-3-rand()*4;
-     limb(1.9-j*.25,px,py+1,px+dir*4,py-2,bx,by,tx,ty);
-     limb(.53,bx,by,bx+dir,by-4,bx+dir*4,by-6);
-     clusters.push([tx,ty-1,5+4*rand()]);
-     if(j===3)limb(1.34,lean-1,-23,lean-3,-27,lean,-32);
+     const bx=px+dir*(j===4?5:5+8*rand()),by=py+rand()*5-2;
+     const tx=bx+dir*(3+3*rand()),ty=by-2-rand()*(maple?8:4);
+     limb(1.65-j*.25,px,py+1,px+dir*4,py-2,bx,by,tx,ty);
+     limb(.46,bx,by,bx+dir,by-4,bx+dir*4,by-6);
+     if(maple||rand()<.62)clusters.push([bx+dir*4,by-7,3+3*rand()]);
+     clusters.push([tx,ty-1,5+3.8*rand()]);
     }
     for(const p of clusters)tuft(...p);
-    tuft(lean-4,-35,7.5);
+    tuft(lean,-crown,8.5);
    })
   }
   function forest(points){
    const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
    const l=Math.min(...xs),t=Math.min(...ys),w=Math.max(...xs)-l,h=Math.max(...ys)-t;
-   wash(l+w*.5,t+h*.56,w*.69,h*.7,'#60633088');
+   wash(l+w*.5,t+h*.56,w*.69,h*.7,'#495c3abd');
    for(let i=0;i<120;i++){
     const x=l+w*r(),y=t+h*r();
     if(Terrain.kind({x,y})!=='forest')continue;
-    wash(x,y,24,12,'#4d552c42');
+    wash(x,y,24,12,'#50633473');
     if(i%2)grass(x,y,1+r());
     if(i%6===0)rock(x,y,3+r()*4);
    }
@@ -141,11 +195,11 @@ const drawLandscape=(()=>{
   function mountain(points){
    const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
    const l=Math.min(...xs),w=Math.max(...xs)-l,t=Math.min(...ys),h=Math.max(...ys)-t;
-   wash(l+w*.5,t+h*.61,w*.61,h*.71,'#485633af');
+   wash(l+w*.5,t+h*.61,w*.61,h*.71,'#44523fa8');
    for(let j=0;j<3;j++){
     const ridge=points.map((p,i)=>({x:lerp(p.x,l+w*.5,j*.2),y:p.y+(i===0||i===5?0:17*j)}));
     const g=c.createLinearGradient(0,t+17*j,0,t+h);
-    g.addColorStop(0,pixel?'#506335ae':'#38482fcd');g.addColorStop(.5,'#9b914251');g.addColorStop(1,'#bb984c00');
+    g.addColorStop(0,pixel?'#4f6041ae':'#38482fba');g.addColorStop(.5,'#958e5c51');g.addColorStop(1,'#bb984c00');
     const outline=[];
     for(let k=1;k<ridge.length;k++){
      const a=ridge[k-1],b=ridge[k];
@@ -172,10 +226,10 @@ const drawLandscape=(()=>{
   function trail(x,y,side,w){
    for(let i=0;i<45;i++){
     const u=i/45,d=u*w*side,dy=sn(u*5)*8+u*(side>0?-14:12);
-    wash(x+d,y+dy,12,12,'#ccac6e44');
+    wash(x+d,y+dy,12,12,'#b89b7644');
     for(let sign of [-1,1]){
      let off=dy+sign*(10+r()*4);
-     line(c,'#84592246',.7,x+d,y+off,x+d+side*(1-u)*11,y+off+r()*1.6-.8)
+     line(c,'#7a5c3c40',.7,x+d,y+off,x+d+side*(1-u)*11,y+off+r()*1.6-.8)
     }
    }
   }
@@ -193,42 +247,73 @@ const drawLandscape=(()=>{
     const g=c.createLinearGradient(0,-50,0,50);
     g.addColorStop(0,tint.slice(0,7)+'00');g.addColorStop(1,tint);return g
    }
-   for(const [w,tint] of [[15,'#73613338'],[7,'#66553b6b'],[3,'#edd6a89a']])stroke(fade(tint),w,shore);
-   c.beginPath();for(let p of shore)c.lineTo(p.x,p.y);
-   c.fillStyle=fade(water+'dd');c.fill();
-   oval(c,water+'cf',last.x,last.y,half,5);
-   wash(ford.x,ford.y,ford.halfWidth*1.25,ford.halfHeight*1.45,'#f2e1b0b6');
-   for(const sign of [-1,1])wash(ford.x+sign*22,ford.y,39,21,'#f4db9c79');
+   const channel=pixel?'#425d5b':'#282b3c';
+   const shoals=pixel?'#adb39a':'#aaa996';
+   for(const [w,tint] of [[24,'#857e542a'],[14,'#75654c54'],[9,'#52463867'],[6,'#e1d4b293']])stroke(fade(tint),w,shore);
+   c.beginPath();for(const p of shore)c.lineTo(p.x,p.y);
+   c.fillStyle=fade(water+'f4');c.fill();
+   // Break up the pale rims with wet gravel, and wash a deeper blue into
+   // the outside of each bend, leaving the shallows at the ford unpainted.
    const foam=seeded(9238);
-   for(let j=0;j<62;j++){
-    const x=ford.x+(foam()-.5)*ford.halfWidth*1.6,y=ford.y+(foam()-.5)*ford.halfHeight*1.6;
-    oval(c,'#78604274',x,y,1.9,.9);oval(c,'#f8ecc692',x-.4,y-.6,1.6,.8);
-   }
    for(let i=1;i<river.length;i++){
     const a=river[i-1],b=river[i];
-    for(let j=0;j<(b.y-a.y);j++){
-     const u=j/(b.y-a.y),x=lerp(a.x,b.x,u),y=a.y+j,off=r()*22-11;
+    for(let j=0;j<b.y-a.y;j++){
+     const u=j/(b.y-a.y),x=lerp(a.x,b.x,u),y=a.y+j;
      const fordHere=Math.abs(y-ford.y)<ford.halfHeight;
      c.globalAlpha=clamp(y/60,0,1);
-     line(c,j%3?'#f4f3cf65':'#274d4944',.5+r()*.7,x+off,y,x+off+.7,y+1.7,x+off+(b.x-a.x)*.1,y+3+r()*2);
-     if(j%3!==0)continue;
-     if(fordHere){
-      rock(x+(r()-.5)*70,y,.6+r()*1.9);
-      const q=x+(foam()-.5)*17,span=2+foam()*5;
-      line(c,'#f7f2d0c4',.9,q-span,y+1,q,y-.6,q+span,y);
-      line(c,'#f7f2d07c',.6,q-span*.55,y+2,q+span*.74,y+1.5)
-     }else for(const sign of [-1,1]){
-      const px=x+sign*(half+r()*4);
-      rock(px,y,.6+r()*3);
-      if(r()<.3)grass(px+sign*3,y,r()+.75)
+     const depth=sn(y*.058)*3.1;
+     if(!fordHere&&j%5===0)wash(x+depth,y,14,12,channel+'5d');
+     if(fordHere)wash(x,y,31,9,shoals+'26');
+     for(let n=0;n<8;n++){
+      const q=x+(foam()-.5)*25;
+      const color=foam()<.53?'#ece9d6':'#293f4a';
+      grainMark(q,y+foam(),color+(n%3?'41':'5c'),.4+foam()*2,.45+foam()*.66)
+     }
+     if(j%4===0){
+      const q=x+(foam()-.5)*20,span=.5+foam()*2.6;
+      line(c,fordHere?'#f7f2d0cd':'#edf1e5a2',.58,q-span,y+.6,q,y,q+span,y+.5);
+      if(j%3===0)line(c,'#f3eddd85',.48,q-span*.6,y+1.8,q+span*1.45,y+1.3)
+     }
+     for(const sign of [-1,1]){
+      const px=x+sign*(half+sn(y*.13)*.93);
+      if(!fordHere&&j%3===0){
+       wash(px+sign*4,y,13,8,pixel?'#6670495f':'#625e4335');
+       wash(px-sign*.8,y,3,4,channel+'98')
+      }
+      for(let n=0;n<11;n++){
+       const z=foam()*foam()*9;
+       const tint=n%3===0?'#f0e6ccab':n%2?'#817c587f':'#47453f81';
+       grainMark(px+sign*(z-.55),y+foam(),tint,.55+foam(),.5+foam()*.8)
+      }
+      if(j%5||fordHere)continue;
+      if(foam()<.35)rock(px,y,.65+foam()*2.6);
+      if(foam()<.45)grass(px+sign*4,y,.74+foam()*.8)
      }
     }
    }
    c.globalAlpha=1;
-   for(let i=0;i<16;i++){
-    const x=last.x-15+r()*40,y=last.y+6+r()*6;
-    rock(x,y,1+r()*3);grass(x,y,1+r())
+   for(let j=0;j<86;j++){
+    const x=ford.x+(foam()-.5)*ford.halfWidth*1.65,y=ford.y+(foam()-.5)*ford.halfHeight*1.6;
+    oval(c,'#78604284',x,y,1.15,.76);oval(c,'#ece3c994',x-.32,y-.4,.88,.55);
    }
+   // The stream disappears into a low sedge bed. The two reflected slivers
+   // are only a few units deep, keeping the open ground beyond legible.
+   wash(last.x+14,last.y+7,68,21,'#586146a4');
+   for(let i=0;i<26;i++){
+    const x=last.x+i*1.18,y=last.y+sn(i*.12)*4;
+    wash(x,y,(1-i/26)*15+2,6,water+'c4');
+    grainMark(x,y+foam()*4-2,'#e9e3d8b7',.7+foam()*3.7,.6)
+   }
+   for(let i=0;i<12;i++){
+    const x=last.x-15+foam()*56,y=last.y+6+foam()*6;
+    rock(x,y,1+foam()*2.9);grass(x,y,.8+foam())
+   }
+   reeds(last.x-26,last.y+5,39,9,.92);
+   reeds(last.x+4,last.y+11,58,-6,1.18);
+   reeds(last.x+17,last.y-8,22,13,.68);
+   reeds(681,111,-86,16,.95);reeds(701,118,-35,-6,.64);
+   reeds(769,152,58,-19,.82);reeds(711,271,-53,-6,.86);
+   reeds(767,245,42,3,.57)
   }
   function span({x,y,halfWidth:w,halfHeight:h}){
    c.save();c.translate(x,y);
@@ -245,9 +330,9 @@ const drawLandscape=(()=>{
    rail(h-1,-2,bark,4);
    for(let i=0;i<17;i++){
     const u=2*w*i/17-w,v=u+2*w/17;
-    poly(c,['#c69c64','#d3ad76','#bb8c56'][i%3],u,-h-rise(u),v+.5,-h-rise(v),v+.5,h-rise(v),u,h-rise(u));
-    line(c,'#674928',.7,u,-h-rise(u),u,h-rise(u));
-    line(c,'#f0d292',.6,u+.8,-h-rise(u),u+.8,h-rise(u));
+    poly(c,['#a48a68','#b29a78','#a18560'][i%3],u,-h-rise(u),v+.5,-h-rise(v),v+.5,h-rise(v),u,h-rise(u));
+    line(c,'#604830',.7,u,-h-rise(u),u,h-rise(u));
+    line(c,'#ddc597',.6,u+.8,-h-rise(u),u+.8,h-rise(u));
     for(let j=0;j<3;j++){
      const a=u+1.5+r()*2,b=-h+r()*h-rise(u);
      line(c,'#75432161',.45,a,b,a+r()*.7,b+3+r()*10)
@@ -309,6 +394,22 @@ const drawLandscape=(()=>{
     for(let a of points){rock(a.x,a.y,2+r()*4);grass(a.x+2,a.y+1,1.2)}
    }
   }
+  // Little spills of earth and iron-rich gravel interrupt the empty silk.
+  for(let i=0;i<960;i++){
+   const x=83+dye()*1253,y=80+dye()*481;
+   if(Terrain.kind({x,y})!=='plain')continue;
+   for(let j=0;j<6;j++){
+    const px=x+dye()*18,py=y+dye()*6;
+    grainMark(px,py,j%2?'#684b3b70':'#473d3d5b',.4+dye()*1.4,.45+dye()*.41);
+    if(!j)grainMark(px,py-.52,'#f4e1b9a3',1.2,.5)
+   }
+   if(i%12===0)grass(x,y,.45+dye()*.44)
+  }
+  reeds(108,242,62,36,.84);reeds(233,283,53,-19,.72);
+  reeds(397,234,42,31,.72);reeds(442,273,89,-2,.96);
+  reeds(1128,267,60,23,.87);reeds(1220,286,64,-38,.96);
+  reeds(598,576,58,7,.78);reeds(827,604,76,4,.77);
+  reeds(426,480,55,12,.65);reeds(968,558,72,5,.74);
   Terrain.trees.forEach(tree);
   // Tiny interlaced pigment flecks soften vector edges without tinting the field.
   const grain=art.make(80,80),g=grain.getContext('2d');
@@ -317,9 +418,10 @@ const drawLandscape=(()=>{
   }
   c.globalCompositeOperation='source-atop';c.fillStyle=c.createPattern(grain,'repeat');
   c.fillRect(left,top,width,height);
-  for(const {tile} of props){
+  for(const {tile,kind} of props){
+   if(kind==='reeds')continue;
    const brush=tile.getContext('2d');
-   brush.globalCompositeOperation='source-atop';brush.fillStyle=brush.createPattern(grain,'repeat');
+   brush.globalCompositeOperation='source-atop';brush.fillStyle=c.fillStyle;
    brush.fillRect(0,0,tile.width,tile.height)
   }
   return {sheet,props}
@@ -353,8 +455,8 @@ const drawLandscape=(()=>{
     if(y<35||Math.abs(y-bridge.y)<bridge.halfHeight+6)continue;
     const o=v.point({x:lerp(p.x,q.x,u)+sn(i*13+j)*9,y});
     if(o.x<0||o.y<0||o.x>v.w||o.y>v.h)continue;
-    const w=sn(u*Math.PI)*3*v.unit;
-    line(c,'#fff8d3ba',v.unit*.85,o.x-w,o.y,o.x,o.y-.5*w,o.x+w,o.y)
+    const w=sn(u*Math.PI)*2.9*v.unit;
+    line(c,'#fff9e293',v.unit*.56,o.x-w,o.y,o.x+.25*w,o.y-.21*w,o.x+w,o.y-.12*w)
    }
   }
  }

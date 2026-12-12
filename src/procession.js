@@ -16,13 +16,13 @@ class Procession{
     const melee=!lord&&(rider||role==='spear'||role==='sword');
     const index=melee?front++:ranged?back++:0;
     const lane=[0,-1,1,-2,2,-3,3][index%7];
-    let depth=melee?79-33*Math.floor(index/7):-42-36*Math.floor(index/7);
-    let dy=lane*23+(r()-.5)*13;
+    let depth=melee?79-38*Math.floor(index/7):-44-34*Math.floor(index/7);
+    let dy=lane*28+(r()-.5)*18;
     if(lord){depth=0;dy=0}
-    if(bearer){depth=-89+flags*22;dy=[-9,-64,60][flags++]}
+    if(bearer){depth=-106+flags*20;dy=[-9,-76,71][flags++]}
     if(role==='drum'){depth=-82;dy=31}
     if(role==='runner'){depth=-12;dy=i===2?-35:35}
-    if(!lord)depth+=(r()-.5)*17;
+    if(!lord)depth+=(r()-.5)*27;
     const pos=Terrain.placeActor({x:u.x+u.facing*depth,y:u.y+dy},rider);
     const a={u,i,key:this.agents.length,role,depth,dy,seed:r()*12,...pos,face:u.facing,
      rider,bearer,lord,ranged,melee,size:lord?1.04:(rider?.66:.73)+r()*.105,
@@ -65,6 +65,38 @@ class Procession{
    if(!a.foe&&b.load<2&&d<12300){a.foe=b;b.load++}
    if(!b.foe&&a.load<2&&d<12300){b.foe=a;a.load++}
   }
+  // Reassess nearby flankers at the same cadence as the front line.
+  const front=this.agents.filter(a=>a.melee&&!a.flight&&a.u.side);
+  for(const a of this.agents){
+   if(!a.ranged||a.flight||!a.u.side)continue;
+   a.threat=null;
+   let best=100**2;
+   for(const b of front){
+    if(b.u.side===a.u.side)continue;
+    const d=(a.x-b.x)**2+(a.y-b.y)**2;
+    if(d<best&&Terrain.clear(a,b)){a.threat=b;best=d}
+   }
+  }
+ }
+ rearRank(a,x,y,lane){
+  const {u,threat}=a,bow=a.role==='bow';
+  // Turn both rear ranks with the front, even on a vertical approach.
+  if(u.contact){
+   const enemy=this.b.units[u.engaged],d=dist(enemy,u)||1;
+   const dx=(enemy.x-u.x)/d,dy=(enemy.y-u.y)/d;
+   const standOff=(bow?187:147)+sn(a.seed)*10;
+   x=enemy.x-dx*standOff+dy*lane*u.side;
+   y=enemy.y-dy*standOff-dx*lane*u.side;
+  }
+  // Keep the desired slot on the safe side of a flanker. A limited
+  // correction lets the archer return to the unit once the threat passes.
+  if(threat&&!threat.flight){
+   const d=dist(a,threat)||1,dx=(a.x-threat.x)/d,dy=(a.y-threat.y)/d;
+   const gap=(x-threat.x)*dx+(y-threat.y)*dy;
+   const back=clamp((bow?86:68)-gap,0,72);
+   x+=back*dx;y+=back*dy;
+  }
+  return {x,y};
  }
  dispatch(a){
   const u=a.u;
@@ -132,14 +164,13 @@ class Procession{
    const beat=sn(a.charge*TAU-.95);
    const front=(u.x+foe.u.x)/2+clamp(a.depth-48,-30,30)*dir;
    return {x:lerp(foe.x-dir*(gap+3),front-dir*gap*.5,.26)+dir*6*beat,
-    y:lerp(foe.y,(u.y+foe.u.y)/2+a.dy,.22)};
+    y:lerp(foe.y,(u.y+foe.u.y)/2+a.dy,.35)};
   }
   const facing=u.facing;
   let depth=a.depth,dy=a.dy;
   if(u.contact){
-   if(a.lord)depth=-25;
+   if(a.lord)depth=-40;
    else if(a.melee)depth=Math.min(depth*.62,49);
-   else if(a.ranged)depth-=10;
    if(u.id===7||u.id===6)dy*=1.18;
   }
   const since=this.t-u.signalAt;
@@ -158,8 +189,10 @@ class Procession{
    return a;
   }
   let x=u.x+depth*facing,y=u.y+dy;
+  const marching=u.order==='move'||u.via;
+  if(a.ranged&&!marching)({x,y}=this.rearRank(a,x,y,dy));
   const crossing=Terrain.crossings.find(c=>Math.abs(u.x-c.x)<c.halfWidth+82&&Math.abs(u.y-c.y)<c.halfHeight+30);
-  if(crossing){
+  if(crossing&&(!u.contact||marching)){
    // Fold into files before entering the narrows; unfold on the far bank.
    const width=crossing.kind==='bridge'?12:21;
    // Leave the banks spread out. Only the ranks about to step onto a deck
@@ -184,23 +217,33 @@ class Procession{
   a.vx=lerp(a.vx,(d?dx*speed/d:0)-push,blend);
   a.vy=lerp(a.vy,d?dy*speed/d:0,blend);
   const q={x:clamp(a.x+a.vx*dt,20,1480),y:clamp(a.y+a.vy*dt,56,612)};
+  // A horse is wider than its ground anchor. When holding the bank,
+  // leave space for the outer hooves without blocking a bridge or ford.
+  if(a.rider&&a.u.contact&&a.u.order!=='move'&&!a.u.via&&!a.flight){
+   for(const sign of [-1,1]){
+    const reach=sign*(a.lord?16:12);
+    if(Terrain.kind({x:q.x+reach,y:q.y})!=='river')continue;
+    q.x=Terrain.kind({x:a.x+reach,y:q.y})==='river'?a.x-sign*dt*32:a.x;
+    break;
+   }
+  }
   const pos=Terrain.moveActor(a,q);
   if(pos===a){a.vx=0;a.vy=0}
   else{a.x=pos.x;a.y=pos.y}
  }
  separate(a,grid,dt){
-  const gx=Math.floor(a.x/40),gy=Math.floor(a.y/40);
+  const gx=Math.floor(a.x/52),gy=Math.floor(a.y/52);
   for(let j=gy-1;j<=gy+1;j++)for(let i=gx-1;i<=gx+1;i++){
    const list=grid.get(j*100+i);if(!list)continue;
    for(const b of list){
     if(a.standing&&b.standing)continue;
-    const dx=a.x-b.x,dy=(a.y-b.y)*1.5,dd=dx*dx+dy*dy;
-    const req=(a.rider?19:10.5)+(b.rider?19:10.5);
+    const dx=a.x-b.x,dy=(a.y-b.y)*1.2,dd=dx*dx+dy*dy;
+    const req=(a.rider?25:14)+(b.rider?25:14);
     if(dd>=req*req||dd<.0001)continue;
     const q=Math.sqrt(dd),p=(req-q)/q*Math.min(.42,dt*10);
     for(const [m,s] of [[a,1],[b,-1]]){
      if(m.standing)continue;
-     const to={x:clamp(m.x+s*dx*p,20,1480),y:clamp(m.y+s*dy*p*.67,56,612)};
+     const to={x:clamp(m.x+s*dx*p,20,1480),y:clamp(m.y+s*dy*p/1.2,56,612)};
      const pos=Terrain.moveActor(m,to);m.x=pos.x;m.y=pos.y;
     }
    }
@@ -227,7 +270,7 @@ class Procession{
    // Let the rear ranks catch up after a march. Once in place, hold their
    // ground even if a messenger or another company passes through the file.
    const errand=a.role==='runner'&&(a.dispatch||a.bowAt>=0&&dist(a,goal)>4);
-   a.standing=!a.flight&&!a.fighting&&!errand&&t-this.lastMarch[u.id]>1.25&&dist(a,u)<150;
+   a.standing=!a.flight&&!a.fighting&&!a.threat&&!errand&&t-this.lastMarch[u.id]>1.25&&dist(a,u)<150;
    if(a.standing){
     a.vx=a.vy=0;
     if(!a.volley)a.face=u.facing;

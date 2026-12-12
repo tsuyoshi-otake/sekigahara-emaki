@@ -363,7 +363,10 @@ function loop(now){
 }
 async function ready(){
  const images={};for(const k of ['silk','field'])images[k]=$('asset-'+k);
- await Promise.all(Object.values(images).map(a=>a.decode()));
+ // Preload the banner and caption faces before caching any canvas text.
+ const type=document.fonts?.load?['400 16px Sen','700 16px Sen','400 28px Yuji']
+  .map(face=>document.fonts.load(face,'関ヶ原')):[];
+ await Promise.all([...Object.values(images).map(a=>a.decode()),Promise.allSettled(type)]);
  art=new Workshop(images,makeCanvas);painter=new Panorama(art);
  setToggle();titleScreen();requestAnimationFrame(loop)
 }

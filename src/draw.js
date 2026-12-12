@@ -111,7 +111,7 @@ function ellipse(x,y,rx,ry,stroke,width){
 }
 function route(u,t){
  if(u.order!=='move'&&u.order!=='attack'||!u.goal||!u.hp||u.side!==sim.side||u.id!==selected)return;
- const a=projected(u),b=projected(u.goal);const col=u.order==='attack'?'#ba361a':'#fbecb4';
+ const a=projected(u),b=projected(u.goal);const col=u.order==='attack'?'#9a4131':'#fbecb4';
  ctx.save();ctx.lineCap='round';
  ctx.beginPath();ctx.moveTo(a.x,a.y);
  const path=u.via?u.path.concat(u.afterVia):u.path;
@@ -123,7 +123,7 @@ function route(u,t){
  if(u.order==='move'){ctx.fillStyle=col;ctx.fillRect(b.x-1,b.y-24,2,24);ctx.fillRect(b.x,b.y-24,12,7)}
  ctx.restore();
 }
-function floatAt(u,text,color='#ffed92'){fx.push({x:u.x,y:u.y,text,color,start:performance.now()/1000,life:1.45})}
+function floatAt(u,text,color='#f2deb4'){fx.push({x:u.x,y:u.y,text,color,start:performance.now()/1000,life:1.45})}
 function tiltShift(){
  const a=blurProxy.getContext('2d'),b=blurLayer.getContext('2d');
  a.drawImage(canvas,0,0,blurProxy.width,blurProxy.height);
