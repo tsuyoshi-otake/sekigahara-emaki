@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#191811">
+<title>関ヶ原　動く合戦図屏風</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<img id="art" hidden alt="" src="assets/byobu.webp">
+<img id="asset-ashigaru" hidden alt="" src="assets/ashigaru.webp">
+<img id="asset-horses" hidden alt="" src="assets/horses.webp">
+<img id="asset-field" hidden alt="" src="assets/field.webp">
+<img id="asset-silk" hidden alt="" src="assets/silk.webp">
+
+<svg aria-hidden="true" id="defs" xmlns="http://www.w3.org/2000/svg" width="0" height="0"><defs>
+  <filter id="ink" x="-10%" y="-20%" width="120%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".41" numOctaves="3" seed="1" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="1" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <filter id="brush" x="-12%" y="-12%" width="124%" height="124%"><feTurbulence type="fractalNoise" baseFrequency=".015 .2" numOctaves="3" seed="3" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="6" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <pattern id="waves" patternUnits="userSpaceOnUse" width="60" height="30">
+   <g fill="none" stroke="#fff0bd" stroke-width=".8"><path id="wave" d="M-30 30a30 30 0 0 1 60 0m-55 0a25 25 0 0 1 50 0m-45 0a20 20 0 0 1 40 0m-35 0a15 15 0 0 1 30 0m-25 0a10 10 0 0 1 20 0m-15 0a5 5 0 0 1 10 0"/><use href="#wave" x="60"/><use href="#wave" x="30" y="-15"/><use href="#wave" x="30" y="15"/></g>
+  </pattern>
+  <g id="leaf">
+   <path stroke="none" d="M50 50Q47 45 37 42C15 36 22 16 37 15Q43 13 50 20Q60 10 71 17C84 25 78 38 66 42Q54 45 50 50" fill="currentColor"/>
+   <path stroke="#e5d4af" stroke-width="1.9" d="M50 47V21m0 22q-2-15-12-24m12 24q2-15 12-24m-12 26q-7-16-20-22m20 22q7-16 20-22M50 46Q37 32 27 31m23 15q13-14 23-15"/>
+  </g>
+  <symbol id="aoi" viewBox="0 0 100 100"><g stroke="currentColor" stroke-width="4" fill="none"><circle cx="50" cy="50" r="46"/><use href="#leaf"/><use href="#leaf" transform="rotate(120 50 50)"/><use href="#leaf" transform="rotate(240 50 50)"/><circle cx="50" cy="50" r="3"/></g></symbol>
+  <symbol id="ishida" viewBox="0 0 100 100">
+    <path fill="none" stroke="currentColor" stroke-width="3.8" d="M50 5a45 45 0 1 1-.01 0z"/>
+    <g fill="currentColor"><path id="dai" d="M1 8h11V0h5v8h11v5H18q2 8 12 13l-4 5q-8-4-12-13Q11 27 3 31l-4-5q10-5 12-13H1Z" transform="translate(23 16) scale(.68)"/><use href="#dai" y="23"/><use href="#dai" y="46"/><path d="M52 25h26v4H52zM52 40h27v4H65v3h12l-1 11q-1 3-9 2l-1-4q6 1 6-1v-4h-8q-1 6-9 10l-3-3q8-4 8-14h-8Z"/><path fill-rule="evenodd" d="M62 62h4v2h11v3H66v2h9v3H54v-3h8v-2H52v-3h10ZM55 74h19v9H55Zm4 3v3h11v-3Z"/></g>
+  </symbol>
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3zm13 1 5 5m0-5-5 5"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 7 4 2 4v15q6-1 10 1 4-2 10-1V4q-6 0-10 2v14M5 8l4 .6M5 11l4 .6m6-3 4-.6m-4 3.6 4-.6"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 4a4 4 0 1 1-.001 8A4 4 0 0 1 8 4M1 21v-2a7 6 0 0 1 14 0v2H1m12-16a4 4 0 1 1 0 6Q15 8 13 5m2 8q7-1 7 6v2h-5v-2q0-4-2-6"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="fit" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/><circle cx="12" cy="12" r="2"/></symbol>
+  <symbol id="log" viewBox="0 0 24 24"><path d="M18 4H6q-3 0-3 3v2h3m0-3v12q0 2 2 2h11m0-4V6a2 2 0 0 0-4 0v10h7v1q0 3-3 3t-3-3M9 9h3m-3 3h3"/></symbol>
+  <symbol id="flag" viewBox="0 0 32 32"><path d="M6 29 11 3m-1 2c5-3 15 6 20 2l-3 14c-7 2-13-6-19-2"/><path fill="currentColor" stroke="none" d="M18 9a4 4 0 1 1-.001 8A4 4 0 0 1 18 9M9.7 1.6l2-1 1.6 2-2 1.6z"/></symbol>
+  <symbol id="guard" viewBox="0 0 32 32"><path d="M4 27h24l-3-7H7zm3-7v-6m18 6v-6M4 14l5-5h14l5 5H4zM10 9V6h12v3M7 6q6 0 9-5 3 5 9 5H7zM12 17v2m4-2v2m4-2v2m-7 8v-4h6v4"/></symbol>
+  <symbol id="fan" viewBox="0 0 32 32"><path d="M2 10q14-13 28 0L18 25h-4ZM12 29l5-6m3 6-5-6M8 6l8 18 8-18m-8-2v21M5 14q11-10 22 0"/><circle fill="currentColor" cx="16" cy="10" r="3.6"/></symbol>
+  <symbol id="helm" viewBox="0 0 32 32"><path d="M6 17C6 1 26 1 26 17M9 19 4 26l6 2 2-5m11-4 5 7-6 2-2-5M3 17q13-2 26 0l-4 3q-9-2-18 0zM4 2q5 7 12 10Q23 9 28 2q-2 8-12 13Q6 10 4 2zM12 20l1 5 3 2 3-2 1-5"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M6 3 21 12 6 21Z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="5" stroke-linecap="butt" d="M7 4v16m10-16v16"/></symbol>
+  <symbol id="sun" viewBox="0 0 32 24"><path d="M2 19h28M6 23h20M8 19a8 8 0 0 1 16 0M16 2v5M5 8l3 3m19-3-3 3M1 14l3 1m27-1-3 1"/></symbol>
+  <symbol id="swap" viewBox="0 0 24 24"><path d="M3 8h17l-5-5m6 13H4l5 5"/></symbol>
+  <symbol id="battle" viewBox="0 0 32 32"><path d="m3 3 5 2 16 17-2 2L5 8Zm17 22 5-5m-2 3 6 6M13 18l-5 6-2-2 5-6M17 11l7-6 5-2-2 5-8 6M5 20l6 6m-3-3-6 6"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1 17 6 12 11 7 6ZM6 7l5 5-5 5-5-5Zm12 0 5 5-5 5-5-5ZM12 13l5 5-5 5-5-5Z"/></symbol>
+</defs></svg>
+<div id="game" class="film opening">
+ <header class="lacquer">
+  <div class="brand"><h1>関ヶ原合戦</h1><span class="seal">慶長<br>五年</span><div>慶長五年　九月十五日</div></div>
+  <div class="score">
+   <button class="total west" id="west" data-action="armyW" title="西軍の部隊一覧"><svg class="mon"><use href="#ishida"/></svg><span>西軍</span><strong id="westSum">32,000</strong><i></i></button>
+   <div class="clock"><small id="hourName">辰の刻</small><svg class="icon"><use href="#sun"/></svg><b id="time">08:00</b></div>
+   <button class="total east" id="east" data-action="armyE" title="東軍の部隊一覧"><svg class="mon"><use href="#aoi"/></svg><span>東軍</span><strong id="eastSum">32,000</strong><i></i></button>
+  </div>
+  <nav class="tools"><button id="audioBtn" data-action="sound" aria-label="音の切り替え" title="音の切り替え" aria-pressed="true"><svg class="icon"><use href="#sound"/></svg></button><button data-action="help" aria-label="遊び方" title="遊び方"><span>指南</span></button><button data-action="menu" aria-label="メニュー" title="メニュー"><span>軍議</span></button></nav>
+ </header>
+ <main id="field" aria-label="合戦場">
+  
+  <canvas id="stage" aria-label="動く関ヶ原合戦図屏風"></canvas>
+  <div id="filmBar" class="mapBtn">
+    <button data-action="art" class="artButton" title="画風を切り替える">群像図</button>
+    <button data-action="sound" class="audioToggle" aria-label="音の切り替え"><svg class="icon"><use href="#sound"/></svg></button>
+  </div>
+  <div id="opening">
+    <div id="openingText" aria-label="関ヶ原 合戦図屏風">
+     <img class="titleMark" src="assets/shodo.webp" alt="関ヶ原" draggable="false"><div class="inkTitle">合戦図屏風</div>
+     <div class="redStamp">慶長<br>五年</div>
+    </div>
+    <div class="startChoices">
+      <button data-action="new" class="primary">合戦を始める</button>
+      <button data-action="watch" class="movieButton">絵巻で観戦</button>
+    </div>
+  </div>
+  <div id="watchBar" class="mapBtn">
+    <button data-action="watchPause" id="watchPause" aria-label="進行を切り替える">一時停止</button>
+    <button data-action="resumeGame" id="joinNow">指揮に戻る</button>
+    <button data-action="title">表題へ</button>
+  </div>
+  <div id="tokens"></div>
+  <div id="objective"><span>勝利条件</span><b id="goal"></b></div>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <div id="inspect"></div>
+  <button class="mapBtn" id="historyBtn" data-action="history"><svg class="icon"><use href="#log"/></svg>戦況記録</button>
+  <button class="mapBtn" id="watchLive" data-action="watch" title="戦況を自動追尾"><svg class="icon"><use href="#fan"/></svg>絵巻で観戦</button>
+  <div id="hint"><svg class="icon"><use href="#star"/></svg><span></span><svg class="icon"><use href="#star"/></svg></div>
+  <div class="mapBtn" id="tags"><button data-action="art" title="画風を切り替える" class="artButton">群像図</button><button data-action="names" id="nameToggle" aria-pressed="true" title="部隊名を表示・非表示">部隊名</button></div><div class="mapBtn" id="zoom"><button data-action="minus" title="縮小" aria-label="縮小"><svg class="icon"><use href="#minus"/></svg></button><button data-action="fit" title="全体表示" aria-label="全体表示"><svg class="icon"><use href="#fit"/></svg></button><button data-action="plus" title="拡大" aria-label="拡大"><svg class="icon"><use href="#plus"/></svg></button></div>
+ </main>
+ <footer class="lacquer">
+  <div id="info">
+   <button id="bust" data-action="locate" aria-label="選択した部隊を表示" title="選択した部隊を表示"><span class="portrait"></span></button>
+   <div class="detail">
+    <div class="identity"><button id="sideBadge" data-action="sides"></button><b id="name"></b></div>
+    <div class="stat"><label>兵力</label><strong id="count"></strong><div class="meter"><i id="hp"></i></div></div>
+    <div class="stat"><label>士気</label><strong id="spirit"></strong><div class="meter"><i id="morale"></i></div></div>
+   </div>
+  </div>
+  <div class="command">
+   <div class="cmdHead"><span id="order"></span></div>
+   <div id="orders"></div>
+  </div>
+  <div class="action">
+   <button id="start" class="primary" data-action="start"></button>
+   <div id="speeds"><button data-action="speed" data-speed="1" class="current">等速</button><button data-action="speed" data-speed="2">二倍</button><button data-action="speed" data-speed="4">四倍</button></div>
+  </div>
+ </footer>
+</div>
+<dialog id="modal" aria-labelledby="modalTitle"><div class="lacquer" id="paper"><button id="close" class="mapBtn" data-action="close" title="閉じる" aria-label="閉じる"><svg class="icon"><use href="#x"/></svg></button><h2 id="modalTitle"></h2><div id="contents"></div></div></dialog>
+<script>const battleAudio=[];</script>
+<script src="assets/sound-1.js"></script>
+<script src="assets/sound-2.js"></script>
+<script src="assets/sound-3.js"></script>
+<script src="assets/sound-4.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/emaki.js"></script>
+<script src="src/draw.js"></script>
+<script src="src/theatre.js"></script>
+<script src="src/score.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/main.js"></script>
+</body></html>
