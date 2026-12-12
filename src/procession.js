@@ -1,5 +1,7 @@
 // A retainer is visual, not an independent damage source. Every move,
 // including pursuit, separation, fleeing and message delivery, obeys the map.
+// A one-cell border lets the same nine-cell query work at the map edges.
+const crowdCell=52,crowdRow=Math.ceil(MAXX/crowdCell)+2;
 class Procession{
  constructor(battle){
   this.b=battle;this.t=battle.t;this.agents=[];this.units=[];this.match=0;
@@ -35,9 +37,10 @@ class Procession{
   }
   // Settle the initial spacing offscreen. A company that has not received a
   // movement order should look the same immediately before and after the bell.
+  this.grid=Array.from({length:crowdRow*(Math.ceil(MAXY/crowdCell)+2)},()=>[]);
   for(let i=0;i<5;i++){
-   const grid=new Map();
-   for(const a of this.agents)this.separate(a,grid,1/30);
+   this.clearGrid();
+   for(const a of this.agents)this.separate(a,1/30);
   }
  }
  matchFighters(){
@@ -231,35 +234,45 @@ class Procession{
   if(pos===a){a.vx=0;a.vy=0}
   else{a.x=pos.x;a.y=pos.y}
  }
- separate(a,grid,dt){
-  const gx=Math.floor(a.x/52),gy=Math.floor(a.y/52);
-  for(let j=gy-1;j<=gy+1;j++)for(let i=gx-1;i<=gx+1;i++){
-   const list=grid.get(j*100+i);if(!list)continue;
-   for(const b of list){
+ clearGrid(){
+  for(const bin of this.grid)if(bin.length)bin.length=0;
+ }
+ nudge(a,dx,dy){
+  if(a.standing)return;
+  const to={x:clamp(a.x+dx,20,1480),y:clamp(a.y+dy,56,612)};
+  const pos=Terrain.moveActor(a,to);a.x=pos.x;a.y=pos.y;
+ }
+ separate(a,dt){
+  const cell=(Math.floor(a.y/crowdCell)+1)*crowdRow+Math.floor(a.x/crowdCell)+1;
+  for(let row=cell-crowdRow;row<=cell+crowdRow;row+=crowdRow)for(let i=row-1;i<=row+1;i++){
+   const bin=this.grid[i];
+   for(const b of bin){
     if(a.standing&&b.standing)continue;
     const dx=a.x-b.x,dy=(a.y-b.y)*1.2,dd=dx*dx+dy*dy;
     const req=(a.rider?25:14)+(b.rider?25:14);
     if(dd>=req*req||dd<.0001)continue;
     const q=Math.sqrt(dd),p=(req-q)/q*Math.min(.42,dt*10);
-    for(const [m,s] of [[a,1],[b,-1]]){
-     if(m.standing)continue;
-     const to={x:clamp(m.x+s*dx*p,20,1480),y:clamp(m.y+s*dy*p/1.2,56,612)};
-     const pos=Terrain.moveActor(m,to);m.x=pos.x;m.y=pos.y;
-    }
+    this.nudge(a,dx*p,dy*p/1.2);
+    this.nudge(b,-dx*p,-dy*p/1.2);
    }
   }
-  const key=gy*100+gx;if(!grid.has(key))grid.set(key,[]);grid.get(key).push(a);
+  this.grid[cell].push(a);
  }
  update(dt){
   this.t=this.b.t;this.match-=dt;
   if(this.match<=0){this.match=.32;this.matchFighters()}
-  const t=this.t,grid=new Map();
+  const t=this.t;this.clearGrid();
   for(const u of this.b.units)if(u.moving||u.contact)this.lastMarch[u.id]=t;
   for(const a of this.agents){a.prevX=a.x;a.prevY=a.y}
+  let company,keep;
   for(const a of this.agents){
    if(!a.life)continue;
-   const {u,i}=a,n=this.units[u.id].length;
-   const keep=u.hp>0?Math.max(1,Math.ceil(n*Math.pow(u.hp/u.cap,.78))):0;
+   const {u,i}=a;
+   if(company!==u){
+    company=u;
+    const n=this.units[u.id].length;
+    keep=u.hp>0?Math.max(1,Math.ceil(n*Math.pow(u.hp/u.cap,.78))):0;
+   }
    if(i>=keep&&!a.flight){
     a.flight=true;a.foe=null;a.volley=null;a.fall=u.hp>0&&!a.rider&&!a.bearer&&a.key%3!==0;
    }
@@ -276,7 +289,7 @@ class Procession{
     if(!a.volley)a.face=u.facing;
    }else this.move(a,goal,dt);
    if(before!==a.face)a.turnAt=t;
-   if(!a.flight)this.separate(a,grid,dt);
+   if(!a.flight)this.separate(a,dt);
   }
   // Later neighbours can push an actor back. Only the final displacement
   // advances the gait, hoof sounds and dust, never the attempted velocity.

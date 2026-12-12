@@ -2,6 +2,12 @@
 ;(()=>{
  const assert=require('node:assert/strict'),dt=1/30;
  const b=new Battle(E,1),s=new Procession(b);
+ // Display interpolation must never advance or mutate the simulation.
+ const actor=Object.freeze({prevX:50,prevY:80,x:60,y:76});
+ assert.deepEqual(displayPosition(actor,0),{x:50,y:80});
+ assert.deepEqual(displayPosition(actor,.5),{x:55,y:78});
+ assert.equal(displayPosition(actor,1),actor);
+ assert.deepEqual(displayPosition({x:60,y:76},.5),{x:60,y:76});
  assert.equal(s.agents.length,328);
  for(const group of s.units){
   const roles=new Set(group.map(a=>a.role));

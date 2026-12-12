@@ -49,6 +49,7 @@
   <symbol id="star" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1 17 6 12 11 7 6ZM6 7l5 5-5 5-5-5Zm12 0 5 5-5 5-5-5ZM12 13l5 5-5 5-5-5Z"/></symbol>
 </defs></svg>
 <div id="game" class="film opening">
+ <span id="fps" hidden></span>
  <header class="lacquer">
   <div class="brand"><h1>関ヶ原合戦</h1><span class="seal">慶長<br>五年</span><div>慶長五年　九月十五日</div></div>
   <div class="score">
@@ -62,7 +63,7 @@
   
   <canvas id="stage" aria-label="動く関ヶ原合戦図屏風"></canvas>
   <div id="filmBar" class="mapBtn">
-    <button data-action="art" class="artButton" title="画風を切り替える">群像図</button>
+    <button data-action="art" class="artButton" title="群像図に切り替える">金屏風</button>
     <button data-action="sound" class="audioToggle" aria-label="音の切り替え"><svg class="icon"><use href="#sound"/></svg></button>
   </div>
   <div id="opening">
@@ -87,7 +88,7 @@
   <button class="mapBtn" id="historyBtn" data-action="history"><svg class="icon"><use href="#log"/></svg>戦況記録</button>
   <button class="mapBtn" id="watchLive" data-action="watch" title="戦況を自動追尾"><svg class="icon"><use href="#fan"/></svg>絵巻で観戦</button>
   <div id="hint"><svg class="icon"><use href="#star"/></svg><span></span><svg class="icon"><use href="#star"/></svg></div>
-  <div class="mapBtn" id="tags"><button data-action="art" title="画風を切り替える" class="artButton">群像図</button><button data-action="names" id="nameToggle" aria-pressed="true" title="部隊名を表示・非表示">部隊名</button></div><div class="mapBtn" id="zoom"><button data-action="minus" title="縮小" aria-label="縮小"><svg class="icon"><use href="#minus"/></svg></button><button data-action="fit" title="全体表示" aria-label="全体表示"><svg class="icon"><use href="#fit"/></svg></button><button data-action="plus" title="拡大" aria-label="拡大"><svg class="icon"><use href="#plus"/></svg></button></div>
+  <div class="mapBtn" id="tags"><button data-action="art" title="群像図に切り替える" class="artButton">金屏風</button><button data-action="names" id="nameToggle" aria-pressed="true" title="部隊名を表示・非表示">部隊名</button></div><div class="mapBtn" id="zoom"><button data-action="minus" title="縮小" aria-label="縮小"><svg class="icon"><use href="#minus"/></svg></button><button data-action="fit" title="全体表示" aria-label="全体表示"><svg class="icon"><use href="#fit"/></svg></button><button data-action="plus" title="拡大" aria-label="拡大"><svg class="icon"><use href="#plus"/></svg></button></div>
  </main>
  <footer class="lacquer">
   <div id="info">
@@ -124,6 +125,9 @@
 <script src="src/landscape.js"></script>
 <script src="src/paper.js"></script>
 <script src="src/borders.js"></script>
+<script src="src/layers.js"></script>
+<script src="src/bounds.js"></script>
+<script src="src/cels.js"></script>
 <script src="src/emaki.js"></script>
 <script src="src/gallery.js"></script>
 <script src="src/draw.js"></script>

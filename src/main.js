@@ -38,12 +38,14 @@ function setupGame(side=E,diff=1){
  silence(true);orchestra=new FieldSound(sample);sim=new Battle(side,diff);selected=general(side);phase='ready';pointing=false;speed=1;fx=[];accum=0;
  sim.note(army(side)+'を指揮。敵大将・'+sim.foe.name+'の撃破を目指せ。');
  sim.events=[];noteUntil=0;$('notice').classList.remove('show');$('inspect').style.display='none';
- buildMarkers();select(selected,false);switchPhase();setSpeed(1);guide();draw(performance.now()/1000)
+ buildMarkers();select(selected,false);switchPhase();setSpeed(1);guide();
+ if(screenMode!=='title')draw(performance.now()/1000)
 }
 function setSpeed(n){
  speed=n;for(const b of $('speeds').children){b.classList.toggle('current',+b.dataset.speed===n);b.setAttribute('aria-pressed',+b.dataset.speed===n)}
 }
 function switchPhase(){
+ dirty=true;nextFrame=0;
  let play=phase==='running';
  $('start').innerHTML=icon(play?'pause':phase==='ended'?'log':'play')+({ready:'開戦',running:'一時停止',paused:'再開',ended:'戦績'})[phase];
  $('start').classList.toggle('playing',play);
@@ -64,6 +66,7 @@ function togglePlay(){
  last=performance.now();switchPhase()
 }
 function select(id,locate=false){
+ dirty=true;
  let u=sim.units[id];if(!u.hp||u.side!==sim.side)return;
  selected=id;pointing=false;
  $('bust').firstElementChild.style.cssText=portrait(id);
@@ -95,6 +98,7 @@ function refreshHUD(){
  field.style.cursor=pointing?'crosshair':scale>1?'grab':'default'
 }
 function sendOrder(key,target){
+ dirty=true;
  let u=chooseUnit();if(!sim.order(u,key,target))return;
  pointing=false;processEvents();
  if(key!=='buff'){
@@ -162,7 +166,7 @@ function openPanel(key){
  $('paper').scrollTop=0;$('close').focus({preventScroll:true})
 }
 function closePanel(){
- dlg.close();dialogName='';last=performance.now();autostart=false;updateSound();
+ dirty=true;dlg.close();dialogName='';last=performance.now();autostart=false;updateSound();
 }
 function reset(s,d){phase='ready';closePanel();resetScore();setMode('play');setupGame(s,d)}
 function action(k,b){
@@ -239,15 +243,20 @@ field.addEventListener('pointermove',e=>{
  }else if(e.pointerType==='mouse'){
   const tip=$('inspect'),b=e.target.closest('.unit'),pick=b?+b.dataset.id:pickedUnit(p.x,p.y);
   if(e.target.closest('.mapBtn')){tip.style.display='none';return}
+  let label;
   if(pick<0){
    const ground=Terrain.kind(unproject(p.x,p.y));
    if(ground==='plain'){tip.style.display='none';return}
-   tip.textContent=groundNames[ground]
+   label=groundNames[ground]
   }else{
    const u=sim.units[pick];
-   tip.textContent=u.side===0?(sim.pact?'正午に自軍へ加勢':'小早川秀秋と交渉　八千人'):(u.side===sim.side?'選択':'攻撃')+'　'+u.name+'隊　'+fmt(u.hp)+'人　士気 '+Math.round(u.morale)+'　'+Troops.names[u.troops.main]+'中心';
+   label=u.side===0?(sim.pact?'正午に自軍へ加勢':'小早川秀秋と交渉　八千人'):(u.side===sim.side?'選択':'攻撃')+'　'+u.name+'隊　'+fmt(u.hp)+'人　士気 '+Math.round(u.morale)+'　'+Troops.names[u.troops.main]+'中心';
   }
-  tip.style.display='block';tip.style.left=clamp(p.x+14,4,fw-tip.offsetWidth-4)+'px';tip.style.top=clamp(p.y+26,0,fh-tip.offsetHeight-2)+'px'
+  if(tip.textContent!==label||tip.style.display!=='block'||tip.stageWidth!==fw){
+   tip.textContent=label;tip.style.display='block';tip.stageWidth=fw;
+   tip.w=tip.offsetWidth;tip.h=tip.offsetHeight
+  }
+  tip.style.left=clamp(p.x+14,4,fw-tip.w-4)+'px';tip.style.top=clamp(p.y+26,0,fh-tip.h-2)+'px'
  }
 });
 field.addEventListener('pointerleave',()=>{$('inspect').style.display='none'});
@@ -268,6 +277,7 @@ field.addEventListener('contextmenu',e=>{e.preventDefault();pointing=false;guide
 document.addEventListener('keydown',e=>{
  if(e.repeat||dlg.open||e.altKey||e.metaKey||e.ctrlKey)return;
  if(!company)return;
+ if(e.code==='KeyF'){toggleFps();return}
  if(e.code==='KeyM'){action('sound');return}
  if(e.key==='Enter'&&e.target.closest('button'))return;
  if(e.key==='Escape'&&screenMode==='watch'){returnToGame();return}
@@ -286,6 +296,7 @@ document.addEventListener('keydown',e=>{
  if(e.key.toLowerCase()==='r')sendOrder('auto');
 });
 document.addEventListener('visibilitychange',()=>{
+ fpsSince=0;dirty=true;
  if(document.hidden&&phase==='running'&&screenMode!=='title'){phase='paused';switchPhase()}
  last=performance.now()
 });
@@ -336,6 +347,34 @@ function returnToGame(){
  setMode('play');if(phase==='running')phase='paused';switchPhase();guide();last=performance.now();draw(last/1000)
 }
 
+const fpsLabel=$('fps');
+let fpsSince=0,fpsCount=0,nextFrame=0;
+function toggleFps(){
+ fpsLabel.hidden=!fpsLabel.hidden;fpsSince=0;
+ fpsLabel.textContent='FPS'
+}
+function present(now){
+ if(dlg.open||document.hidden){fpsSince=0;return}
+ const live=phase==='running';
+ const active=live||held||pinch||fx.length;
+ const idle=phase==='ready'&&!reduced;
+ if(!fpsLabel.hidden){
+  if(!fpsSince){fpsSince=now;fpsCount=0}
+  if(now-fpsSince>=1000){
+   fpsLabel.textContent=Math.round(fpsCount*1000/(now-fpsSince))+' FPS';
+   fpsSince=now;fpsCount=0
+  }
+ }
+ if(!dirty&&!active&&!idle)return;
+ const period=1000/(active||dirty?60:15);
+ // Carry the fractional deadline over refreshes such as 90 and 144 Hz.
+ // Never replay skipped renders after a long frame or a background tab.
+ if(!dirty&&now+.5<nextFrame)return;
+ nextFrame=dirty||now-nextFrame>=period?now+period:nextFrame+period;
+ dirty=false;
+ draw(now*.001,live?clamp(accum*30,0,1):1);
+ if(!fpsLabel.hidden)fpsCount++
+}
 function loop(now){
  let dt=Math.min(.32,Math.max(0,(now-last)*.001));last=now;
  if(screenMode==='watch'&&now-mouseAt>2900&&phase==='running')gameEl.classList.add('calm');
@@ -358,7 +397,7 @@ function loop(now){
  }
  if(noteUntil&&now>=noteUntil){$('notice').classList.remove('show');noteUntil=0}
  if(hintUntil&&now>=hintUntil)guide();
- if(!dlg.open&&now-lastPaint>=(phase==='running'||held?30:45)){draw(now*.001);lastPaint=now}
+ present(now);
  requestAnimationFrame(loop)
 }
 async function ready(){

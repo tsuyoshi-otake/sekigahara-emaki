@@ -63,6 +63,20 @@ const Terrain=(()=>{
    blocks.push(zone({kind:'river',points:[bank(u,-1),bank(u,1),bank(v,1),bank(v,-1)]}));
   }
  }
+ // A normal step or crowd correction only reaches nearby obstacles. Index
+ // their bounding boxes with a full step of padding. Longer paths below
+ // still clip against every obstacle, including bends and narrow crossings.
+ const cell=40,columns=Math.ceil(MAXX/cell),stride=13;
+ const nearby=(bins,p)=>bins[Math.floor(p.y/cell)*columns+Math.floor(p.x/cell)];
+ function index(bins,item,x0,y0,x1,y1,pad){
+  for(let y=Math.floor((y0-pad)/cell);y<=Math.floor((y1+pad)/cell);y++)
+   for(let x=Math.floor((x0-pad)/cell);x<=Math.floor((x1+pad)/cell);x++)
+    (bins[y*columns+x]??=[]).push(item);
+ }
+ const hardCells=[],softCells=[];
+ for(const z of blocks)index(hardCells,z,z.x0,z.y0,z.x1,z.y1,stride);
+ for(const z of soft)index(softCells,z,z.x0,z.y0,z.x1,z.y1,0);
+
  function contains(z,x,y){
   if(x<z.x0||x>z.x1||y<z.y0||y>z.y1)return false;
   for(const e of z.edges)if(x*e.nx+y*e.ny>e.d)return false;
@@ -84,16 +98,20 @@ const Terrain=(()=>{
   return hi-lo;
  }
  function clear(a,b){
-  for(const z of blocks)if(span(z,a,b)>=0)return false;
+  const short=Math.abs(a.x-b.x)<=stride&&Math.abs(a.y-b.y)<=stride;
+  const list=short?nearby(hardCells,a):blocks;
+  if(list)for(const z of list)if(span(z,a,b)>=0)return false;
   return true;
  }
  function passable(p){
-  for(const z of blocks)if(contains(z,p.x,p.y))return false;
+  const list=nearby(hardCells,p);
+  if(list)for(const z of list)if(contains(z,p.x,p.y))return false;
   return true;
  }
  function kind(p){
-  for(const z of blocks)if(contains(z,p.x,p.y))return z.kind;
-  for(const z of soft)if(contains(z,p.x,p.y))return z.kind;
+  const hard=nearby(hardCells,p),floor=nearby(softCells,p);
+  if(hard)for(const z of hard)if(contains(z,p.x,p.y))return z.kind;
+  if(floor)for(const z of floor)if(contains(z,p.x,p.y))return z.kind;
   return 'plain';
  }
  function visible(a,b,range=220){
@@ -204,16 +222,10 @@ const Terrain=(()=>{
 
  // Index a trunk in every cell from which an ordinary movement or crowd
  // correction can reach it. Longer displacements still test the full segment.
- const bins=[],cell=40,columns=Math.ceil(1500/cell),stride=13;
- const radius=rider=>rider?9:6.5,padding=radius(true)+stride;
- const nearby=p=>bins[Math.floor(p.y/cell)*columns+Math.floor(p.x/cell)];
- for(const t of trees){
-  for(let y=Math.floor((t.y-padding)/cell);y<=Math.floor((t.y+padding)/cell);y++)
-   for(let x=Math.floor((t.x-padding)/cell);x<=Math.floor((t.x+padding)/cell);x++)
-    (bins[y*columns+x]??=[]).push(t);
- }
+ const treeCells=[],radius=rider=>rider?9:6.5;
+ for(const t of trees)index(treeCells,t,t.x,t.y,t.x,t.y,radius(true)+stride);
  function trunk(p,rider){
-  const list=nearby(p);
+  const list=nearby(treeCells,p);
   if(!list)return null;
   const rr=radius(rider)**2;
   for(const t of list)if((t.x-p.x)**2+(t.y-p.y)**2<rr)return t;
@@ -234,7 +246,7 @@ const Terrain=(()=>{
  }
  function hitTree(a,q){
   const dx=q.x-a.x,dy=q.y-a.y,d2=dx*dx+dy*dy;
-  const list=d2>stride*stride?trees:nearby(a);
+  const list=d2>stride*stride?trees:nearby(treeCells,a);
   if(!list||!d2)return null;
   let hit=null,first=Infinity;
   const rr=radius(a.rider)**2;

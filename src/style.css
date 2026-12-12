@@ -370,3 +370,5 @@ footer.lacquer{background:linear-gradient(110deg,#27241d,#171715 50%,#27241e);bo
  .score .total strong{font-size:16px}.score .total span{font-size:13px}.score .total{gap:4px}
  .tools{gap:1px}.tools button{font-size:12px;min-width:23px}.tools button:last-child{padding:3px}
 }
+
+#fps{position:fixed;z-index:30;bottom:6px;left:6px;pointer-events:none;color:#f1e6cc;background:#211c16de;font:14px/1.65 var(--serif);font-variant-numeric:tabular-nums;padding:0 9px}

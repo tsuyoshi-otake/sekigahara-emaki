@@ -19,6 +19,25 @@ function chroma(image){
 }
 const canvas=createCanvas(224,170),c=canvas.getContext('2d');
 c.translate(112,145);c.scale(2,2);
+// Check the precomputed cropping margins against the original full-size ink.
+// The game itself never reads pixels back from the gold figure canvases.
+const originalFigure=art.figure.bind(art);
+const checked=new Set();
+art.figure=(key,w,h,pixel,paint)=>{
+ if(!pixel&&!checked.has(key)){
+  const full=createCanvas(w,h);
+  paint(full.getContext('2d'));
+  const [x,y,width,height]=goldBounds(key,w,h);
+  assert([x,y,width,height].every(n=>n%2===0),key);
+  const rgba=full.data();
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+   if(i>=x&&j>=y&&i<x+width&&j<y+height)continue;
+   if(rgba[(j*w+i)*4+3])assert.fail('Clipped ink in '+key);
+  }
+  checked.add(key)
+ }
+ return originalFigure(key,w,h,pixel,paint)
+};
 for(const pixel of [true,false]){
  const paper=art.paper(pixel),original=pixel?images.silk:images.field;
  assert.equal(art.paper(pixel),paper);
@@ -100,6 +119,8 @@ for(const pixel of [true,false]){
   checkDepth(ctx,view);
   const paint=()=>{painter.draw(ctx,view,scene,scene.t,pixel);return hash(out)};
   const still=paint();assert.equal(still,paint());
+  assert.equal(painter.layers.flat.view,view);
+  assert.equal(still,paint(),'cached ground must match the first render');
   for(let i=0;i<85;i++){b.tick(1/30);scene.update(1/30)}
   assert.notEqual(still,paint());
   assert(art.cacheBytes<=52*1024*1024);

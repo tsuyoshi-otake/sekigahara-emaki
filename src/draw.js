@@ -1,15 +1,16 @@
-const $=s=>document.getElementById(s),field=$('field'),canvas=$('stage'),ctx=canvas.getContext('2d');
+const $=s=>document.getElementById(s),field=$('field'),canvas=$('stage'),ctx=canvas.getContext('2d',{alpha:false});
 const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#'+id+'"/></svg>';
 const portrait=id=>'--px:'+(id%4)*100/3+'%;--py:'+Math.floor(id/4)*50+'%';
 const faction=s=>s===E?'east':s===W?'west':'neutral';
 const fmt=n=>Math.round(n).toLocaleString('ja-JP');
 let fw,fh,dpr,scale=1,ox=0,oy=0,rotated=false,us=1,tall=false,compact=false;
-let labels=[],anchors=[],fx=[],lastPaint=0,tokenLayer=$('tokens');
+let labels=[],anchors=[],fx=[],dirty=true,tokenLayer=$('tokens');
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let view,art,painter,company,screenMode='title',pixel=true,cinemaStart=0,filmClock=0,mouseAt=0,namesVisible=true;
+let view,art,painter,company,screenMode='title',pixel=false,cinemaStart=0,filmClock=0,mouseAt=0,namesVisible=true;
 const gameEl=$('game');
 const makeCanvas=(w,h)=>{let f=document.createElement('canvas');f.width=w;f.height=h;return f};
-let blurProxy=makeCanvas(24,24),blurLayer=makeCanvas(24,24),blurGrad;
+const blurProxy=makeCanvas(24,24);
+let blurGrad;
 function buildMarkers(){
  tokenLayer.replaceChildren();labels=[];anchors=[];company=new Procession(sim);
  for(let u of sim.units){
@@ -25,8 +26,7 @@ function resizeStage(){
  dpr=Math.min(screenMode==='play'?1.7:1.4,window.devicePixelRatio||1);
  canvas.width=fw*dpr;canvas.height=fh*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
  blurProxy.width=Math.ceil(fw/7);blurProxy.height=Math.ceil(fh/7);
- blurLayer.width=fw;blurLayer.height=fh;
- blurGrad=blurLayer.getContext('2d').createLinearGradient(0,0,0,fh);
+ blurGrad=blurProxy.getContext('2d').createLinearGradient(0,0,0,blurProxy.height);
  for(const [y,a] of [[0,.86],[.1,.56],[.32,0],[.72,0],[.92,.57],[1,.9]])blurGrad.addColorStop(y,'rgba(0,0,0,'+a+')');
  rotated=fh>fw*.94;compact=fw<611;tall=innerHeight>570||innerWidth<innerHeight;
  us=rotated?clamp(fw/39,11,15.5):clamp(Math.min(fw/90,fh/30),11,19);
@@ -39,6 +39,7 @@ function resizeStage(){
  setView(1,0,0)
 }
 function setView(s,x,y){
+ dirty=true;
  scale=clamp(s,1,5);ox=clamp(x,fw*(1-scale),0);oy=clamp(y,fh*(1-scale),0);
  view=paintView(fw,fh,scale,ox,oy,rotated);
  $('zoom').firstElementChild.disabled=scale<=1;$('zoom').lastElementChild.disabled=scale>=5
@@ -49,12 +50,15 @@ function zoomAt(n,x=fw/2,y=fh/2){
 function projected(u){return view.point(u)}
 function unproject(x,y){return view.inverse(x,y)}
 function centerOn(u){const p=projected(u);setView(scale,ox+fw*.5-p.x,oy+fh*.51-p.y)}
-function placeMarkers(){
+function placeMarkers(alpha){
  const pool=[];
  for(let l of labels){
-  let {u,el}=l,p=projected(company.units[u.id][0]);anchors[u.id]=p;
-  if(!u.hp||!namesVisible||p.x<0||p.x>fw||p.y<0||p.y>fh+20){el.style.display='none';l.drawX=null;continue}
-  el.style.display='flex';
+  let {u,el}=l,p=projected(displayPosition(company.units[u.id][0],alpha));anchors[u.id]=p;
+  if(!u.hp||!namesVisible||p.x<0||p.x>fw||p.y<0||p.y>fh+20){
+   if(l.show!==false){el.style.display='none';l.show=false}
+   l.drawX=null;continue
+  }
+  if(!l.show){el.style.display='flex';l.show=true}
   let k=view.unit;
   l.p=p;l.x=p.x;l.y=p.y-79*k-us*.92;
   if(l.vertical){
@@ -67,9 +71,12 @@ function placeMarkers(){
   pool.push(l);
   let cl='unit '+faction(u.side)+(u.id===selected?' chosen':'')+(l.vertical?' slip':'')+(u.leader?' lordTag':'');
   if(el.className!==cl)el.className=cl;
-  let val=u.side===0?(sim.pact?'密約':'静観'):fmt(u.hp);
-  if(l.num.textContent!==val)l.num.textContent=val;
-  l.bar.style.transform='scaleX('+u.hp/u.cap+')';
+  if(l.hp!==u.hp||l.pact!==sim.pact||l.side!==u.side){
+   l.hp=u.hp;l.pact=sim.pact;l.side=u.side;
+   const val=u.side===0?(sim.pact?'密約':'静観'):fmt(u.hp);
+   if(l.num.textContent!==val)l.num.textContent=val;
+   l.bar.style.transform='scaleX('+u.hp/u.cap+')'
+  }
  }
  function cap(l){l.x=clamp(l.x,l.w/2+5,fw-l.w/2-5);l.y=clamp(l.y,l.min,l.max)}
  pool.forEach(cap);
@@ -89,8 +96,12 @@ function placeMarkers(){
  for(let l of pool){
   let {el,p,u}=l,k=l.drawX==null||held||phase!=='running'?1:.28;
   l.drawX=k===1?l.x:lerp(l.drawX,l.x,k);l.drawY=k===1?l.y:lerp(l.drawY,l.y,k);
-  el.style.zIndex=u.id===selected?15:1+u.id;
-  el.style.transform='translate3d('+Math.round(l.drawX-l.w/2)+'px,'+Math.round(l.drawY-l.h/2)+'px,0)';
+  const z=u.id===selected?15:1+u.id;
+  if(z!==l.z){el.style.zIndex=z;l.z=z}
+  const x=Math.round(l.drawX-l.w/2),y=Math.round(l.drawY-l.h/2);
+  if(l.left!==x||l.top!==y){
+   el.style.transform='translate3d('+x+'px,'+y+'px,0)';l.left=x;l.top=y
+  }
   if(Math.abs(p.x-l.drawX)>view.unit*67||l.drawY>p.y||u.id===selected){
    let end=p.y-42*view.unit;
    line(ctx,'rgba(44,23,10,.72)',1.6,l.drawX,l.drawY,p.x,end);line(ctx,'#efd496',.62,l.drawX,l.drawY,p.x,end);
@@ -125,22 +136,23 @@ function route(u,t){
 }
 function floatAt(u,text,color='#f2deb4'){fx.push({x:u.x,y:u.y,text,color,start:performance.now()/1000,life:1.45})}
 function tiltShift(){
- const a=blurProxy.getContext('2d'),b=blurLayer.getContext('2d');
- a.drawImage(canvas,0,0,blurProxy.width,blurProxy.height);
- b.globalCompositeOperation='source-over';b.drawImage(blurProxy,0,0,fw,fh);
- b.globalCompositeOperation='destination-in';b.fillStyle=blurGrad;b.fillRect(0,0,fw,fh);
- ctx.drawImage(blurLayer,0,0,fw,fh)
+ // Mask before scaling, so the blur needs no second full-size framebuffer.
+ const a=blurProxy.getContext('2d'),{width:w,height:h}=blurProxy;
+ a.globalCompositeOperation='source-over';a.drawImage(canvas,0,0,w,h);
+ a.globalCompositeOperation='destination-in';a.fillStyle=blurGrad;a.fillRect(0,0,w,h);
+ ctx.drawImage(blurProxy,0,0,fw,fh)
 }
-function draw(t){
+function draw(t,alpha=1){
  if(!painter||!company||!fw||!fh)return;
+ dirty=false;
  const film=screenMode!=='play',title=screenMode==='title';
  let camera=film?emakiCamera(company,filmClock,fw,fh,title):view;
  const animTime=phase==='ready'&&!reduced?t:sim.t;
- painter.draw(ctx,camera,company,animTime,pixel,film?-1:selected,!reduced);
+ painter.draw(ctx,camera,company,animTime,pixel,film?-1:selected,!reduced,alpha);
  if(film)tiltShift();
  painter.finish(ctx,fw,fh,screenMode==='watch',camera.caption);
  if(film)return;
- placeMarkers();
+ placeMarkers(alpha);
  for(let u of sim.units)route(u,sim.t);
  fx=fx.filter(f=>t-f.start<f.life);
  for(let f of fx){

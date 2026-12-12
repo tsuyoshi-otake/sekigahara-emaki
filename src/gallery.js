@@ -145,7 +145,7 @@ const SpriteGallery=(()=>{
     const lift=m.state==='signal'?Math.sin(Math.PI*m.frame/m.frames):0;
     const dip=m.state==='fall'?.92*m.frame/(m.frames-1):0;
     c.save();c.translate(3,-1-4*lift);c.rotate(-.17+.17*lift-dip);
-    c.drawImage(art.banner(a.u.id,m.frame,0,pixel),-32,-84,51,90);c.restore()
+    drawCel(c,art.banner(a.u.id,m.frame,0,pixel),-32,-84,51,90);c.restore()
    }
    drawInfantry(c,art,a,m,pixel);
    if(m.state==='attack'&&m.frame>=3&&(role==='gun'||role==='bow')){

@@ -446,6 +446,11 @@ const drawLandscape=(()=>{
    if(deck)deck.push({p,kind,world,scenery});
    else scenery(c)
   }
+  if(t!==null)drawRipples(c,v,t)
+ }
+})();
+
+function drawRipples(c,v,t){
   // A few threads of reflected light, moving only while the simulation advances.
   const {river,crossings}=Terrain,bridge=crossings.find(p=>p.kind==='bridge');
   for(let i=1;i<river.length;i++){
@@ -459,5 +464,4 @@ const drawLandscape=(()=>{
     line(c,'#fff9e293',v.unit*.56,o.x-w,o.y,o.x+.25*w,o.y-.21*w,o.x+w,o.y-.12*w)
    }
   }
- }
-})();
+}

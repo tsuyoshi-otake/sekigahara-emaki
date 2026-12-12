@@ -494,6 +494,6 @@ const drawRider=(()=>{
    else if(home)camp(g,m,h);
    else mounted(g,m,h,f,hero)
   });
-  c.drawImage(tile,-44,-66,88,70)
+  drawCel(c,tile,-44,-66,88,70)
  }
 })();

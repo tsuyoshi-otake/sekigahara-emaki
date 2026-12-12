@@ -488,7 +488,7 @@ const Infantry = (() => {
    p.light=role==='runner'||(cut===2&&role!=='sword');
    paint(ctx,p,outfits[id][cut])
   });
-  c.drawImage(sprite,-ox,-oy,width,height)
+  drawCel(c,sprite,-ox,-oy,width,height)
  }
  function origin(role,variant){
   const {px,py,dx,dy}=prop(pose(role,{state:'attack',variant,frame:3,frames:8}));
