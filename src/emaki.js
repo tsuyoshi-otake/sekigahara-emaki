@@ -11,13 +11,6 @@ function poly(c,col,...p){
 }
 function oval(c,col,x,y,w,h){c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,0,0,TAU);c.fill()}
 const ink='#251e1d',cream='#f5e8c9',wine='#ae3122',steel='#385970',ocher='#c99441';
-const garb=[
- ['#862921','#cb3823','#ffecd5','#302623'],['#364730','#32654b','#c44727','#282321'],
- ['#90301a','#c04121','#e5d6a7','#3d251e'],['#4e2721','#8b251d','#e6973f','#352f27'],
- ['#183551','#285580','#cac7a8','#161e23'],['#233344','#42648a','#eeddbd','#30302c'],
- ['#272b35','#4f545b','#75888c','#201f24'],['#1c374c','#e2dcbc','#325f80','#2f3133'],
- ['#574226','#ae8136','#d9cc9e','#1d251c']
-];
 // Cloth, crest and edge colors for each of the eleven contingents.
 const silks=[
  ['#eee8d7','#202c36','#222831'],['#b4291f','#f5dab0','#e3b354'],['#e5dcc2','#282427','#363337'],['#254f72','#f7f2d9','#fdf1cd'],['#352e2b','#f7ebca','#b29967'],
@@ -46,11 +39,19 @@ class Workshop{
   this.img=images;this.make=create;this.cache=new Map();
   this.dust=[];this.rng=seeded(3146);
   for(let i=0;i<6;i++)this.dust.push(this.smoke(i));
-  this.camps=new Map()
+  this.cacheBytes=0;this.limit=52*1024*1024
  }
  sheet(key,w,h,paint){
-  if(this.cache.has(key))return this.cache.get(key);
-  const can=this.make(w,h),c=can.getContext('2d');paint(c);this.cache.set(key,can);return can
+  const old=this.cache.get(key);
+  if(old){this.cache.delete(key);this.cache.set(key,old);return old}
+  const can=this.make(w,h);paint(can.getContext('2d'));
+  this.cache.set(key,can);this.cacheBytes+=w*h*4;
+  // Bound expanded RGBA surfaces when many styles/frames have been seen.
+  while(this.cacheBytes>this.limit&&this.cache.size>1){
+   const first=this.cache.keys().next().value,tile=this.cache.get(first);
+   this.cacheBytes-=tile.width*tile.height*4;this.cache.delete(first)
+  }
+  return can
  }
  // Small, separately painted cels are sampled onto the textile's visible pixel grid.
  cel(horse,row,pose,pixel){
@@ -71,55 +72,6 @@ class Workshop{
      }
     }
     c.putImageData(d,0,0)
-   }
-  })
- }
- // Articulated infantry between the painted samurai. Opposed leg cycles and elbow
- // bend are solved separately instead of stretching an illustration.
- foot(palette,pose,kind,pixel){
-  const z=pixel?1:3;
-  return this.sheet('f'+[palette,pose,kind,pixel],80*z,48*z,c=>{
-   c.scale(z,z);c.translate(32,45);c.lineJoin='round';c.lineCap='round';
-   let [dark,color,pants,hat]=garb[palette],a=(pose%10)*TAU/10,walking=pose<10,atk=pose>=10&&pose<20;
-   const lean=walking?3.1:atk?3-3*cs(a):1, bob=walking?Math.round(Math.abs(sn(a))*2):atk?2-2*cs(a):0,hip=-10+bob*.52;
-   const face='#ebc390',neck=hip-9+lean*.24,carry=kind===1;
-   const leg=(s)=>{
-    const k=a+(s>0?0:Math.PI),dx=walking?7*cs(k):s*(4+lean*.52);
-    const lift=walking?Math.min(0,5*sn(k)):0;
-    let knee=dx*.52+1.6-lift*.57;
-    line(c,ink,3.2,dx,lift,knee,hip*.54+lift*.5);line(c,'#b59971',1.4,dx,lift-1,knee,hip*.54+lift*.5);
-    line(c,ink,2.2,dx-1,lift,dx+2,lift);line(c,cream,1,dx+1,lift,dx+2,lift);
-    line(c,ink,5.6,s,hip,knee,hip*.51+lift*.48);line(c,pants,4.6,s,hip,knee,hip*.51+lift*.48);
-    line(c,dark,.7,knee-1,hip*.55+lift*.5,knee+1,hip*.55+lift*.5)
-   };
-   leg(-1);leg(1);
-   let tx=lean,ty=neck-1;
-   poly(c,ink,tx-5,ty,tx+4,ty,4,hip-1,6,hip+3,-6,hip+3,-4,hip-1);
-   poly(c,color,tx-4,ty+1,tx+3,ty+1,3,hip-1,5,hip+2,-5,hip+2,-3,hip-1);
-   for(let i=0;i<4;i++){let q=i*.22;line(c,dark,.8,tx*(1-q)-3,ty+2+i*1.42,tx*(1-q)+3,ty+2+i*1.42)}
-   line(c,'#e4cda0',1.1,-3,hip-.7,3.4,hip-.7);
-   let hx=tx+.6,hy=ty-2.7;
-   poly(c,ink,hx-3.4,hy-2,hx+2.1,hy-2,hx+3.5,hy+1,hx+2,hy+3,hx-3.5,hy+3.5);
-   poly(c,face,hx,hy-1.2,hx+2,hy-1.2,hx+3.4,hy+.8,hx+2,hy+1,hx+2,hy+2.5,hx-.5,hy+2.5);
-   if(kind===2||kind===3){oval(c,hat,hx-.5,hy-1.6,3.5,2.8);line(c,cream,.98,hx-3.8,hy-.8,hx+2.8,hy-.8);line(c,cream,1,hx-3,hy-.6,hx-7,hy+1.6,hx-9,hy+.2)}
-   else{
-    poly(c,ink,hx-6,hy-.25,hx-1.2,hy-5.4,hx+6.2,hy-.4,hx-3,hy+.6);
-    poly(c,hat,hx-4,hy-.85,hx-1,hy-4.6,hx+4,hy-.85);line(c,'#82694c',.8,hx-4,hy-.8,hx+4.7,hy-.85)
-   }
-   const arm=(x,y,ex,ey)=>{
-    line(c,ink,3.7,tx-1,ty+2,ex,ey,x,y);
-    line(c,color,2.7,tx-1,ty+2,ex,ey);line(c,cream,1.7,ex,ey,x,y);oval(c,face,x,y,1.1,1.15)
-   };
-   if(carry){arm(3,-13,-1,-11);arm(4,-17,1,-15)}
-   else{
-    const ext=atk?(-2+6*(1-cs(a))):walking?sn(a)*1.2:0;
-    let angle=atk?-.45+.26*(1-cs(a)):walking?-.35+.12*sn(a):-.94;
-    if(kind===2)angle-=.18;
-    const x=tx+1+ext,y=ty+5+sn(a)*.85,dx=cs(angle),dy=sn(angle);
-    line(c,ink,1.1,x-22*dx,y-22*dy,x+24*dx,y+24*dy);
-    poly(c,'#3e3935',x+21*dx,y+21*dy-1.25,x+28*dx,y+28*dy,x+21*dx,y+21*dy+1.25);
-    line(c,'#e7ddcb',.65,x+21*dx,y+21*dy-1,x+26*dx,y+26*dy);
-    arm(x+4*dx,y+dy*4,x+1,y-1);arm(x-5*dx,y-5*dy,tx-4,ty+5)
    }
   })
  }
@@ -178,138 +130,6 @@ class Workshop{
   })
  }
 }
-class Procession{
- constructor(battle){
-  this.b=battle;this.t=0;this.agents=[];this.units=[];this.motes=[];this.sortie=0;this.r=seeded(16351);
-  this.hits=[];this.match=0;this.count=0;
-  const r=this.r;
-  for(const u of battle.units){
-   const n=19+Math.ceil(u.cap/625);
-   const group=[];
-   this.units.push(group);
-   let sign=u.side||1;
-   for(let i=0;i<n;i++){
-    const lord=i===0,rider=lord||i===3||i===23;
-    const bearer=i===1||i===7||i===17||i===22||i===33;
-    const painted=rider||!bearer&&(i%4===0||i===13);
-    let kind=bearer?1:Math.floor(r()*4);if(kind===1&&!bearer)kind=0;
-    let dx=-sign*(93-(i%6)*38+(r()-.5)*28),dy=(Math.floor(i/6)-(n/6-1)*.5)*27+(r()-.5)*24;
-    if(lord){dx=0;dy=5}if(bearer){dx=sign*(50+r()*69);dy=(i===1?-7:i===7?-45:i===17?34:58)+r()*9}
-    if(i===3){dx=-sign*64;dy=15}if(i===9){dx=-sign*23;dy=-45}
-    let actor={u,i,key:this.count++,dx,dy,seed:r()*12,x:u.x+dx,y:u.y+dy,face:-sign,kind,rider,painted,bearer,lord,
-      size:(lord?1.25:.89+r()*.26),variant:i===1?0:i===17?2:i===22?1:0,
-      tint:u.id===10?8:(u.side===E?4:0)+[0,1,2,3][(i+u.id)%4],phase:r()*5,cadence:.75+r()*.51,
-      hit:0,shock:0,vx:0,vy:0,charge:0,foe:null,walk:r()*10,pace:0,life:1,flight:false,run:0,fall:false};
-    this.agents.push(actor);group.push(actor)
-   }
-  }
- }
- matchFighters(){
-  let front=this.agents.filter(a=>a.life>0&&!a.flight&&!a.bearer&&!a.lord&&a.u.side!==0);
-  const pairs=[];
-  for(let a of front){
-   if(a.u.side!==W)continue;
-   for(let b of front){
-    if(b.u.side!==E||Math.abs(a.u.x-b.u.x)>273||Math.abs(a.u.y-b.u.y)>209)continue;
-    let dx=a.x-b.x,dy=a.y-b.y;
-    let d=dx*dx+dy*dy*2.6;
-    if(d>188*188)continue;
-    if(a.foe===b)d*=.24;
-    pairs.push({a,b,d})
-   }
-  }
-  pairs.sort((p,q)=>p.d-q.d);
-  for(let a of front){a.foe=null;a.load=0}
-  for(let p of pairs)if(!p.a.foe&&!p.b.foe){p.a.foe=p.b;p.b.foe=p.a;p.a.load++;p.b.load++}
-  for(let {a,b,d} of pairs){
-   if(!a.foe&&b.load<2&&d<12300){a.foe=b;b.load++}
-   if(!b.foe&&a.load<2&&d<12300){b.foe=a;a.load++}
-  }
- }
- update(dt){
-  this.t+=dt;this.match-=dt;
-  if(this.match<=0){this.match=.35;this.matchFighters()}
-  const t=this.t,grid=new Map();
-  for(let a of this.agents){
-   if(!a.life)continue;
-   let {u,i,seed,rider,lord}=a;
-   let sign=u.side||1;
-   const n=this.units[u.id].length, keep=u.hp>0?Math.max(1,Math.ceil(n*Math.pow(u.hp/u.cap,.78))):0;
-   if(i>=keep&&!a.flight){
-    a.flight=true;a.run=0;a.fall=u.hp>0&&!a.rider&&!a.bearer&&a.key%3!==0;
-    a.foe=null;
-   }
-   a.shock=Math.max(0,a.shock-dt*3.8);
-   let tx=u.x+a.dx,ty=u.y+a.dy,foe=a.foe;
-   let combat=false,velocity=rider?86:57,dx=0,dy=0;
-   // Formations breathe and break into small, persistent one-to-one contests on contact.
-   if(a.flight){
-    a.run+=dt;a.face=sign;
-    if(a.fall){tx=a.x;ty=a.y;a.life=clamp(1-(a.run-3)*.4,0,1)}
-    else{tx=a.x+sign*130;ty=a.y+sn(seed)*60;a.life=clamp(1-(a.run-4)/2,0,1);velocity*=1.16}
-   }else if(foe&&foe.life&&!foe.flight&&dist(a.u,foe.u)<250&&u.order!=='move'&&dist(a,u)<173){
-    let sep=(a.rider?22:13)+(foe.rider?22:13);
-    let dir=Math.sign(foe.x-a.x)||-sign;if(Math.abs(foe.x-a.x)<8)dir=a.face;
-    a.face=dir;
-    let cycle=t*2.4+a.seed;
-    tx=foe.x-dir*(sep+sn(cycle)*6+4);ty=foe.y+sn(cycle*.62)*6;
-    let vanguard=sign===1?foe:a;
-    const lineX=(u.x+foe.u.x)*.5+sn(vanguard.seed*9.7)*73+sn(t*.33+vanguard.phase)*14;
-    const lineY=(u.y+foe.u.y)*.5+clamp(vanguard.dy*1.62,-95,95)+sn(t*.45+vanguard.seed)*20;
-    tx=lerp(tx,lineX-dir*sep*.54,.32);
-    ty=lerp(ty,lineY,.34);
-    if(dist(a,foe)<sep+14){
-     combat=true;a.charge+=dt*(.58+a.cadence*.27);
-     let beat=a.charge%1;
-     if(beat>.38&&beat<.56&&Math.floor(a.charge)!==a.hit){
-      a.hit=Math.floor(a.charge);foe.shock=1;
-      this.hits.push({time:t,x:(a.x+foe.x)*.5,y:(a.y+foe.y)*.5-12,side:dir,seed:a.key})
-     }
-     tx+=dir*9*sn(Math.PI*2*beat-.95);velocity=38
-    }
-   }else{
-    a.foe=null;
-    let enemy=u.contact?this.b.units[u.engaged]:null;
-    let face=enemy?Math.sign(enemy.x-u.x)||-sign:u.facing;
-    if(u.contact&&enemy){
-      tx=u.x+a.dx*.7;ty=u.y+a.dy*1.39;
-      if(a.bearer||lord){tx=u.x-face*(a.bearer?38+(a.i%4)*22:42);ty=u.y+a.dy*1.65}
-    }
-    if(!a.bearer&&!lord){
-     let r=seed+t*(.4+a.cadence*.22);
-     tx+=sn(r)*12+sn(r*.35)*8;ty+=cs(.73*r)*9;
-    }
-    if(!u.moving&&rider&&!lord){tx+=sn(seed+t*.38)*18;ty+=cs(seed+t*.29)*12}
-    if(u.moving&&Math.abs(tx-a.x)>10)a.face=Math.sign(tx-a.x);
-    else if(face)a.face=face
-   }
-   if(!a.flight){tx=clamp(tx,20,1480);ty=clamp(ty,56,612)}
-   a.fighting=combat;
-   dx=tx-a.x;dy=ty-a.y;
-   let d=Math.hypot(dx,dy),v=Math.min(d*(a.flight?4:combat?6.4:2.9),velocity*a.cadence);
-   let vx=d?dx*v/d:0,vy=d?dy*v/d:0;
-   if(a.shock>0){vx-=a.face*a.shock*39}
-   let k=1-Math.exp(-dt*10);a.vx=lerp(a.vx,vx,k);a.vy=lerp(a.vy,vy,k);
-   a.x+=a.vx*dt;a.y+=a.vy*dt;
-   a.pace=Math.hypot(a.vx,a.vy);
-   a.walk+=dt*Math.max(a.pace*.051,a.pace>9?.92:.09);
-   if(a.flight)continue;
-   const gx=Math.floor(a.x/34),gy=Math.floor(a.y/34);
-   for(let j=gy-1;j<=gy+1;j++)for(let i=gx-1;i<=gx+1;i++){
-    let list=grid.get(j*100+i);if(!list)continue;
-    for(let b of list){
-     let dx=a.x-b.x,dy=(a.y-b.y)*1.38,dd=dx*dx+dy*dy;
-     const req=(rider?20:11.2)+(b.rider?20:11.2);
-     if(dd>=req*req||dd<.0001)continue;
-     const q=Math.sqrt(dd),p=(req-q)/q*Math.min(.44,dt*11);
-     a.x+=dx*p;a.y+=dy*p*.74;b.x-=dx*p;b.y-=dy*p*.74
-    }
-   }
-   let key=gy*100+gx;if(!grid.has(key))grid.set(key,[]);grid.get(key).push(a)
-  }
-  this.hits=this.hits.filter(h=>t-h.time<.65)
- }
-}
 function paintView(w,h,z,ox,oy,rotated=false){
  const pw=w*z,ph=h*z;
  const factor=rotated?Math.min(w/690,h/1120):Math.min(w/1500,h/640);
@@ -358,6 +178,15 @@ function emakiCamera(scene,time,w,h,title=false){
    let b=scene.b.units[a.engaged];tx=lerp(tx,(a.x+b.x)/2,.65);ty=lerp(ty,(a.y+b.y)/2-24,.64);
   }
  }
+ if(!title){
+  const crossing=scene.b.firstCrossing,join=scene.b.units[10],now=scene.b.t;
+  if(now-join.joinAt<5){
+   tx=join.x;ty=join.y-25;zoom=2.65;head='小早川秀秋';sub=army(join.side)+'に参戦';
+  }else if(crossing&&now-crossing.time<3.8){
+   const unit=scene.b.units[crossing.id];
+   tx=unit.x;ty=unit.y-25;zoom=3.15;head=unit.name;sub=crossing.kind==='bridge'?'橋に迫る':'浅瀬を渡る';
+  }
+ }
  if(w/h<1.5){zoom*=Math.min(2.7,1.7/(w/h))}
  let ww=w*zoom,hh=ww/2.1;
  if(hh<h){hh=h;ww=h*2.1}
@@ -386,6 +215,7 @@ class Panorama{
   const art=this.art, deck=[],trails=[],tm=s.t;
   c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='medium';
   c.drawImage(pixel?art.img.silk:art.img.field,ox,oy,pw,ph);
+  drawLandscape(c,v,art,pixel,tm);
   c.imageSmoothingEnabled=!pixel;
   let visible=(p,r)=>p.x>-r&&p.x<w+r&&p.y>-r&&p.y<h+r;
   if(!v.rotated){
@@ -396,14 +226,8 @@ class Panorama{
    }
    for(let a of this.retainers){
     let x=a.x+sn(a.seed+t*.65)*3,y=a.y+cs(a.seed+t*.32)*2,p=point({x,y});
-    if(!visible(p,unit*85))continue;
+    if(!visible(p,unit*85)||!Terrain.passable({x,y}))continue;
     deck.push({p,k:unit*a.z,guard:a})
-   }
-   for(let j=0;j<14;j++){
-    const d=j%2?1:-1,group=j%2?5:0;
-    const f=((tm*.068+j*.183)%1);
-    let p=point({x:d===1?96+f*444:1404-f*444,y:318+sn(j*2.1)*120+sn(f*4.4+j)*40});
-    if(visible(p,unit*56))deck.push({p,k:unit*.87,messenger:{d,group,j}})
    }
   }
   for(let a of s.agents){
@@ -422,67 +246,65 @@ class Panorama{
   }
   for(let {p,k,a} of trails){
    const q=(a.seed+tm*.82)%1;
+   if(Terrain.kind(a)==='ford'){
+    for(let j=-1;j<=1;j++){
+     const f=(q+j*.33+1)%1;
+     oval(c,'#fffcdecb',p.x+j*f*12*k,p.y-24*k*f*(1-f),1.15*k,1.6*k)
+    }
+    continue
+   }
    let ww=(36+q*42)*k; c.globalAlpha=.52*(1-q);
    c.drawImage(art.dust[a.key%6],p.x-ww*.5-a.face*q*27*k,p.y-(10+q*13)*k,ww,ww*.44)
   }
   c.globalAlpha=1;
   deck.sort((a,b)=>a.p.y-b.p.y);this.hitboxes=[];
-  for(let {p,k,a,guard,messenger} of deck){
+  for(let {p,k,a,guard} of deck){
    if(guard){
     let {id,side,seed,flag}=guard;
     c.save();c.translate(p.x,p.y);c.scale(-side*k,k);
     if(flag)c.drawImage(art.banner(id,Math.floor(t*3+seed)%10,0,pixel),-23,-75,44,78);
-    c.drawImage(art.foot(id===10?8:side===1?6:1,20,flag?1:2,pixel),-30,-42+sn(t*2+seed)*.8,75,45);c.restore();continue
-   }
-   if(messenger){
-    let {d,j}=messenger;
-    c.save();c.translate(p.x,p.y);c.scale(d*k,k);
-    let run=Math.floor(tm*6+j*7)%4;
-    if(j%3===0)c.drawImage(art.cel(true,d===1?1:3,[0,1,2,0][run],pixel),-29,-43,55,44);
-    else c.drawImage(art.foot(d===1?2:4,Math.floor(tm*10+j*7)%10,2,pixel),-29,-41,74,44);
+    if(flag)drawInfantry(c,art,{role:'flag',u:guard},{state:'idle',variant:0,frames:4,frame:Math.floor(t*2+seed)%4},pixel);
+    else{
+     // Keep the original painted figures as attendants at the camps.
+     const mounted=seed<.65,row=(side===1?2:0)+(mounted||seed>4?1:0);
+     const tile=art.cel(mounted,row,0,pixel);
+     if(mounted)c.drawImage(tile,-29,-43,55,44);
+     else c.drawImage(tile,-15,-31+sn(t*2+seed)*.8,35,35)
+    }
     c.restore();continue
    }
    let face=a.face,u=a.u;
-   if(v.rotated&&u.contact&&u.engaged>=0)face=Math.sign(s.b.units[u.engaged].y-a.y)||face;
+   if(v.rotated){
+    const target=a.foe||s.b.units[a.volley?.target]||s.b.units[u.engaged];
+    face=(target&&target.hp!==0?Math.sign(target.y-a.y):Math.abs(a.vy)>4?Math.sign(a.vy):0)||face;
+   }
    if(!a.flight)this.hitboxes.push([a.u.id,p.x,p.y,k,a.rider?27:10,a.bearer?74:a.rider?47:24]);
    c.save();c.translate(Math.round(p.x),Math.round(p.y));c.scale(k*face,k);
    if(a.life!==1)c.globalAlpha=a.life;
-   const moving=a.pace>9&&!a.fall,walk=a.walk%1,blow=a.charge%1;
-   const height=a.lord?57:a.rider?50:32;
-   if(a.fall){
-    c.translate(0,-2);c.rotate(-1.39*easing(a.run*2.8));c.translate(0,4);
-   }else oval(c,'rgba(75,45,23,.17)',0,0,a.rider?22:8,a.rider?3:1.5);
-   const idle=sn(t*2.1+a.seed)*.69;
-   const stride=moving?sn(walk*TAU)*1.4:idle;
+   if(!a.fall)oval(c,'rgba(75,45,23,.19)',0,0,a.rider?22:8,a.rider?3:1.5);
+   const anim=Motion.pose(a,tm||t);
    if(a.bearer){
-    const sign=u.id===10&&u.side!==0?general(u.side):u.id;
-    const flag=art.banner(sign,Math.floor(t*5+a.seed)%10,a.variant,pixel);
-    c.save();c.translate(3,-2+stride*.65);c.rotate((moving?-.16:-.02)+.035*sn(t*2+a.seed));c.drawImage(flag,-32,-84,51,90);c.restore()
+    const cloth=art.banner(u.id,Math.floor(tm*5+a.seed)%10,a.variant,pixel);
+    const lift=anim.state==='signal'?(u.id===5?9:4)*sn(anim.frame*Math.PI/8):0;
+    const delay=u.id===1?[.44,0,.22][a.variant]:0;
+    const wave=u.id===1?sn(Math.PI*clamp((tm-u.signalAt-delay)/.85,0,1)):0;
+    const lean=(a.flight?-.65:a.pace>9?-.16:-.02)-(1-u.morale/100)*.34-wave*.34;
+    c.save();c.translate(3,-2-lift);c.rotate(lean+.035*sn(tm*2+a.seed));
+    c.drawImage(cloth,-32,-84,51,90);
+    if(u.id===10&&u.side){
+     // Add a small ally streamer, never replace Kobayakawa's crest.
+     const color=u.side===E?'#215985':'#a82418';
+     poly(c,color,-1,-69,16,-66,12,-62,16,-57,-1,-59);
+     mon(c,general(u.side),6,-63,3.7,cream,color);
+    }
+    c.restore()
    }
-   if(a.rider||a.painted){
-    const r=a.rider?(a.lord?0:1):a.i%3===0?1:0;
-    let row=(u.side===1||u.id===10&&u.side===0?2:0)+r;
-    if(u.id===1&&a.rider)row=1;
-    else if(a.rider&&a.lord&&!u.leader&&u.id!==10)row=u.side===1?3:1;
-    let pose=0;
-    if(a.rider){
-     pose=a.fighting?[0,3,3,0,2,0][Math.floor(blow*6)]:
-      moving?[2,0,1,1,0,2][Math.floor(walk*6)]:((t*.13+a.seed)%1>.92&&a.lord?3:0)
-    }else if(a.fighting)pose=r?[1,2,2,3,3,0,0,0][Math.floor(blow*8)]:[1,0,0,3,3,3,2,0][Math.floor(blow*8)];
-    else if(moving)pose=(r?[0,1,0,1]:[0,1,2,1])[Math.floor(walk*4)];
-    else pose=r?1:0;
-    let tile=art.cel(a.rider,row,pose,pixel);
-    let hh=height*(a.rider?1.05:r?1.17:1.19),ww=hh*(a.rider?1.25:1);
-    let bias=a.rider?.5:r?[.39,.46,.46,.4][pose]:[.43,.43,.40,.35][pose];
-    let baseline=a.rider?(pose===1?.9:.963):(r?.905:.88);
-    c.drawImage(tile,-bias*ww,-baseline*hh+stride-a.shock*2,ww,hh);
-   }else{
-    let pose=a.fighting?10+Math.floor(blow*10):moving?Math.floor(walk*10):20;
-    let tile=art.foot(a.tint,pose,a.kind,pixel);
-    c.drawImage(tile,-32,-45+(moving?0:idle)-a.shock*2,80,48)
-   }
+   if(a.lord&&u.id===8&&Terrain.kind(a)==='hill')c.rotate(clamp(a.vy/280,-.1,.1));
+   if(a.rider)drawRider(c,art,a,anim,pixel);
+   else drawInfantry(c,art,a,anim,pixel);
    c.restore()
   }
+  drawVolleys(c,v,s,adrift);
   for(let item of s.hits){
    let p=point(item),f=(tm-item.time)/.65;
    if(!visible(p,60*unit))continue;
@@ -523,5 +345,40 @@ class Panorama{
    }
   }
   c.restore()
+ }
+}
+
+function drawVolleys(c,v,s,animated){
+ for(const shot of s.shots){
+  const origin=v.point(shot),dest=v.point(shot.end),k=v.unit*shot.a.size*clamp(.81+(origin.y-v.oy)/v.ph*.32,.79,1.2);
+  const face=Math.sign(dest.x-origin.x)||shot.face;
+  const tip=infantryEffectOrigin(shot.role,shot.variant);
+  const x=origin.x+tip.x*face*k,y=origin.y+tip.y*k;
+  const time=Math.max(0,s.t-shot.start),phase=clamp(time/(shot.impact-shot.start),0,1);
+  const dx=dest.x-x,dy=dest.y-y-13*k;
+  c.save();
+  if(shot.role==='bow'&&phase<1){
+   const lift=Math.min(85*k,Math.hypot(dx,dy)*.3);
+   c.translate(x+phase*dx,y+phase*dy-4*lift*phase*(1-phase));
+   c.rotate(Math.atan2(dy-4*lift*(1-2*phase),dx));c.scale(k,k);
+   line(c,'#3c2616',1.3,-17,0,0,0);
+   poly(c,ink,3,0,-2,-1.7,-1,0,-2,1.7);
+   poly(c,cream,-13,0,-18,-1.8,-17,0,-18,1.8)
+  }else if(shot.role==='gun'){
+   c.translate(x,y);c.scale(k*face,k);
+   if(animated&&time<.105)poly(c,'#ffdb78',-2,0,7,-3,5,-1,14,0,5,1,8,4);
+   for(let j=0;j<4;j++){
+    const f=clamp(time*1.55-j*.055,0,1),r=4+f*(8+j);
+    c.globalAlpha=.66*(1-f);
+    oval(c,j%2?'#fff6da':'#c7baa2',4+f*(20+j*4),-f*(12+j*5)+j-2,r*1.35,r)
+   }
+  }
+  c.restore();
+  if(shot.event.hit&&s.t-shot.impact<.22){
+   const f=(s.t-shot.impact)/.22;
+   c.save();c.globalAlpha=1-f;
+   for(let j=-1;j<=1;j++)line(c,cream,1.25*k,dest.x,dest.y-8*k,dest.x+j*12*k*f,dest.y-k*(10+f*13));
+   c.restore()
+  }
  }
 }

@@ -110,10 +110,15 @@ function ellipse(x,y,rx,ry,stroke,width){
  ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,TAU);ctx.lineWidth=width;ctx.strokeStyle=stroke;ctx.stroke()
 }
 function route(u,t){
- if(u.order!=='move'&&u.order!=='attack'||!u.goal||!u.hp||u.side!==sim.side)return;
- let a=anchors[u.id],b=projected(u.goal);const col=u.order==='attack'?'#ba361a':'#fbecb4';
- ctx.save();ctx.globalAlpha=u.id===selected?1:.58;ctx.lineCap='round';
- ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineWidth=3.4;ctx.strokeStyle='#432c18a6';ctx.stroke();ctx.setLineDash([7,7]);ctx.lineDashOffset=-t*13;ctx.lineWidth=2.3;ctx.strokeStyle=col;ctx.stroke();ctx.setLineDash([]);
+ if(u.order!=='move'&&u.order!=='attack'||!u.goal||!u.hp||u.side!==sim.side||u.id!==selected)return;
+ const a=projected(u),b=projected(u.goal);const col=u.order==='attack'?'#ba361a':'#fbecb4';
+ ctx.save();ctx.lineCap='round';
+ ctx.beginPath();ctx.moveTo(a.x,a.y);
+ const path=u.via?u.path.concat(u.afterVia):u.path;
+ for(const waypoint of path){
+  const p=projected(waypoint);ctx.lineTo(p.x,p.y)
+ }
+ ctx.lineTo(b.x,b.y);ctx.lineWidth=3.4;ctx.strokeStyle='#432c18a6';ctx.stroke();ctx.setLineDash([7,7]);ctx.lineDashOffset=-t*13;ctx.lineWidth=2.3;ctx.strokeStyle=col;ctx.stroke();ctx.setLineDash([]);
  ellipse(b.x,b.y,14,7,'#3d2316',4);ellipse(b.x,b.y,14,7,col,2);
  if(u.order==='move'){ctx.fillStyle=col;ctx.fillRect(b.x-1,b.y-24,2,24);ctx.fillRect(b.x,b.y-24,12,7)}
  ctx.restore();
@@ -130,13 +135,13 @@ function draw(t){
  if(!painter||!company||!fw||!fh)return;
  const film=screenMode!=='play',title=screenMode==='title';
  let camera=film?emakiCamera(company,filmClock,fw,fh,title):view;
- const animTime=phase==='paused'||phase==='ended'?sim.t:t;
+ const animTime=phase==='ready'&&!reduced?t:sim.t;
  painter.draw(ctx,camera,company,animTime,pixel,film?-1:selected,!reduced);
  if(film)tiltShift();
  painter.finish(ctx,fw,fh,screenMode==='watch',camera.caption);
  if(film)return;
  placeMarkers();
- for(let u of sim.units)route(u,t);
+ for(let u of sim.units)route(u,sim.t);
  fx=fx.filter(f=>t-f.start<f.life);
  for(let f of fx){
   let k=(t-f.start)/f.life,p=projected(f);

@@ -1,0 +1,228 @@
+// A retainer is visual, not an independent damage source. Every move,
+// including pursuit, separation, fleeing and message delivery, obeys the map.
+class Procession{
+ constructor(battle){
+  this.b=battle;this.t=battle.t;this.agents=[];this.units=[];this.match=0;
+  this.hits=[];this.shots=[];this.r=seeded(16351);
+  const r=this.r;
+  for(const u of battle.units){
+   const group=[],sign=u.side||1;
+   this.units.push(group);
+   let front=0,back=0,flags=0;
+   for(const [i,role] of u.troops.list.entries()){
+    const lord=role==='lord',rider=lord||role==='horse',bearer=role==='flag';
+    const ranged=role==='gun'||role==='bow';
+    const melee=!lord&&(rider||role==='spear'||role==='sword');
+    const index=melee?front++:ranged?back++:0;
+    const lane=[0,-1,1,-2,2,-3,3][index%7];
+    let depth=melee?79-33*Math.floor(index/7):-42-36*Math.floor(index/7);
+    let dy=lane*23+(r()-.5)*13;
+    if(lord){depth=0;dy=0}
+    if(bearer){depth=-89+flags*22;dy=[-9,-64,60][flags++]}
+    if(role==='drum'){depth=-82;dy=31}
+    if(role==='runner'){depth=-12;dy=i===2?-35:35}
+    if(!lord)depth+=(r()-.5)*17;
+    const pos=Terrain.snap({x:u.x-sign*depth,y:u.y+dy},true);
+    const a={u,i,key:this.agents.length,role,depth,dy,seed:r()*12,...pos,face:-sign,
+     rider,bearer,lord,ranged,melee,size:lord?1.25:.92+r()*.17,
+     variant:i===11?2:i===23?1:0,tint:u.id===10?8:(u.side===E?4:0)+(i+u.id)%4,
+     cadence:.80+r()*.39,shock:0,reaction:0,vx:0,vy:0,charge:r(),foe:null,walk:r()*10,
+     pace:0,life:1,flight:false,run:0,fall:false,stopAt:-10,turnAt:-10,bowAt:-10,
+     volley:null,variantIndex:i,signalAt:-10,dispatch:null};
+    group.push(a);this.agents.push(a);
+   }
+  }
+ }
+ matchFighters(){
+  // Pair only opposing companies in actual contact; don't duel on opposite banks.
+  const pairs=[];
+  for(const a of this.agents){
+   if(!a.melee||a.flight||a.u.side!==W)continue;
+   for(const group of this.units){
+    const v=group[0].u;
+    if(v.side!==E||!v.hp||a.u.engaged!==v.id&&v.engaged!==a.u.id)continue;
+    for(const b of group){
+     if(!b.melee||b.flight)continue;
+     const dx=a.x-b.x,dy=a.y-b.y,d=dx*dx+dy*dy*2;
+     if(d>175*175||!Terrain.clear(a,b))continue;
+     pairs.push({a,b,d:a.foe===b?d*.24:d});
+    }
+   }
+  }
+  pairs.sort((p,q)=>p.d-q.d);
+  for(const a of this.agents){a.foe=null;a.load=0}
+  for(const {a,b} of pairs)if(!a.foe&&!b.foe){
+   a.foe=b;b.foe=a;a.load++;b.load++;
+  }
+  for(const {a,b,d} of pairs){
+   if(!a.foe&&b.load<2&&d<12300){a.foe=b;b.load++}
+   if(!b.foe&&a.load<2&&d<12300){b.foe=a;a.load++}
+  }
+ }
+ dispatch(a){
+  const u=a.u;
+  if(a.signalAt!==u.signalAt){
+   a.signalAt=u.signalAt;
+   const goal=u.goal;
+   if(goal)a.dispatch={x:goal.x,y:goal.y};
+   else if(u.signal==='join')a.dispatch={x:u.x,y:u.y-85};
+   else if(u.signal==='buff'||u.signal==='guard'){
+    const allies=this.b.units.filter(v=>v!==u&&v.hp&&v.side===u.side);
+    allies.sort((p,q)=>dist(p,u)-dist(q,u));
+    const other=allies[a.i===2?0:1]||allies[0];
+    a.dispatch=other?{x:other.x,y:other.y}:null;
+   }else a.dispatch=null;
+  }
+  if(a.dispatch&&dist(a,a.dispatch)<7){a.dispatch=null;a.bowAt=this.t}
+  if(this.t-a.bowAt<.75)return a;
+  return a.dispatch;
+ }
+ volleys(a){
+  if(a.ranged){
+   const v=a.u.volleys.find(v=>v.role===a.role&&!v.cancelled);
+   if(!v)a.volley=null;
+   else if(a.volley!==v){a.volley=v;a.variantIndex++;a.fired=false}
+   if(v?.fired&&!a.fired){
+    a.fired=true;
+    const x=v.aim.x+sn(a.seed)*17,y=v.aim.y+cs(a.seed)*22;
+    this.shots.push({a,role:a.role,variant:a.variantIndex%3,start:v.launch,impact:v.impact,
+     x:a.x,y:a.y,face:a.face,end:Terrain.snap({x,y},true),event:v});
+   }
+  }
+  if(a.u.rangedHitAt===this.t&&(a.key+Math.round(this.t*10))%3===0&&!a.lord){
+   a.shock=1;a.reaction++;
+  }
+ }
+ destination(a,dt){
+  const {u,foe}=a,sign=u.side||1;
+  a.fighting=false;
+  if(a.flight){
+   a.face=sign;
+   if(a.fall)return a;
+   if(u.id===9&&!a.lord&&a.depth<0&&a.run>.45&&a.run<1.05)return a;
+   return {x:sign===1?1480:20,y:clamp(a.y+sn(a.seed)*80,56,612)};
+  }
+  if(a.role==='runner'){
+   const dest=this.dispatch(a);
+   if(dest)return dest;
+  }
+  if(foe&&!foe.flight&&u.order!=='move'&&dist(a,u)<158&&
+     (u.engaged===foe.u.id||foe.u.engaged===u.id)&&Terrain.clear(a,foe)){
+   const gap=(a.rider?23:13)+(foe.rider?23:13);
+   const dir=Math.sign(foe.x-a.x)||a.face;
+   if(Math.abs(foe.x-a.x)>7)a.face=dir;
+   const d=dist(a,foe);
+   if(d<gap+15&&u.contact){
+    a.fighting=true;
+    const before=a.charge;
+    a.charge+=dt*(.58+a.cadence*.28);
+    if(Math.floor(before-.4)!==Math.floor(a.charge-.4)&&foe.u.damage>0){
+     foe.shock=1;foe.reaction++;
+     this.hits.push({time:this.t,x:(a.x+foe.x)*.5,y:(a.y+foe.y)*.5-10,seed:a.key});
+    }
+   }
+   const beat=sn(a.charge*TAU-.95);
+   const front=(u.x+foe.u.x)/2+clamp(a.depth-48,-30,30)*dir;
+   return {x:lerp(foe.x-dir*(gap+3),front-dir*gap*.5,.26)+dir*6*beat,
+    y:lerp(foe.y,(u.y+foe.u.y)/2+a.dy,.22)};
+  }
+  const facing=u.facing;
+  let depth=a.depth,dy=a.dy;
+  if(u.contact){
+   if(a.lord)depth=-25;
+   else if(a.melee)depth=Math.min(depth*.62,49);
+   else if(a.ranged)depth-=10;
+   if(u.id===7||u.id===6)dy*=1.18;
+  }
+  const since=this.t-u.signalAt;
+  if(u.signal==='hold'&&since<1.25){
+   if(a.melee&&depth>53)return a;
+   if(!a.lord)depth+=16*sn(Math.PI*since/1.25);
+  }
+  if(u.id===2&&since<1.4&&depth<0)depth+=18*sn(Math.PI*since/1.4);
+  if(u.id===3&&a.lord&&this.t-a.turnAt<.32)return a;
+  if(u.id===4&&a.lord&&since<.62&&!u.contact)return a;
+  if(u.id===8&&!u.moving&&!u.contact&&!a.lord){depth*=.72;dy*=.76}
+  if(u.id===10&&u.signal==='join'&&!a.lord&&since<clamp((80-depth)/160,0,1))return a;
+  if(a.ranged&&a.volley&&!a.volley.cancelled&&this.t-a.volley.start<.8){
+   const target=this.b.units[a.volley.target];
+   a.face=Math.sign(target.x-a.x)||facing;
+   return a;
+  }
+  let x=u.x+depth*facing,y=u.y+dy;
+  const crossing=Terrain.crossings.find(c=>Math.abs(u.x-c.x)<c.halfWidth+82&&Math.abs(u.y-c.y)<c.halfHeight+30);
+  if(crossing){
+   // Fold into files before entering the narrows; unfold on the far bank.
+   const width=crossing.kind==='bridge'?12:21;
+   // Leave the banks spread out. Only the ranks about to step onto a deck
+   // should compress; collapsing the entire company hides its captain.
+   const blend=clamp(1-(Math.abs(x-crossing.x)-crossing.halfWidth)/38,0,1);
+   y=lerp(y,crossing.y+clamp(dy/75,-1,1)*width,blend);
+   x+=blend*clamp(depth/85,-1,1)*facing*27;
+  }
+  if(!a.lord&&!a.bearer&&!u.moving){
+   x+=sn(this.t*.52+a.seed)*6;y+=cs(this.t*.44+a.seed)*4;
+  }
+  return {x:clamp(x,20,1480),y:clamp(y,56,612)};
+ }
+ move(a,goal,dt){
+  const next=Terrain.step(a,goal,a.rider);
+  const d=dist(a,next),dx=next.x-a.x,dy=next.y-a.y;
+  const velocity=(a.role==='runner'?104:a.rider?89:61)*(a.flight?1.22:1);
+  const speed=Math.min(d/dt,d*(a.fighting?6:3.6),velocity*a.cadence*Terrain.speed(a,a.rider));
+  if(!a.fighting&&!a.flight&&!a.foe){
+   if(Math.abs(dx)>7&&speed>10)a.face=Math.sign(dx);
+   else if(!a.volley||this.t-a.volley.start>=.8)a.face=a.u.facing;
+  }
+  const push=a.shock*a.face*23;
+  const blend=1-Math.exp(-dt*14);
+  a.vx=lerp(a.vx,(d?dx*speed/d:0)-push,blend);
+  a.vy=lerp(a.vy,d?dy*speed/d:0,blend);
+  const q={x:clamp(a.x+a.vx*dt,20,1480),y:clamp(a.y+a.vy*dt,56,612)};
+  if(Terrain.clear(a,q)){a.x=q.x;a.y=q.y}
+  else{a.vx=0;a.vy=0}
+ }
+ separate(a,grid,dt){
+  const gx=Math.floor(a.x/40),gy=Math.floor(a.y/40);
+  for(let j=gy-1;j<=gy+1;j++)for(let i=gx-1;i<=gx+1;i++){
+   const list=grid.get(j*100+i);if(!list)continue;
+   for(const b of list){
+    const dx=a.x-b.x,dy=(a.y-b.y)*1.5,dd=dx*dx+dy*dy;
+    const req=(a.rider?19:10.5)+(b.rider?19:10.5);
+    if(dd>=req*req||dd<.0001)continue;
+    const q=Math.sqrt(dd),p=(req-q)/q*Math.min(.42,dt*10);
+    for(const [m,s] of [[a,1],[b,-1]]){
+     const to={x:clamp(m.x+s*dx*p,20,1480),y:clamp(m.y+s*dy*p*.67,56,612)};
+     if(Terrain.clear(m,to)){m.x=to.x;m.y=to.y}
+    }
+   }
+  }
+  const key=gy*100+gx;if(!grid.has(key))grid.set(key,[]);grid.get(key).push(a);
+ }
+ update(dt){
+  this.t=this.b.t;this.match-=dt;
+  if(this.match<=0){this.match=.32;this.matchFighters()}
+  const t=this.t,grid=new Map();
+  for(const a of this.agents){
+   if(!a.life)continue;
+   const {u,i}=a,n=this.units[u.id].length;
+   const keep=u.hp>0?Math.max(1,Math.ceil(n*Math.pow(u.hp/u.cap,.78))):0;
+   if(i>=keep&&!a.flight){
+    a.flight=true;a.foe=null;a.volley=null;a.fall=u.hp>0&&!a.rider&&!a.bearer&&a.key%3!==0;
+   }
+   if(a.flight){a.run+=dt;a.life=clamp(1-(a.run-(a.fall?3:4))*.5,0,1)}
+   a.shock=Math.max(0,a.shock-dt*2.8);
+   if(!a.flight)this.volleys(a);
+   const before=a.face,pace=a.pace;
+   const goal=this.destination(a,dt);
+   this.move(a,goal,dt);
+   if(before!==a.face)a.turnAt=t;
+   a.pace=Math.hypot(a.vx,a.vy);
+   if(pace>9&&a.pace<=9)a.stopAt=t;
+   a.walk+=dt*a.pace/(a.rider?40:25);
+   if(!a.flight)this.separate(a,grid,dt);
+  }
+  this.hits=this.hits.filter(h=>t-h.time<.48);
+  this.shots=this.shots.filter(h=>t-h.impact<.5);
+ }
+}

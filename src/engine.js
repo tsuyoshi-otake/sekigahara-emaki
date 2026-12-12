@@ -24,7 +24,10 @@ class Battle{
  constructor(side=E,difficulty=1){
   this.side=side;this.difficulty=difficulty;this.t=0;this.log=[];this.events=[];this.winner=null;this.reason='';this.pact=false;this.wave=0;
   this.units=ROSTER.map(([name,s,men,x,y,speed,power,morale],id)=>({id,name:name.replace(' ',''),side:s,cap:men,hp:men,x,y,speed,power,morale,
-   leader:id===0||id===5,order:'auto',goal:null,cool:0,buff:0,moving:false,contact:false,facing:-s||1,engaged:-1,recover:0,damage:0}));
+   leader:id===0||id===5,order:'auto',goal:null,cool:0,buff:0,moving:false,contact:false,facing:-s||1,engaged:-1,damage:0,
+   troops:Troops.company(id,men),path:[],destination:null,dx:-s||1,dy:0,via:null,joinAt:-10}));
+  this.firstCrossing=null;
+  for(const u of this.units)Volleys.create(u,0);
  }
  get me(){return this.units[general(this.side)]}
  get foe(){return this.units[general(-this.side)]}
@@ -34,12 +37,20 @@ class Battle{
   if(this.winner!==null||!u||!u.hp||u.side!==this.side)return false;
   if(type==='buff'){
    if(u.cool>0)return false;
-   u.buff=18;u.cool=58;u.morale=Math.min(100,u.morale+24);this.note(u.name+'隊を鼓舞。士気と戦力が上昇！','buff',u.id);return true;
+   u.signalAt=this.t;u.signal=type;u.buff=18;u.cool=58;u.morale=Math.min(100,u.morale+24);this.note(u.name+'隊を鼓舞。士気と戦力が上昇！','buff',u.id);return true;
   }
-  if(type==='attack'&&(!goal||goal.side!==-u.side||!goal.hp))return false;
-  if(type==='move'&&(!goal||!isFinite(goal.x)||!isFinite(goal.y)))return false;
-  u.order=type;u.goal=goal;u.moving=false;
-  if(type==='move'){goal.x=clamp(goal.x,72,MAXX-72);goal.y=clamp(goal.y,90,MAXY-55)}
+  if(type==='attack'&&(!goal||this.units[goal.id]!==goal||goal.side!==-u.side||!goal.hp))return false;
+  if(type==='move'&&(!goal||!Number.isFinite(goal.x)||!Number.isFinite(goal.y)))return false;
+  if(!['attack','move','guard','auto'].includes(type))return false;
+  u.signalAt=this.t;u.signal=type;
+  const crossing=u.order==='move'&&Terrain.crossings.find(c=>c.kind===Terrain.kind(u.goal));
+  u.via=crossing&&(type==='move'||type==='attack')?{x:crossing.x,y:crossing.y}:null;
+  u.order=type;u.goal=type==='move'?Terrain.snap(goal):goal;
+  March.cancel(u);
+  if(type==='move'||type==='attack'){
+   March.plan(u,u.via||u.goal,this.t);
+   u.afterVia=u.via?Terrain.route(u.via,u.goal,u.troops.mounted):[];
+  }
   return true;
  }
  negotiate(){
@@ -52,7 +63,7 @@ class Battle{
   this.t+=dt;
   if(this.t>=120&&this.units[10].side===0){
    let u=this.units[10],s=this.pact?this.side:this.total(E)>=this.total(W)?E:W;
-   u.side=s;u.facing=-s;this.note('小早川秀秋、'+army(s)+'に加勢！','join',10);
+   u.side=s;u.facing=-s;u.joinAt=u.signalAt=this.t;u.signal='join';this.note('小早川秀秋、'+army(s)+'に加勢！','join',10);
   }else if(this.t>=88&&this.wave===0){
    this.wave=1;if(!this.pact)this.note('小早川秀秋が動き出す。密約は正午まで。','alert',10);
   }
@@ -64,10 +75,10 @@ class Battle{
    u.damage=0;
    const foes=live.filter(v=>v.side!==u.side).sort((a,b)=>dist(a,u)-dist(b,u));
    const near=foes[0],dn=dist(u,near);
-   if(u.order==='attack'&&!u.goal.hp){u.order='auto';u.goal=null}
-   let target=null,range=72;
+   if(u.order==='attack'&&!u.goal.hp){u.order='auto';u.goal=null;u.via=null;March.cancel(u)}
+   let target=null;
    const guard=u.order==='guard'||(u.order==='auto'&&u.leader&&this.t<110);
-   if(u.order==='move'){target=u.goal;range=3}
+   if(u.order==='move'){target=u.goal}
    else if(u.order==='attack')target=u.goal;
    else if(!guard){
     let score=Infinity;
@@ -82,51 +93,49 @@ class Battle{
    }
    // In contact, an automatic formation deals with the closest immediate threat.
    if(u.order==='auto'&&dn<97&&!guard)target=near;
-   u.moving=false;
-   if(target){
-    let d=dist(u,target);
-    if(d>range){
-     let step=Math.min(d-range,dt*u.speed*(dn<98?.48:1)*(u.buff?1.18:1));
-     u.x+=step*(target.x-u.x)/d;u.y+=step*(target.y-u.y)/d;
-     u.moving=true;if(Math.abs(target.x-u.x)>8)u.facing=Math.sign(target.x-u.x);
-    }else if(u.order==='move'){
-     u.order='guard';u.goal=null;this.note(u.name+'隊、指定地に到着。守備に移行。','arrive',u.id)
-    }
+   March.step(this,u,target,dn,dt);
+   // The vanguard acknowledges the advance and the opposing line closes ranks.
+   // A player's command always takes precedence over this opening cue.
+   if(u.signalAt<0&&u.order==='auto'&&u.moving&&(u.id===1||u.id===6&&dn<174)){
+    u.signalAt=this.t;u.signal=u.id===1?'advance':'hold';
    }
-   let enemy=u.order==='attack'&&dist(u,u.goal)<100?u.goal:near;
-   let fighting=dist(u,enemy)<100;
-   if(fighting){
-    if(!u.contact&&u.side===this.side)this.note(u.name+'隊、'+enemy.name+'隊と交戦。','battle',u.id);
-    if(!u.moving)u.facing=Math.sign(enemy.x-u.x)||u.facing;
-    let mult=u.side===this.side?1:[.77,1,1.24][this.difficulty];
-    const ownGeneral=this.units[general(u.side)];
-    const boost=!u.leader&&dist(u,ownGeneral)<220?1.16:1;
-    let strength=(24+55*Math.sqrt(u.hp/6000))*u.power*(.56+u.morale*.0055)*boost*mult;
-    strength*=u.buff?1.52:1;
-    if(u.order==='move')strength*=.58;
-    if(u.order==='guard')strength*=.93;
-    losses[enemy.id]+=strength*(1+.048*Math.sin(this.t*1.6+u.id*3.4));
-    press[enemy.id]++;
-    u.engaged=enemy.id;
-   }else u.engaged=-1;
-   u.contact=fighting;
   }
+  March.separate(live,dt);
   for(let i=0;i<live.length;i++){
-   let u=live[i];
-   for(let j=i+1;j<live.length;j++){
-    let v=live[j],d=dist(u,v),limit=u.side===v.side?103:75;
-    if(d>=limit)continue;
-    let amt=(limit-d)*Math.min(.46,dt*3.4);
-    let dx=d?(v.x-u.x)/d:0,dy=d?(v.y-u.y)/d:1;
-    let a=u.order==='guard'?.07:v.order==='guard'?.93:.5;
-    u.x-=amt*dx*a;u.y-=amt*dy*a;v.x+=amt*dx*(1-a);v.y+=amt*dy*(1-a)
-   }
-   u.x=clamp(u.x,72,MAXX-72);u.y=clamp(u.y,90,MAXY-55);
+   const u=live[i];
    if(dist(u,aliveBefore[i])<.03)u.moving=false;
+   const kind=Terrain.kind(u);
+   if(!this.firstCrossing&&(kind==='bridge'||kind==='ford')){
+    this.firstCrossing={time:this.t,id:u.id,kind};
+   }
+   const foes=live.filter(v=>v.side!==u.side).sort((a,b)=>dist(a,u)-dist(b,u));
+   const reach=v=>dist(u,v)<100&&Terrain.clear(u,v);
+   const enemy=u.order==='attack'&&reach(u.goal)?u.goal:foes.find(reach);
+   const mult=u.side===this.side?1:[.77,1,1.24][this.difficulty];
+   const boost=!u.leader&&dist(u,this.units[general(u.side)])<220?1.16:1;
+   let strength=(24+55*Math.sqrt(u.hp/6000))*u.power*(.56+u.morale*.0055)*boost*mult;
+   strength*=u.buff?1.52:1;
+   if(u.order==='move')strength*=.58;
+   if(u.order==='guard')strength*=.93;
+   Volleys.advance(this,u,foes,strength,losses);
+   if(enemy){
+    if(!u.contact){
+     if(u.side===this.side)this.note(u.name+'隊、'+enemy.name+'隊と交戦。','battle',u.id);
+     if(this.t-u.signalAt>1){u.signalAt=this.t;u.signal='contact'}
+    }
+    if(!u.moving)u.facing=Math.sign(enemy.x-u.x)||u.facing;
+    const {spear,sword,horse}=u.troops.mix;
+    const mounted=kind==='plain'?1.26:kind==='bridge'||kind==='ford'||kind==='forest'?.72:1;
+    const close=spear+sword*(u.hp<u.cap*.65?1.22:1)+horse*mounted;
+    losses[enemy.id]+=dt*strength*close*(1+.048*Math.sin(this.t*1.6+u.id*3.4));
+    press[enemy.id]++;
+   }
+   u.engaged=enemy?enemy.id:-1;
+   u.contact=!!enemy;
   }
   for(let u of live){
-   let loss=losses[u.id]*dt;
-   if(u.order==='guard'||(u.order==='auto'&&u.leader&&this.t<110))loss*=.71;
+   let loss=losses[u.id];
+   if(u.order==='guard'||(u.order==='auto'&&u.leader&&this.t<110))loss*=.76-.18*u.troops.mix.spear;
    if(u.buff)loss*=.90;
    if(loss>0){
     u.damage=loss/dt;
@@ -134,7 +143,7 @@ class Battle{
     u.morale=Math.max(0,u.morale-loss/u.cap*70-Math.max(0,press[u.id]-1)*.38*dt);
    }else if(!u.contact)u.morale=Math.min(100,u.morale+dt*(u.order==='guard'?.82:.08));
    if(u.hp<1||u.morale<=0){
-    u.hp=0;u.morale=0;u.moving=false;
+    u.hp=0;u.morale=0;u.moving=false;u.volleys=[];
     this.note(army(u.side)+'・'+u.name+'隊が敗走。','rout',u.id)
    }
   }
