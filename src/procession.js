@@ -8,7 +8,7 @@ class Procession{
   this.b=battle;this.t=battle.t;this.agents=[];this.units=[];this.match=0;
   this.hits=[];this.shots=[];this.fallen=[];this.r=seeded(16351);
   this.lastMarch=battle.units.map(()=>-10);
-  this.fronts=[];this.frontIndex=new FrontIndex();this.firingRanks=new WeakMap();
+  this.files=[];this.fronts=[];this.frontIndex=new FrontIndex();this.firingRanks=new WeakMap();
   const r=this.r;
   for(const u of battle.units){
    const group=[];
@@ -24,13 +24,14 @@ class Procession{
     const {depth,dy,variant,row,file,pitch}=slot(role,i);
     const pos=this.b.terrain.placeActor({x:u.x+u.facing*depth,y:u.y+dy},rider);
     const a={u,i,key:this.agents.length,role,depth,dy,row,file,pitch,seed:r()*12,...pos,face:u.facing,
-     rider,horse,bearer,lord,ranged,melee,spacing,size:figureRatio*(lord?(horse?.72:1.04):(rider?.66:.73)+r()*.105),
+     duty:0,peel:0,closing:false,rider,horse,bearer,lord,ranged,melee,spacing,size:figureRatio*(lord?(horse?.72:1.04):(rider?.66:.73)+r()*.105),
      variant,tint:u.id===10?8:(u.side===E?4:0)+(i+u.id)%4,
      cadence:.80+r()*.39,shock:0,reaction:0,vx:0,vy:0,charge:r(),foe:null,walk:r()*10,
      travelX:0,travelY:0,pace:0,stride:0,gait:0,life:1,flight:false,run:0,fall:false,stopAt:-10,turnAt:-10,bowAt:-10,
      volley:null,variantIndex:i,signalAt:-10,dispatch:null};
     group.push(a);this.agents.push(a);
    }
+   this.files.push(lineFiles(group))
   }
   // Settle the initial spacing offscreen. A company that has not received a
   // movement order should look the same immediately before and after the bell.
@@ -64,7 +65,7 @@ class Procession{
    if(a.melee){
     // Assign a local animation partner only. The partner's position never
     // steers this soldier and cannot pull a reserve into the fighting line.
-    a.foe=a.row===0&&a.u.contact?grid.nearest(a,terrain,40,true):null;
+    a.foe=a.row===0&&!a.closing&&a.u.contact?grid.nearest(a,terrain,40,true):null;
     if(a.foe)a.foe.load++;
    }else if(a.ranged)a.threat=grid.nearest(a,terrain,80)
   }
@@ -112,9 +113,28 @@ class Procession{
   }
   return rank[start]
  }
+ // A turning column can be completely hemmed in. Represent the same combat
+ // event once from a free supporting file fighting the same opponent.
+ cover(u,v){
+  const enemy=this.b.units[v.target];
+  for(const ally of this.b.units){
+   if(ally===u||!inField(ally)||ally.side!==u.side||ally.order!=='auto'||
+      (ally.assigned!==enemy.id&&!ally.contacts.includes(enemy.id))||ally.retreating||
+      dist(u,ally)>255||dist(ally,enemy)>Volleys.range(v.role)||
+      !this.b.terrain.visible(ally,enemy))continue;
+   for(const a of this.units[ally.id]){
+    if(a.role!==v.role||a.flight||a.cover||a.volley||a.shock||
+       this.frontIndex.nearest(a,this.b.terrain,45))continue;
+    a.cover=v;
+    return new Set([a])
+   }
+  }
+  return new Set()
+ }
  volleys(a){
   if(!a.ranged)return;
-  const v=a.u.volleys.find(v=>v.role===a.role&&!v.cancelled);
+  if(a.cover&&(this.t-a.cover.start>=.8||a.u.order!=='auto'))a.cover=null;
+  const v=a.cover||a.u.volleys.find(v=>v.role===a.role&&!v.cancelled);
   let file=v&&this.firingRanks.get(v);
   if(v&&!file){
    file=firingRank(this,v,a.u);this.firingRanks.set(v,file)
@@ -219,7 +239,7 @@ class Procession{
     this.hits.push({time:this.t,x:a.x,y:a.y,seed:a.key,dustOnly:true})
    }
   }
-  if(keep)dressRanks(group);
+  if(keep)for(const file of this.files[u.id])dressFile(file);
  }
  destination(a,dt){
   const {u,foe}=a,sign=u.side||1;
@@ -237,7 +257,18 @@ class Procession{
    const dest=this.dispatch(a);
    if(dest)return dest;
   }
-  if(a.row===0&&contact&&foe&&!foe.flight&&u.order!=='move'&&
+  const facing=front.facing;
+  const axis=u.order==='move'||u.via?0:front.vertical??rankAxis(u,this.b.units[u.engaged]);
+  let depth=a.depth,dy=a.dy;
+  if(a.peel||a.closing){
+   const along=axis?(a.y-u.y)*axis*u.depth/u.width:(a.x-u.x)*facing;
+   if(a.closing&&depth-along<=Math.max(5,a.pitch*.55))a.closing=false;
+   if(a.peel){
+    if(along-depth<=4)a.peel=0;
+    else dy=clamp(dy+a.peel*Math.min(9,(along-depth)*.7),2-u.width,u.width-2);
+   }
+  }
+  if(a.row===0&&!a.closing&&contact&&foe&&!foe.flight&&exposedTo(foe,a)&&u.order!=='move'&&
      u.contacts.includes(foe.u.id)&&this.b.terrain.clear(a,foe)){
    const gap=(a.rider?17:9)+(foe.rider?17:9);
    const dir=Math.sign(foe.x-a.x)||a.face;
@@ -258,8 +289,6 @@ class Procession{
     }
    }
   }
-  const facing=front.facing;
-  let depth=a.depth,dy=a.dy;
   if(a.fighting)depth+=3*sn(a.charge*TAU-.95);
   if(contact&&a.bearer)depth=Math.min(depth,0);
   const since=this.t-u.signalAt;
@@ -271,7 +300,6 @@ class Procession{
    a.face=Math.sign(target.x-a.x)||facing;
    return a;
   }
-  const axis=u.order==='move'||u.via?0:front.vertical??rankAxis(u,this.b.units[u.engaged]);
   let x=u.x+(axis?dy*u.depth/u.width:depth*facing);
   let y=u.y+(axis?axis*depth*u.width/u.depth:dy);
   const marching=u.order==='move'||u.via;
@@ -348,14 +376,17 @@ class Procession{
    if(u.moving||u.contact)this.lastMarch[u.id]=t;
    if(u.contact)this.fronts[u.id].holdUntil=t+.35;
    this.retire(u);
+   if(u.contact&&u.hp&&u.order!=='move'&&!u.via)relieveFile(this.files[u.id],this.fronts[u.id],t,dt);
    // A flank can close on every selected file during the wind-up. If so,
    // check the remaining ranks once at release, before any actor moves.
    // The substitute uses the same event, pose clock and impact time.
    for(const v of u.volleys){
     if(!v.fired||v.cancelled||Math.abs(t-v.launch)>=dt*.5)continue;
     const file=this.firingRanks.get(v);
-    if(file&&![...file].some(a=>!a.flight&&!this.frontIndex.nearest(a,this.b.terrain,45)))
-     this.firingRanks.set(v,firingRank(this,v,u));
+    if(file&&![...file].some(a=>!a.flight&&!this.frontIndex.nearest(a,this.b.terrain,45))){
+     const relief=firingRank(this,v,u);
+     this.firingRanks.set(v,relief.size?relief:this.cover(u,v));
+    }
    }
   }
   for(const a of this.agents){
@@ -383,7 +414,7 @@ class Procession{
    const planted=a.volley&&!a.volley.cancelled&&t-a.volley.start<.8;
    // The back ranks plant their feet once in place. A newly opened
    // vacancy or a real shift of the line takes them out of this dead band.
-   const posted=a.row>0&&t<this.fronts[u.id].holdUntil&&!a.shock&&dist(a,goal)<(a.standing?5:3.5);
+   const posted=a.row>0&&!a.peel&&t<this.fronts[u.id].holdUntil&&!a.shock&&dist(a,goal)<(a.standing?5:3.5);
    a.standing=planted||(!a.flight&&!a.fighting&&!errand&&
     (posted||!a.threat&&t-this.lastMarch[u.id]>1.25&&dist(a,u)<215));
    if(a.standing){

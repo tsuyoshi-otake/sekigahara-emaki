@@ -2,11 +2,22 @@
 // The open-field AI does not pathfind every tick. Explicit marches and the
 // withdrawal keep a short-lived route, rechecking each step against live units.
 const detour=(()=>{
- function route(b,u,goal){
+ function route(b,u,goal,bounds,padding=0,exact=false){
   const field=b.terrain,boxes=[];
-  for(const v of b.units)if(v!==u&&v.hp)boxes.push({
-   x:v.x,y:v.y,rx:u.depth+v.depth+5,ry:u.width+v.width+4
-  });
+  const lo=Math.max(90,bounds?.[0]??90),hi=Math.min(MAXY-55,bounds?.[1]??MAXY-55);
+  if(exact&&(goal.x<72||goal.x>MAXX-72||goal.y<lo||goal.y>hi||
+     u.y<lo||u.y>hi||!field.passable(goal)))return null;
+  for(const v of b.units)if(v!==u&&v.hp){
+   const rx=u.depth+v.depth+5,ry=u.width+v.width+4;
+   // A company asking for a way around a blocker can already be touching
+   // it. Extra clearance must not trap that company inside its starting box.
+   const pad=padding>0?clamp(Math.max(Math.abs(v.x-u.x)-rx,Math.abs(v.y-u.y)-ry),0,padding):0;
+   if(exact){
+    if(v.y+ry+pad<lo||v.y-ry-pad>hi)continue;
+    if(Math.abs(v.x-goal.x)<rx+pad-1e-6&&Math.abs(v.y-goal.y)<ry+pad-1e-6)return null;
+   }
+   boxes.push({x:v.x,y:v.y,rx:rx+pad,ry:ry+pad});
+  }
   // Separating axes of a segment and a box: x, y, and the segment normal.
   // Bounding-box edges are legal, so a blocked column can turn in place.
   function clear(a,z){
@@ -22,12 +33,17 @@ const detour=(()=>{
   if(clear(u,goal))return [goal];
   const points=[u,goal];
   function add(x,y){
-   if(x<72||x>MAXX-72||y<90||y>MAXY-55||!field.passable({x,y}))return;
+   if(x<72||x>MAXX-72||y<lo||y>hi||!field.passable({x,y}))return;
    if(boxes.some(q=>Math.abs(x-q.x)<q.rx&&Math.abs(y-q.y)<q.ry))return;
    points.push({x,y});
   }
   for(const q of boxes){
-   for(const sx of [-1,1])for(const sy of [-1,1])add(q.x+sx*(q.rx+2),q.y+sy*(q.ry+2));
+   for(const sx of [-1,1])for(const sy of [-1,1]){
+    add(q.x+sx*(q.rx+2),q.y+sy*(q.ry+2));
+    // A column can be held exactly between two others at a shared
+    // waypoint. Preserve the legal tangent through a gap with no slack.
+    if(!exact&&(u.order==='move'||u.via))add(q.x+sx*q.rx,q.y+sy*q.ry);
+   }
    // For a destination inside another company (including an ordered
    // attack), include the nearest point on each of its four edges.
    if(Math.abs(q.x-goal.x)<q.rx&&Math.abs(q.y-goal.y)<q.ry){
@@ -61,11 +77,12 @@ const detour=(()=>{
     if(through<cost[j]&&clear(points[i],points[j])){parent[j]=i;cost[j]=through}
    }
   }
+  if(exact&&!closed[1])return null;
   const path=[];
-  for(let i=best;i;i=parent[i])path.push(points[i]);
+  for(let i=exact?1:best;i;i=parent[i])path.push(points[i]);
   return path.reverse()
  }
- return function detour(b,u,goal,dt,clip,speed){
+ function step(b,u,goal,dt,clip,speed){
   // If a friendly column has already settled over a shared waypoint,
   // honour it at the nearest open edge instead of crossing the guard.
   if(u.via&&b.units.some(v=>{
@@ -102,5 +119,9 @@ const detour=(()=>{
   if(Math.abs(x-u.x)+Math.abs(y-u.y)>.001)plan.until=Math.min(plan.until,b.t+.2);
   if(dist(u,next)<.01)plan.path.shift();
   if(dist(u,goal)<=3||!plan.path.length)u.detouring=null;
- };
+ }
+ // Automatic reinforcements need a reachable fighting position. Never
+ // return the partial route used for a moving, obstructed manual order.
+ step.route=(b,u,goal,bounds,padding=0)=>route(b,u,goal,bounds,padding,true);
+ return step
 })();

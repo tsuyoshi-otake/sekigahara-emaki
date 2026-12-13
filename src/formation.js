@@ -1,4 +1,4 @@
-// Each actor has a permanent place in the company's footprint. Ranks are
+// Each file has fixed posts inside the company footprint. Ranks are
 // counted from the fighting edge, files run along that edge.
 const figureRatio=.68;
 function companySlots(u,random){
@@ -69,7 +69,7 @@ class FrontIndex{
     if(b.u.side===a.u.side||b.flight)continue;
     // A flank exposes a side file. Face to face only the two leading
     // rows can exchange blows, even while their replacements close up.
-    if(strike&&(b.load>=2||!a.u.contacts.includes(b.u.id)||b.row>0&&b.u.engaged===a.u.id))continue;
+    if(strike&&(b.load>=2||!a.u.contacts.includes(b.u.id)||!exposedTo(b,a)))continue;
     const dx=a.x-b.x,dy=a.y-b.y;
     const d=(dx*dx+dy*dy)*(strike&&a.foe===b?.8:1);
     if(d<best&&terrain.clear(a,b)){result=b;best=d}
@@ -79,16 +79,48 @@ class FrontIndex{
  }
 }
 
-// Close holes from the front of each file. Losing someone in another file
-// never causes a lateral reshuffle. Only the new row zero can fight.
-function dressRanks(group){
- const ranks=[];
- for(const a of group){
-  if(!a.melee||a.flight)continue;
-  const row=ranks[a.file]||0;
-  a.depth=Math.min(a.u.depth-3,a.depth+(a.row-row)*a.pitch);
-  a.row=row;
-  ranks[a.file]=row+1;
+// Each file has a queue of people and a fixed sequence of posts. Losing
+// a soldier advances just that file, preserving any earlier hand-offs.
+function lineFiles(group){
+ const files=[];
+ for(const a of group)if(a.melee){
+  const file=files[a.file]??={people:[],posts:[]};
+  file.people.push(a);file.posts.push({depth:a.depth,dy:a.dy})
+ }
+ return files
+}
+function dressFile(file){
+ let n=0;
+ for(const a of file.people){
+  if(a.flight)continue;
+  if(a.row!==n){
+   a.row=n;a.depth=file.posts[n].depth;a.dy=file.posts[n].dy;
+   a.foe=null;a.fighting=false;
+   if(!n){a.closing=true;a.peel=0}
+  }
+  file.people[n++]=a
+ }
+ file.people.length=n;
+}
+// Only the enemy occupying the flank can face a side file. At the front
+// even the newly promoted soldier must first physically reach the line.
+function exposedTo(a,opponent){
+ return !a.peel&&(a.row===0?!a.closing:a.u.engaged!==opponent.u.id)
+}
+
+// Workload accrues during actual exchanges, not while the company waits.
+// Turn over a single file at a time after a complete swing. The returning
+// fighter steps aside and the queue moves up by exactly one post.
+function relieveFile(files,front,t,dt){
+ for(const file of files){
+  const {people}=file,a=people[0];
+  if(people.length<2||!a.fighting||a.shock||a.foe?.flight)continue;
+  a.duty+=dt;
+  if(t<front.nextRelief||a.duty<4+a.seed*.22||a.charge%1<.78)continue;
+  a.duty=0;
+  people.push(people.shift());dressFile(file);
+  a.peel=a.dy>0?-1:1;
+  front.nextRelief=t+.32;
  }
 }
 
@@ -104,7 +136,7 @@ function rankAxis(u,enemy){
 // Different files participate on successive beats. A disturbed rank is
 // free to move, including during the company's wind-up and recovery.
 function firingRank(scene,v,u){
- const actors=scene.units[u.id].filter(a=>a.role===v.role&&!a.flight);
+ const actors=scene.units[u.id].filter(a=>a.role===v.role&&!a.flight&&!a.cover);
  const mark=new Set();
  const index=Math.floor(v.start*7)+u.id;
  for(let i=0;i<actors.length;i++){

@@ -250,6 +250,7 @@
     const m=Motion.pose(a,s.t);
     if(a.fighting){
      assert.equal(a.row,0,'reserve left its post');
+     assert(!a.peel&&!a.closing,'attack during relief');
      assert(a.u.contacts.includes(a.foe.u.id),'attacked beyond the company contact');
     }
     if(a.struckAt===s.t)assert.equal(m.state,'attack','impact during recoil');

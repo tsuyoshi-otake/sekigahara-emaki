@@ -43,6 +43,39 @@
   assert.equal(group.filter(a=>!a.flight&&a.row===0&&a.file===first.file).length,1);
   for(let i=0;i<65;i++)step();
   assert(next.fighting,'replacement did not take up the open post');
+
+  // When there are no further losses the survivors still share duty.
+  // A relief is a change of position, not an idle animation or a swap
+  // of the figures' identities at their previous coordinates.
+  u.damage=0;
+  const live=group.filter(a=>a.melee&&!a.flight);
+  const leaders=live.filter(a=>a.row===0),seen=new Set(),returns=new Map();
+  let last=-1,walkedBack=0;
+  for(const a of live)if(a.peel)returns.set(a,{done:true});
+  for(let i=0;i<600;i++){
+   step();
+   for(const a of live){
+    assert(!a.flight);
+    if(a.fighting){
+     assert(a.row===0&&!a.peel&&!a.closing,'premature attack');
+     seen.add(a);
+    }
+    if(a.peel&&!returns.has(a)){
+     assert(b.t-last>=.3,'several files rotated together');
+     last=b.t;
+     returns.set(a,{x:a.x,y:a.y,walk:a.walk});
+    }
+    const start=returns.get(a);
+    if(start&&!start.done&&a.walk>start.walk&&dist(a,start)>18){
+     start.done=true;walkedBack++;
+    }
+   }
+  }
+  assert(seen.size>2*leaders.length,'only the original leaders fought');
+  assert(walkedBack>=leaders.length,'missing relief movement');
+  for(const file of s.files[u.id]){
+   assert(file.people.every((a,i)=>!a.flight&&a.row===i),'a loss reordered a file');
+  }
  }
  // A flank arrives during the firing animation. Only a clear substitute
  // can represent this volley, without moving its launch or impact clock.
@@ -67,6 +100,30 @@
   }
   b.t+=dt;s.update(dt);
   assert.equal(s.shots.length,visible.length,'duplicate releases');
+ }
+ // If the entire turning file is pinned, only a free friendly file on
+ // the same target may stand in. No extra event or hit is scheduled.
+ {
+  const b=new Battle(),s=new Procession(b),u=b.units[11],ally=b.units[3],enemy=b.units[6];
+  const v={role:'bow',target:enemy.id,start:0,launch:.3,impact:1.02,fired:true};
+  Object.assign(ally,{x:enemy.x+165,y:enemy.y});
+  Object.assign(u,{x:enemy.x+60,y:enemy.y+60});
+  assert.equal(s.cover(u,v).size,0);
+  ally.assigned=enemy.id;ally.order='guard';
+  assert.equal(s.cover(u,v).size,0);
+  ally.order='auto';
+  const file=s.cover(u,v);
+  assert.equal(file.size,1);
+  const [a]=file;
+  assert.equal(a.u,ally);
+  assert.equal(a.role,v.role);
+  s.firingRanks.set(v,file);
+  s.t=v.launch;s.volleys(a);s.volleys(a);
+  assert.equal(s.shots.length,1);
+  assert.equal(s.shots[0].event,v);
+  assert.equal(ally.volleys.length,0);
+  s.t=1;s.volleys(a);
+  assert.equal(a.cover,null);
  }
  console.log('Front ranks: held slots, assigned opponents, horizontal and flank relief passed');
 })();

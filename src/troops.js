@@ -119,19 +119,26 @@ const Volleys=(()=>{
   for(const role of ['bow','gun']){
    const cfg=types[role],weight=u.troops.mix[role];
    if(t<u.readyAt[role]||!weight||u.order==='move')continue;
-   const valid=e=>dist(u,e)<=cfg.range&&b.terrain.visible(u,e);
+   // A supporting reserve can see the near edge of an engaged company
+   // even when its centre is out of reach. Keep the existing visibility test.
+   const support=e=>!u.contact&&u.order==='auto'&&e.contact&&!u.retreating&&
+     (u.blockedAt!=null||u.leader);
+   const reach=e=>support(e)?Math.min(e.depth,Math.abs(e.x-u.x)):0;
+   const valid=e=>dist(u,e)<=cfg.range+reach(e)&&b.terrain.visible(u,e);
    const enemy=u.order==='attack'&&valid(u.goal)?u.goal:foes.find(valid);
    if(!enemy)continue;
    const launch=t+.30;
-   u.volleys.push({role,target:enemy.id,start:t,launch,impact:launch+cfg.flight,
-    fired:false,resolved:false,cancelled:false,power:strength*weight*cfg.cycle*(role==='gun'?1.13:.86)});
+   const extra=reach(enemy);
+   if(extra)u.maneuverName='後方から援護';
+   u.volleys.push({role,target:enemy.id,start:t,launch,extra,impact:launch+cfg.flight,
+    fired:false,resolved:false,cancelled:false,power:(extra?.55:1)*strength*weight*cfg.cycle*(role==='gun'?1.13:.86)});
    u.readyAt[role]=t+cfg.cycle;
   }
   for(const v of u.volleys){
    if(v.resolved)continue;
    const e=b.units[v.target];
    if(!v.fired&&t+1e-8>=v.launch){
-    if(!e.hp||u.order==='move'||!b.terrain.visible(u,e)||dist(u,e)>types[v.role].range+8){
+    if(!e.hp||u.order==='move'||!b.terrain.visible(u,e)||dist(u,e)>types[v.role].range+(v.extra||0)+8){
      v.cancelled=true;continue;
     }
     v.fired=true;v.aim={x:e.x,y:e.y};
@@ -146,5 +153,5 @@ const Volleys=(()=>{
    }
   }
  }
- return {create,advance};
+ return {create,advance,range:role=>types[role].range};
 })();

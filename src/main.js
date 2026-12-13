@@ -79,30 +79,44 @@ function select(id,locate=false){
  if(locate&&scale>1)centerOn(u);
  guide();refreshHUD()
 }
+// Use the same intent in the command strip, roster and pointer details.
+// Last tick's AI plan must not cover a manual order or the final result.
+function unitStatus(u,detail=false){
+ if(phase==='ended'||!inField(u))return u.outcome;
+ if(u.order==='attack')return detail&&u.goal?u.goal.name+'隊へ攻撃':'攻撃中';
+ if(u.order==='move')return '進軍中';
+ if(u.order==='guard')return u.contact?'守備・交戦中':'守備中';
+ if(u.order==='auto'&&u.maneuverName?.trim())return u.maneuverName;
+ if(u.retreating)return '後退中';
+ if(u.contact)return detail?sim.units[u.engaged].name+'隊と交戦':'交戦中';
+ if(sim.breakout&&u.id===9)return '南東へ離脱中';
+ if(sim.breakout&&u.id===1&&u.assigned===9)return '島津隊を追撃';
+ if(!u.moving)return '待機中';
+ if(u.leader&&!u.flanking)return '本陣を移動中';
+ if(detail&&u.assigned>=0)return sim.units[u.assigned].name+'隊へ'+(u.flanking?'側撃':'進軍');
+ return '進軍中'
+}
+function opponentDetail(u){
+ if(phase==='ended'||u.order!=='auto'||!inField(u))return '';
+ const v=sim.units[u.contact?u.engaged:u.assigned];
+ if(!v||!inField(v)||v.side===u.side)return '';
+ return (u.contact?'交戦相手　':'担当の敵　')+v.name+'隊　'
+}
 function refreshHUD(){
  let u=chooseUnit();
  text('time',clock(sim.t));
  text('hourName',['辰の刻','巳の刻','午の刻','未の刻','申の刻'][Math.floor((sim.t+30)/60)]);text('eastSum',fmt(sim.total(E)));text('westSum',fmt(sim.total(W)));
  text('count',fmt(u.hp));text('spirit',Math.round(u.morale)+'');
  $('hp').style.transform='scaleX('+u.hp/u.cap+')';$('morale').style.transform='scaleX('+u.morale/100+')';
- let status={auto:'委任中',attack:'攻撃',move:'進軍中',guard:'守備中'}[u.order];
- if(u.order==='attack'&&u.goal)status=u.goal.name+'隊へ攻撃';
- if(u.contact)status=sim.units[u.engaged].name+'隊と交戦';
- if(u.order==='auto'&&!u.contact){
-  if(sim.breakout&&u.id===9)status='南東へ離脱中';
-  else if(sim.breakout&&u.id===1&&u.assigned===9)status='島津隊を追撃';
-  else if(sim.t<u.departAt)status='待機中';
-  else if(u.moving&&u.leader&&!u.flanking)status='本陣を移動中';
-  else if(u.moving&&u.assigned>=0)status=sim.units[u.assigned].name+'隊へ'+(u.flanking?'側撃':'進軍')
+ let status=unitStatus(u,true);
+ if(inField(u)&&phase!=='ended'){
+  if(u.buff>0)status+='  ·  鼓舞 '+Math.ceil(u.buff)+'秒';
+  if(pointing)status='命令先を選択'
  }
- if(u.retreating)status='後退中';
- if(u.buff>0)status+='  ·  鼓舞 '+Math.ceil(u.buff)+'秒';
- if(pointing)status='命令先を選択';
  const ground=sim.terrain.kind(u);
  const title=ground==='plain'?rankShare(u.troops,u.troops.main):groundNames[ground].split('・')[0];
- if(!u.hp)status=u.outcome;
  text('order',sectorNames[u.sector]+'　'+title+'　'+status);
- $('order').title=groundNames[ground]+'　'+Troops.roles.map(r=>Troops.names[r]+' '+Math.round(u.troops.mix[r]*100)+'%').join('　');
+ $('order').title=opponentDetail(u)+groundNames[ground]+'　'+Troops.roles.map(r=>Troops.names[r]+' '+Math.round(u.troops.mix[r]*100)+'%').join('　');
  for(const b of $('orders').children){
   let k=b.dataset.action;let active=pointing?k==='move':k===u.order||k==='move'&&u.order==='attack'||k==='buff'&&u.buff>0;
   b.classList.toggle('active',active);b.setAttribute('aria-pressed',active);
@@ -141,12 +155,11 @@ function rosterMix(troops){
 function listUnits(s){
  const armyUnits=sim.units.filter(u=>u.side===s);
  function entry(u){
-  const available=u.hp>0&&!u.inactive;
-  const state=!available||phase==='ended'?u.outcome:u.retreating?'後退中':u.contact?'交戦中':u.moving?'進軍中':'待機中';
+  const available=inField(u);
   return `<button class="menuEntry roster ${faction(s)}" data-action="roster" data-id="${u.id}" ${available?'':'disabled'}>
     <span class="portrait" aria-hidden="true" style="${portrait(u.id)}"></span>
     <span>${u.name}${u.leader?'　大将':''}<br><small>${rosterMix(u.troops)}</small></span>
-    <span>${available?fmt(u.hp)+' 人<br>士気 '+Math.round(u.morale)+'　':u.endedAt?clock(u.endedAt)+'　':''}${state}</span>
+    <span>${available?fmt(u.hp)+' 人<br>士気 '+Math.round(u.morale)+'　':u.endedAt?clock(u.endedAt)+'　':''}${unitStatus(u)}</span>
    </button>`
  }
  return [...sectorNames,'南宮山'].map((name,index)=>{
@@ -166,7 +179,7 @@ function openPanel(key,portraitId=0){
  if(key==='help'){
   title='遊び方';
   html=`<h3>一　合戦に勝つには</h3><p>敵大将を敗走させるか、その部隊を壊滅させれば勝利。16時まで決着がつかなければ、残存兵力の多い軍が勝ちます。開戦前は下の陣営名から陣営・戦場・難易度を選べます。</p>
-   <h3>二　武将に命令する</h3><p>味方の兵や部隊名を選び、敵を押すと攻撃、地面を押すと移動します。開戦前や一時停止中にも指示できます。各隊は委任で始まります。上の兵力を押すと、担当戦区ごとに部隊の状態を確認できます。合戦後は「戦績」で両軍の部隊ごとの結末を見られます。</p>
+   <h3>二　武将に命令する</h3><p>味方の兵や部隊名を選び、敵を押すと攻撃、地面を押すと移動します。開戦前や一時停止中にも指示できます。各隊は委任で始まります。上の兵力を押すと、担当戦区ごとに各隊の行動と士気を確認できます。合戦後は「戦績」で両軍の部隊ごとの結末を見られます。</p>
    <p><b>進軍</b>　敵か目的地を指定。到着後は守備。<br><b>守備</b>　現在地に留まり、受ける損害を軽減。<br><b>鼓舞</b>　士気を24回復し、18秒間戦力を強化。再使用は58秒後。<br><b>委任</b>　選択した武将の判断で部隊を動かします。</p>
    <h3>三　勝機をつかむ</h3><p>委任中は北・中央・南に分かれて戦います。前列が敵を受け止め、空いたところに後列が入ります。相手が崩れた隊は隣の戦区へ回り込みます。</p>
    <p>損害が重なると士気が下がり、部隊は後退します。側面を突かれたり、近くの味方が敗走したりすると、まだ兵が残っていても隊が崩れます。士気が低い味方には「鼓舞」を使いましょう。</p>
@@ -369,7 +382,8 @@ field.addEventListener('pointermove',e=>{
    const u=sim.units[pick];
    if(u.inactive)label='南宮山　'+u.name+'隊　不参戦';
    else if(!u.side)label=u.name+'隊　'+fmt(u.hp)+'人　'+(sim.pact?'正午に自軍へ加勢':'小早川秀秋と交渉');
-   else label=(u.side===sim.side?'選択':'攻撃')+'　'+sectorNames[u.sector]+'　'+u.name+'隊　'+fmt(u.hp)+'人　士気 '+Math.round(u.morale)+'　'+rosterMix(u.troops);
+   else label=(phase==='ended'?'':u.side===sim.side?'選択　':'攻撃　')+sectorNames[u.sector]+'　'+u.name+'隊　'+
+    unitStatus(u)+'　'+opponentDetail(u)+fmt(u.hp)+'人　士気 '+Math.round(u.morale)+'　'+rosterMix(u.troops);
   }
   if(tip.textContent!==label||tip.style.display!=='block'||tip.stageWidth!==fw){
    tip.textContent=label;tip.style.display='block';tip.stageWidth=fw;

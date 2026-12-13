@@ -33,7 +33,7 @@ class Battle{
   u.signalAt=this.t;u.signal=type;
   const via=u.order==='move'&&(type==='move'||type==='attack')&&this.march.waypoint(u.goal);
   u.via=via?{x:u.goal.x,y:u.goal.y}:null;
-  u.detouring=null;u.order=type;u.goal=type==='move'?this.terrain.snap(goal):goal;
+  Maneuver.reset(u);u.detouring=null;u.order=type;u.goal=type==='move'?this.terrain.snap(goal):goal;
   this.march.cancel(u);
   if(type==='move'||type==='attack'){
    this.march.plan(u,u.via||u.goal,this.t);
@@ -110,6 +110,14 @@ class Battle{
    for(const v of units)if(inField(v)&&v.side===-u.side&&
      (defended||v.volleys.some(s=>s.target===u.id)))foes.push(v)
   }
+  // When the assigned enemy is engaged, a reserve may cover an exposed
+  // friendly file in the same sector, without leaving its own formation.
+  if(!enemy&&mark&&u.order==='auto'&&!u.retreating){
+   for(const id of u.rivals){
+    const v=units[id];
+    if(v!==mark&&inField(v)&&v.side===-u.side&&v.contact)foes.push(v)
+   }
+  }
   Volleys.advance(this,u,foes,strength,losses);
   if(!enemy)return;
   const {spear,sword,horse}=u.troops.mix;
@@ -131,9 +139,12 @@ class Battle{
   let loss=this.losses[u.id];
   if(u.order==='guard'||(u.order==='auto'&&this.t<u.departAt))loss*=.76-.18*u.troops.mix.spear;
   if(u.buff)loss*=.9;
+  // Only a limited frontage is exposed when multiple attackers converge.
+  const extra=Math.max(0,u.contacts.length-1);
+  loss/=1+.23*extra;
   u.damage=loss/dt;
   u.hp=Math.max(0,u.hp-loss);
-  const shock=this.flanks[u.id]*.32+Math.max(0,u.contacts.length-1)*.055;
+  const shock=this.flanks[u.id]*.165+extra*.04;
   u.morale=clamp(u.morale-loss/u.cap*83-dt*shock,0,100);
   const broken=u.hp<u.cap*.06;
   if(broken||u.morale<=15){

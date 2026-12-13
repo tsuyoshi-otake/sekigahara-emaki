@@ -32,8 +32,13 @@ const Front=(()=>{
   }
   return best
  }
+ function regroup(b,u){
+  return u.id===1&&!b.breakout&&b.t>25&&b.t<39&&b.units[2].hp&&b.units[7].hp
+ }
+ function reserve(b,u){
+  return !u.flanking&&(u.id===0&&b.units[2].hp||u.id===5&&b.units[6].hp&&b.units[21].hp)
+ }
  function goal(b,u,v){
-  const {t,units}=b;
   if(u.order==='move')return u.goal;
   if(u.order==='attack')return v;
   if(u.order==='guard')return null;
@@ -45,22 +50,22 @@ const Front=(()=>{
   if(!v)return null;
   if(u.retreating&&!(b.breakout&&u.id===1))return {x:u.x+u.side*45,y:u.y};
   // Both headquarters support the line from behind it until a gap opens.
-  if(u.id===0&&!u.flanking&&units[2].hp)return {x:960,y:252};
-  if(u.id===5&&!u.flanking&&units[6].hp&&units[21].hp)return {x:339,y:123};
+  if(reserve(b,u))return u.id===0?{x:960,y:252}:{x:339,y:123};
   if(u.id===1&&b.breakout)return v;
   // After the first rush, Ii yields the centre to Fukushima and reforms
   // behind the same line. Remain available to cover a rout or give chase.
-  if(u.id===1&&t>25&&units[2].hp&&units[7].hp)return {x:1093,y:378};
+  if(regroup(b,u))return {x:955,y:342};
   if(u.flanking||matsuo.includes(u.id))return v;
-  // Stack relief companies behind the assigned file rather than aiming
-  // them all at the centroid of a large opposing formation.
+  // Dress the first line during the approach, leaving passages for relief.
   const offset=v.width+u.width-12;
-  return {x:v.x,y:clamp(u.lane,v.y-offset,v.y+offset)}
+  const y=fileLines[u.id]??clamp(u.lane,v.y-offset,v.y+offset);
+  const x=fileLines[u.id]&&Math.abs(u.y-y)>1?u.x+clamp(v.x-u.x,-13,13):v.x;
+  return {x,y}
  }
  function clip(b,u,x,y){
   let px=clamp(x,72,MAXX-72),py=clamp(y,90,MAXY-55);
   if(u.order==='auto'&&!u.flanking&&!(b.breakout&&(u.id===1||u.id===9))){
-   py=clamp(py,[90,230,450][u.sector],[229,449,595][u.sector])
+   const bounds=Maneuver.limits[u.sector];py=clamp(py,bounds[0],bounds[1])
   }
   for(const v of b.units){
    if(u===v||!v.hp)continue;
@@ -74,13 +79,24 @@ const Front=(()=>{
  }
  function march(b,u,v,dt){
   const oldX=u.x,oldY=u.y;
-  const target=goal(b,u,v);
+  let target=goal(b,u,v);
   const manual=u.order==='move'||u.order==='attack';
   const escape=u.id===9&&b.breakout&&u.order==='auto';
   const onLine=u.contact&&u.contacts.some(i=>b.units[i].hp);
-  const reform=u.id===1&&!b.breakout&&b.t>25&&b.units[2].hp&&b.units[7].hp;
+  const reform=regroup(b,u);
   const chase=u.id===1&&b.breakout&&v===b.units[9]&&u.order==='auto';
   const bypass=manual||escape||chase;
+  const eligible=!bypass&&!onLine&&!reform&&v&&u.order==='auto'&&!u.retreating&&!reserve(b,u);
+  u.maneuverName='';
+  if(eligible)target=Maneuver.next(b,u,v,target);
+  else{
+   if(u.approach||u.blockedAt!=null)Maneuver.reset(u);
+   if(escape)u.maneuverName='退き口';
+   else if(chase)u.maneuverName='追撃';
+   else if(u.retreating)u.maneuverName='後退';
+   else if(reform)u.maneuverName='隊列を再編';
+   else if(v&&reserve(b,u)&&!onLine)u.maneuverName=u.moving?'本陣を前進':'後詰め'
+  }
   const speed=(escape?46:chase?35:u.retreating&&!manual?6:u.speed)*
     b.terrain.speed(u,u.troops.mounted)*(u.buff?1.18:1)*(u.slowUntil>b.t?.76:1)*(u.restUntil>b.t?.82:1);
   let blocked=false;
@@ -123,11 +139,16 @@ const Front=(()=>{
    if(remaining>.001)detour(b,u,u.via||target,remaining,clip,speed);
   }
   const dx=u.x-oldX,dy=u.y-oldY,d=Math.hypot(dx,dy);
+  if(eligible)Maneuver.record(b,u,blocked&&d<dt*speed*.25);
   u.moving=d>.003;
   if(u.moving){
    u.dx=dx/d;u.dy=dy/d;
    if(!u.retreating&&Math.abs(u.dx)>.15)u.facing=Math.sign(dx)
   }
+ }
+ function passingCorner(u,v){
+  const p=u.approach;
+  return p?.side&&p.target===v.id&&dist(u,p.end)>12&&u.blockedAt==null
  }
  function contacts(b,live){
   for(const u of live)u.contacts.length=0;
@@ -141,6 +162,9 @@ const Front=(()=>{
     if(u.order==='auto'&&v.order==='auto'&&!u.flanking&&!v.flanking&&
        u.assigned!==v.id&&v.assigned!==u.id&&
        !u.rivals.includes(v.id)&&!v.rivals.includes(u.id))continue;
+    // Passing the corner is not arrival at a reserved side post. A blocked
+    // march still engages immediately, with collision checks on every step.
+    if(passingCorner(u,v)||passingCorner(v,u))continue;
     u.contacts.push(v.id);v.contacts.push(u.id)
    }
   }
@@ -151,12 +175,20 @@ const Front=(()=>{
     if(!b.firstContact)b.firstContact={time:b.t,id:ids.includes(14)?14:u.id};
     if(b.t-u.signalAt>1){u.signalAt=b.t;u.signal='contact'}
     if(u.side===b.side&&!(b.t-u.lastNotice<12)){
-     b.note(u.name+'隊、'+b.units[ids[0]].name+'隊と交戦。','battle',u.id);
+     const other=b.units[ids.includes(u.assigned)?u.assigned:ids[0]];
+     const description=gapY(u,other)>0&&u.approach?.target===other.id?'隊の側面へ回り込む。':'隊と交戦。';
+     b.note(u.name+'隊、'+other.name+description,'battle',u.id);
      u.lastNotice=b.t
     }
    }
    u.engaged=ids.includes(u.assigned)?u.assigned:ids.includes(u.engaged)?u.engaged:ids[0]??-1;
    u.contact=ids.length>0;
+   if(!u.contact&&u.volleys.some(e=>e.extra&&!e.cancelled)&&u.order==='auto'&&!u.moving)
+    u.maneuverName='後方から援護';
+   if(u.contact&&u.order==='auto'&&!u.retreating&&!regroup(b,u)&&u.id!==9){
+    const v=b.units[u.engaged];
+    u.maneuverName=gapY(u,v)>0?'側面で交戦':'前列で交戦'
+   }
    if(u.contact&&!u.moving)u.facing=Math.sign(b.units[u.engaged].x-u.x)||u.facing
   }
  }
