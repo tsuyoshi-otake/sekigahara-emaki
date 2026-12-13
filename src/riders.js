@@ -88,7 +88,7 @@ const riderInk=(()=>{
  function pose(anim,id){
   const {state,variant:v,frame,frames}=anim;
   // A command follows the event frame while the mount follows the ground.
-  const t=anim.gait?anim.foot/8:frame/frames,cycle=2*PI*t,q=frame/Math.max(frames-1,1);
+  const t=anim.gait?anim.foot/(anim.footFrames||8):frame/frames,cycle=2*PI*t,q=frame/Math.max(frames-1,1);
   const rise=q===1?0:sin(PI*q),breathe=.5-.5*cos(cycle),beat=sin(cycle);
   const attack=state==='attack',idle=state==='idle',react=state==='react';
   const signal=state==='signal'&&id>=0?rise:0,fall=state==='fall'?q:0;
@@ -105,54 +105,68 @@ const riderInk=(()=>{
   const wind=idle?.09+.065*beat:(gallop?1:walk?.48:.12)+.15*beat;
   const look=(idle&&v===4?.13+.87*breathe:turn)+(state==='retreat'?1:0)+(id===2||id===9?signal:0);
   const pitch=idle?0:-.29*rear+.11*(stop?rise:charge)+.035*beat*(gallop?1:.25);
-  const lift=idle?0:gallop?2.1*breathe:walk?.55*sin(2*cycle):.36*beat;
+  const lift=idle?0:gallop?1.12*(1+cos(cycle+.36)):walk?.52*sin(2*cycle):.36*beat;
   const lean=.06+wind*.3+.91*fall+.43*charge-.15*look-.21*turn-.39*rear+(react&&v===2?-.14-.69*rise:0)
    +(stop?-.45*rise:0)+(state==='brace'?.33*breathe:0)+(state==='retreat'?-.44:0)
    +signal*([-.22,.68,-.19,.14,-.34,.29,-.11,.17,.28,-.22,-.14][id]||0);
   return {v,t,q,cycle,beat,breathe,rise,id,attack,signal,fall,stop,rear,charge,turn,
    gallop,walk,ears,breath,sway,wind,look,pitch,lift,lean,swish:idle&&v===2,
-   stride:gallop?10:walk?6:0,rally:state==='rally'?rise:0};
+   stride:gallop||walk,rally:state==='rally'?rise:0};
  }
 
- // Plant each hoof during stance. During swing the fore knee folds forward,
- // the hind hock folds back, and the pastern follows the arc of the foot.
- function leg(c,m,f,front,near){
-  const localX=front?11:-11,localY=front?2:1;
-  const x=localX*cos(m.pitch)-localY*sin(m.pitch),y=localX*sin(m.pitch)+localY*cos(m.pitch);
-  const phase=(m.t+(front?.51:0)+(near?0:m.gallop?.15:.26))%1;
-  const stance=m.gallop?.36:.63,plant=phase<stance;
-  const swing=plant||!m.stride?0:(phase-stance)/(1-stance),k=sin(PI*swing);
-  const da=plant?1-2*phase/stance:-cos(PI*swing);
-  const heel=front?1:-1;
-  const hock=front?m.rear*(near?1:.8):0;
-  // Stagger the four stationary feet. Different mounts bear more weight on
-  // opposite diagonals. Keep the offsets fixed throughout all idle clips.
-  const spread=m.stride?1.35:front?2.5:3.1;
-  const footX=localX+(near?-spread:spread)*m.stance+m.stride*da+heel*(m.stop?4*m.rise:1)
-    +hock*(near?7:2)+m.fall*heel*6;
-  const footY=21.2-(near?0:.7)+m.lift+4*m.rear-11*m.fall-k*(m.gallop?8:m.walk?5:3)
-   -hock*15;
-  const col=near?f[0]:f[1], light=near?f[2]:f[0];
-  // Lower limb bends at the carpus or hock. A second bend defines the stifle.
-  const dx=footX-x,dy=footY-y;
-  const bend=Math.sqrt(Math.max(0,22*22-dx*dx-dy*dy));
-  const fold=(front?.06:.83)+bend*(front?.031:.134)+k*4.4+hock*5+m.fall*4;
-  const midX=x+dx*.55+heel*fold,midY=y+dy*.55;
-  const rootX=front?x+dx*.26+.35:x+dx*.22+1.55;
-  const rootY=y+Math.min(dy*.35,5.7);
-  // Taper the cannon toward the fetlock and let the pastern tilt to the toe.
-  const ankle=footX-.9+k*.9;
-  stroke(c,col,1.42,rootX,rootY,midX,midY,ankle,footY-1.3,footX,footY+.8);
-  stroke(c,col,front?4.1:4.86,x,y,rootX,rootY);
-  brush(c,col,[rootX-2,rootY-1,rootX-2,rootY+2,midX-1.25,midY-1,midX-1,midY,
-   midX-.1,midY+1,midX+1,midY+1,midX+1,midY,
-   midX+1,midY-2,rootX+2,rootY+1,rootX+2,rootY-1],null);
-  brush(c,null,[rootX+1,rootY,midX+1,midY-1,midX+.4,midY+1,ankle+.42,footY-1],light,.32);
-  oval(c,col,midX,midY,1.1,1.21);oval(c,col,ankle,footY-1.22,1,.8);
-  c.save();c.translate(footX,footY);c.rotate(.7*k-.36*hock);
-  line(c,light,1.29,-.61,-.69,.21,.81);
-  poly(c,K,-.7,.6,1.22,.33,2.65,2.4,-.92,2.4);line(c,'#a78f71',.34,.2,.8,1.3,.7,1.8,1.8);
+ // The upper leg is broad at the chest or haunch. A narrower cannon
+ // leads from the carpus (or the hock) to the fetlock and sloping pastern.
+ function lowerLeg(c,f,near,front,kx,ky,fx,fy,tx,ty,tilt,side,planted){
+  const col=near?f[0]:f[1],light=near?f[2]:f[0];
+  const dx=fx-kx,dy=fy-ky,len=Math.hypot(dx,dy)||1;
+  const nx=dy/len,ny=-dx/len;
+  const waist=front?.69:.76;
+  const mx=kx+dx*.44,my=ky+dy*.44;
+  if(planted)oval(c,'#36221660',tx+.42*side,ty-.05,2.14,.43);
+  brush(c,col,[kx-nx,ky-ny,
+   mx-.47*nx,my-.47*ny,fx-waist*nx,fy-waist*ny,fx-.9*nx,fy-.9*ny,
+   fx-.45*nx,fy+1.04,fx+.54*nx,fy+.94,fx+.92*nx,fy+.92*ny,
+   fx+.39*nx,fy+.39*ny,mx+waist*nx,my+waist*ny,kx+1.09*nx,ky+1.09*ny,
+   kx+nx,ky-1,kx-nx,ky-1,kx-nx,ky],K,.26);
+  oval(c,col,kx,ky,1.04,1.16);
+  line(c,light,.33,kx+.48*nx,ky+.48*ny,mx+.37*nx,my+.37*ny,fx+.46*nx,fy+.46*ny);
+  stroke(c,col,1.22,fx,fy,tx-.24*side,ty-1.45,tx,ty-.98);
+  oval(c,col,fx,fy,.9,.8);
+  // Round the heel, give the hoof a sloping wall and a flat bearing edge.
+  c.save();c.translate(tx,ty);c.rotate(tilt);
+  c.transform(1,0,.34*side,1,0,0);
+  brush(c,'#3a302c',[-1.28,-.03,-1.23,-.7,-1,-1.64,-.55,-1.75,
+   .1,-1.94,.68,-1.73,.97,-1.35,1.25,-.97,1.6,-.28,1.53,-.08,
+   1.06,.06,-.72,.07,-1.28,-.03],K,.22);
+  line(c,'#b19a78',.31,-.64,-1.51,.2,-1.56,.79,-1.18);
+  line(c,'#1c1a1a',.27,-1.19,-.06,1.4,-.06);
   c.restore()
+ }
+ function leg(c,m,f,front,near){
+  const sign=front?1:-1,socket=front?11:-11,root=front?2:1;
+  const x=socket*cos(m.pitch)-root*sin(m.pitch),y=socket*sin(m.pitch)+root*cos(m.pitch);
+  const {reach,lift}=HorseGait.hoof(m,front,near);
+  const rear=front?m.rear*(near?1:.8):0;
+  const spread=m.stride?.76:front?2.18:2.74;
+  const tx=socket+sign+reach+(near?-spread:spread)*m.stance+
+   sign*(m.stop?2.5*m.rise:0)+rear*(near?7:2)+m.fall*sign*6;
+  const ty=23.55-(near?0:.9)+m.lift+4*m.rear-11*m.fall-
+   lift*(m.gallop?7.9:4.85)-rear*15;
+  const fx=tx-1.18+.85*lift,fy=ty-3.12;
+  const dx=fx-x,dy=fy-y;
+  // The foreleg folds forward. The hind leg has two opposing bends:
+  // a forward stifle just below the flank and a hock behind it.
+  const fold=lift*(m.gallop?4.25:3.21)+rear*4.6+3*m.fall;
+  const kx=x+dx*.55+sign*((front?.55:1.92)+fold),ky=y+dy*(front?.56:.59);
+  const sx=x+dx*.25+(front?.32:2.52+lift),sy=y+dy*.29;
+  const col=near?f[0]:f[1],light=near?f[2]:f[0];
+  const r=front?2.55:3.44;
+  brush(c,col,[x-r,y,x-r,sy,sx-2.58,sy+.23,kx-1.02,ky,
+   kx-1,ky+1.12,kx+.87,ky+1.18,kx+1.05,ky,
+   sx+2.38,sy-.41,x+r,sy,x+r,y,
+   x+r, y-1.8,x-r,y-1.8,x-r,y],K,.29);
+  brush(c,null,[sx+1.42,sy,sx+1.21,sy+1,kx+.88,ky-1.4,kx+.5,ky-.58],light,.43);
+  lowerLeg(c,f,near,front,kx,ky,fx,fy,tx,ty,.62*lift-.36*rear,1,!lift&&!rear&&!m.fall);
  }
  function tail(c,m,f){
   const y=(m.swish?8*m.beat-1:1.2*m.beat)+11-11*m.wind-2*m.fall;
@@ -482,17 +496,20 @@ const riderInk=(()=>{
    disc(c,px,py,.76,gold);oval(c,pale,px-.2,py-.25,.29,.25)
   }
  }
- function outfit(a,state){
-  const {u}=a,hero=a.lord||a.role==='lord';
+ function inCamp(a,state){
+  const {u}=a;
   // A captain may still be catching up after the unit stops. Once settled,
   // keep the camp seat through both the signal and the rally that follows it.
-  const home=hero&&(u.id===0||u.id===5)&&!u.moving&&!u.contact&&!a.flight&&a.standing!==false&&
+  return (a.lord||a.role==='lord')&&(u.id===0||u.id===5)&&!u.moving&&!u.contact&&!a.flight&&a.standing!==false&&
    (state==='idle'||state==='signal'||state==='rally'||state==='brace'||state==='stop')&&
    Math.abs(u.y-330)<45&&Math.abs(u.x-(u.id===0?1320:180))<75;
+ }
+ function outfit(a,state){
+  const {u}=a,hero=a.lord||a.role==='lord',home=inCamp(a,state);
   const kit=u.id,id=hero?u.id:(a.i%2||kit===1?-1:-2);
   const h=hero&&kit===10?scarlet:houses[kit],coat=hero?h[3]:((a.i||0)+kit*3)%coats.length;
   return {home,hero,kit,id,h,coat,f:coats[coat]}
  }
  return {K,ivory,pale,gold,red,iron,silver,skin,shade,brush,stroke,disc,wash,braid,
-  knot,sleeve,fist,pose,portrait,fan,crest,breast,badge,outfit,rider,leg,horse}
+  knot,sleeve,fist,pose,portrait,fan,crest,breast,badge,inCamp,outfit,rider,leg,lowerLeg,horse}
 })();

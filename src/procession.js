@@ -1,6 +1,7 @@
 // A retainer is visual, not an independent damage source. Every move,
 // including pursuit, separation, fleeing and message delivery, obeys the map.
 // A one-cell border lets the same nine-cell query work at the map edges.
+const depthScale=fraction=>clamp(.81+fraction*.32,.79,1.2);
 const crowdCell=52,crowdRow=Math.ceil(MAXX/crowdCell)+2;
 class Procession{
  constructor(battle){
@@ -15,6 +16,7 @@ class Procession{
    let front=0,back=0,flags=0;
    for(const [i,role] of u.troops.list.entries()){
     const lord=role==='lord',rider=lord||role==='horse',bearer=role==='flag';
+    const horse=role==='horse'||lord&&u.id!==8; // Yoshitsugu travels in a litter.
     const ranged=role==='gun'||role==='bow';
     const melee=!lord&&(rider||role==='spear'||role==='sword');
     const index=melee?front++:ranged?back++:0;
@@ -28,7 +30,7 @@ class Procession{
     if(!lord)depth+=(r()-.5)*27;
     const pos=Terrain.placeActor({x:u.x+u.facing*depth,y:u.y+dy},rider);
     const a={u,i,key:this.agents.length,role,depth,dy,seed:r()*12,...pos,face:u.facing,
-     rider,bearer,lord,ranged,melee,size:lord?1.04:(rider?.66:.73)+r()*.105,
+     rider,horse,bearer,lord,ranged,melee,size:lord?(horse?.72:1.04):(rider?.66:.73)+r()*.105,
      variant:i===11?2:i===23?1:0,tint:u.id===10?8:(u.side===E?4:0)+(i+u.id)%4,
      cadence:.80+r()*.39,shock:0,reaction:0,vx:0,vy:0,charge:r(),foe:null,walk:r()*10,
      travelX:0,travelY:0,pace:0,stride:0,gait:0,life:1,flight:false,run:0,fall:false,stopAt:-10,turnAt:-10,bowAt:-10,
@@ -297,7 +299,7 @@ class Procession{
   // leave space for the outer hooves without blocking a bridge or ford.
   if(a.rider&&this.fronts[a.u.id].engaged>=0&&a.u.order!=='move'&&!a.u.via&&!a.flight){
    for(const sign of [-1,1]){
-    const reach=sign*(a.lord?16:12);
+    const reach=sign*(a.horse?12:16);
     if(Terrain.kind({x:q.x+reach,y:q.y})!=='river')continue;
     q.x=Terrain.kind({x:a.x+reach,y:q.y})==='river'?a.x-sign*dt*32:a.x;
     break;
@@ -403,7 +405,12 @@ class Procession{
    }
    if(a.prevFace!==a.face&&t-a.turnAt>.3)a.turnAt=t;
    if(gait&&!a.gait)a.stopAt=t;
-   if(a.gait)a.walk+=d/(a.rider?40:25);
+   if(a.gait){
+    // Ground scale in the default landscape view. Never advance gait
+    // from a camera transform, which may change while the game is paused.
+    const length=a.horse?HorseGait.cycle(a.gait===2,a.size*depthScale(.123+.823*a.y/MAXY)):a.rider?40:25;
+    a.walk+=d/length;
+   }
   }
   this.hits=this.hits.filter(h=>t-h.time<.48);
   this.shots=this.shots.filter(h=>t-h.impact<.5);

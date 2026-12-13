@@ -106,6 +106,16 @@ for(const pixel of [true,false]){
   }
   assert.equal(planted.size,1,'idle hooves '+directionName[dir]);
  }
+ // The horse's legs should have a distinct silhouette for each cel.
+ // Rendering all 16 phases also exercises the gold crop rectangles.
+ for(const state of ['walk','run'])for(const dir of [0,1,2,3,4]){
+  const steps=new Set();
+  for(let frame=0;frame<HorseGait.frames;frame++){
+   render(scene.units[1][0],{state,frame,variant:0,frames:HorseGait.frames},dir);
+   steps.add(createHash('sha256').update(c.getImageData(50,121,124,38).data).digest('hex'));
+  }
+  assert.equal(steps.size,HorseGait.frames,state+' hoof frames '+directionName[dir]);
+ }
  // Hold the command or attack at one frame. The lower legs must still
  // change on a cache hit for the same upper body in every projection.
  for(const actor of [scene.units[1][0],scene.units[8][0],cast.find(a=>a.bearer),cast.find(a=>a.role==='spear')]){

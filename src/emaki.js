@@ -216,6 +216,12 @@ function displayPosition(a,alpha){
  if(alpha===1||a.prevX===undefined)return a;
  return {x:lerp(a.prevX,a.x,alpha),y:lerp(a.prevY,a.y,alpha)}
 }
+// Keep a seated commander at the original camp scale. A mounted commander
+// uses the same ground perspective as the cavalry in his company.
+function figureScale(v,a,p,t){
+ const seated=a.lord&&(a.u.id===0||a.u.id===5)&&riderInk.inCamp(a,Motion.pose(a,t).state);
+ return v.unit*(seated?1.04:a.size)*depthScale((p.y-v.oy)/v.ph)
+}
 class Panorama{
  constructor(kit){this.bearings=new WeakMap();this.art=kit;this.layers=new Layers(kit);this.retainers=[];this.press=[];this.hitboxes=[];
   const r=seeded(91916);
@@ -255,16 +261,17 @@ class Panorama{
   }
   for(let a of s.agents){
    if(!a.life)continue;
-   let p=point(displayPosition(a,alpha)),k=unit*a.size*clamp(.81+(p.y-oy)/ph*.32,.79,1.2);
+   let p=point(displayPosition(a,alpha)),k=figureScale(v,a,p,s.t);
    if(!visible(p,110*k))continue;
    deck.push({p,k,a});
    if((a.stride>14||a.fighting)&&!a.fall&&(a.key%3===1||a.rider))trails.push({p,k,a})
   }
   if(select>=0){
    let a=s.units[select][0],p=point(displayPosition(a,alpha));
-   c.save();c.translate(p.x,p.y);c.scale(unit,unit);
-   oval(c,'rgba(238,220,170,.34)',0,1,48,14);
-   c.beginPath();c.ellipse(0,1,47,13,0,0,TAU);c.strokeStyle='#503416';c.lineWidth=3;c.stroke();c.strokeStyle='#f4e7c8';c.lineWidth=1.6;c.stroke();
+   const k=figureScale(v,a,p,s.t);
+   c.save();c.translate(p.x,p.y);c.scale(k,k);
+   oval(c,'rgba(238,220,170,.34)',0,1,39,11);
+   c.beginPath();c.ellipse(0,1,38,10,0,0,TAU);c.strokeStyle='#503416';c.lineWidth=3;c.stroke();c.strokeStyle='#f4e7c8';c.lineWidth=1.6;c.stroke();
    c.restore()
   }
   for(let {p,k,a} of trails){
@@ -292,6 +299,7 @@ class Panorama{
     const rider=role==='horse',frames=rider?6:4;
     const anim={state:'idle',variant:flag?0:Math.floor(seed)%3,frames,frame:Math.floor(t*2+seed)%frames};
     const draw=rider?drawRider:drawInfantry;
+    if(rider)drawMountShadow(c,2);
     draw(c,art,{role,u:guard,i:Math.floor(seed)},anim,pixel);
     c.restore();continue
    }
@@ -299,11 +307,12 @@ class Panorama{
    if(!a.flight)this.hitboxes.push([a.u.id,p.x,p.y,k,a.rider?27:10,a.bearer?74:a.rider?47:24]);
    c.save();c.translate(p.x,p.y);c.scale(k*face,k);
    if(a.life!==1)c.globalAlpha=a.life;
-   if(!a.fall){
+   const anim=Motion.pose(a,s.t||t);
+   if(a.horse&&!riderInk.inCamp(a,anim.state))drawMountShadow(c,dir);
+   else if(!a.fall){
     const w=a.rider?21:8;
     poly(c,'#49372726',-w-3,-.8,-w*.6,-2,w*.7,-1,w+2,.3,w*.4,1.8,0,1,-w,2)
    }
-   const anim=Motion.pose(a,s.t||t);
    if(a.bearer){
     const cloth=art.banner(u.id,Math.floor(tm*5+a.seed)%10,a.variant,pixel,face<0);
     const lift=anim.state==='signal'?(u.id===5?9:4)*sn(anim.frame*Math.PI/8):0;
@@ -359,7 +368,7 @@ class Panorama{
 
 function drawVolleys(c,v,s,animated,art,tm){
  for(const shot of s.shots){
-  const origin=v.point(shot),dest=v.point(shot.end),k=v.unit*shot.a.size*clamp(.81+(origin.y-v.oy)/v.ph*.32,.79,1.2);
+  const origin=v.point(shot),dest=v.point(shot.end),k=v.unit*shot.a.size*depthScale((origin.y-v.oy)/v.ph);
   const dir=screenBearing(v,shot.end.x-shot.x,shot.end.y-shot.y),face=directionFace(dir);
   const tip=effectOrigin(shot.role,shot.variant,dir);
   const x=origin.x+tip.x*face*k,y=origin.y+tip.y*k;

@@ -37,8 +37,10 @@ const SpriteGallery=(()=>{
  const signals={lord:'号令',flag:'旗を掲げる',runner:'一礼',drum:'太鼓を打つ'};
  const moves={walk:'歩く',run:'駆ける',stop:'止まる',turn:'振り向く',brace:'構える',retreat:'退く',fall:'倒れる',rally:'再集合'};
  const panes={idle:'待機',attack:'攻撃',react:'反応',signal:'所作',move:'進退'};
- function clipsFor(role,pane){
-  if(pane==='move')return Object.entries(moves).map(([state,label])=>({state,label,variant:0,frames:8}));
+ function clipsFor(role,pane,mounted){
+  if(pane==='move')return Object.entries(moves).map(([state,label])=>({
+   state,label,variant:0,frames:mounted&&(state==='walk'||state==='run')?HorseGait.frames:8
+  }));
   if(pane==='signal')return [
    {state:'signal',label:signals[role],variant:0,frames:8},
    {state:'idle',label:'待機',variant:0,frames:role==='lord'?6:4}
@@ -161,7 +163,8 @@ const SpriteGallery=(()=>{
   const face=directionFace(dir);
   c.translate(440,414);
   c.scale(scale*face,scale);
-  oval(c,'#58391545',0,.7,rider?26:11,rider?3:1.7);
+  if(a.horse&&!riderInk.inCamp(a,m.state))drawMountShadow(c,dir);
+  else oval(c,'#58391545',0,.7,rider?26:11,rider?3:1.7);
   if(role==='flag'){
    const lift=m.state==='signal'?Math.sin(Math.PI*m.frame/m.frames):0;
    const dip=m.state==='fall'?.92*m.frame/(m.frames-1):0;
@@ -219,7 +222,8 @@ const SpriteGallery=(()=>{
   function tick(now){
    raf=0;
    if(!playing||!root.isConnected||!dlg.open)return;
-   const delay=current.state==='idle'?300:current.state==='attack'?110:155;
+   const delay=current.state==='idle'?300:current.state==='attack'?110:
+    current.frames===HorseGait.frames?(current.state==='walk'?78:61):155;
    if(now-last>=delay){
     current.frame=(current.frame+1)%current.frames;
     last=now;render()
@@ -247,7 +251,7 @@ const SpriteGallery=(()=>{
    pane=name;
    actor.u.moving=pane==='move';
    for(const btn of root.querySelectorAll('[data-pane]'))btn.setAttribute('aria-pressed',btn.dataset.pane===name);
-   clips=clipsFor(actor.role,name);
+   clips=clipsFor(actor.role,name,actor.horse);
    const list=find('.sg-clips');
    list.classList.toggle('sg-move',name==='move');
    list.innerHTML=clips.map((m,i)=>`<button data-clip="${i}">${m.label}<small>${m.frames}コマ</small></button>`).join('');
@@ -258,7 +262,7 @@ const SpriteGallery=(()=>{
    const [role,,id]=entries[+person.value],lord=role==='lord';
    // Use a fresh unit at home so a camp pose is available even after a rout.
    const u={id,x:ROSTER[id][3],y:ROSTER[id][4]};
-   actor={role,lord,u,i:lord?0:3,rider:lord||role==='horse'};
+   actor={role,lord,u,i:lord?0:3,rider:lord||role==='horse',horse:role==='horse'||lord&&id!==8};
    portraitEl.hidden=!lord;
    if(lord){portraitEl.style.cssText=portrait(id);portraitEl.dataset.id=id}
    showInsignia();

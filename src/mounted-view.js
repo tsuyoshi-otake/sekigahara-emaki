@@ -1,8 +1,22 @@
+// A foreshortened shadow joins the small contact marks painted with the
+// hooves. The caller mirrors the profile with the rest of the figure.
+function drawMountShadow(c,dir){
+ const angle=Math.min(dir,8-dir),end=angle===2?0:angle===0||angle===1?-1:1;
+ const across=angle===2?1:angle%2?.707:0;
+ const width=9+12*across,height=4.6-2.34*across;
+ c.save();
+ c.translate(-.7,-.79);
+ c.rotate(end*across*.29);
+ oval(c,'#563e2615',0,0,width+1.7,height+.44);
+ oval(c,'#412c1b20',0,0,width*.93,height*.79);
+ oval(c,'#3e2a1a16',0,0,width*.73,height*.49);
+ c.restore()
+}
 // Assemble side, oblique, rear and front views from the same rider poses.
 // The caller mirrors the assembled cel for the left-facing views.
 const {drawRider,drawMountedView}=(()=>{
  const {K,ivory,pale,gold,red,iron,silver,skin,shade,brush,stroke,disc,wash,braid,
-  knot,sleeve,fist,pose,portrait,fan,crest,breast,badge,outfit,rider,leg,horse}=riderInk;
+  knot,sleeve,fist,pose,portrait,fan,crest,breast,badge,outfit,rider,leg,lowerLeg,horse}=riderInk;
  const {sin,cos,PI}=Math;
  function litter(c,m,h){
   const motion=m.walk||m.gallop,step=motion?m.beat:0;
@@ -83,28 +97,24 @@ const {drawRider,drawMountedView}=(()=>{
  // its flanks independently so all four feet keep distinct ground points.
  function hoof(c,m,f,front,flank){
   const {diag,depth}=m,sign=front?1:-1,forward=12*sign;
-  const phase=(m.t+(front?.51:0)+(flank>0?0:m.gallop?.15:.26))%1;
-  const stance=m.gallop?.36:.63;
-  const swing=phase<stance?0:(phase-stance)/(1-stance);
-  const lift=m.stride?sin(PI*swing):0;
-  const stride=m.stride*(swing?-cos(PI*swing):1-2*phase/stance);
-  const reach=forward+stride+sign*(m.stop?m.rise*3:1)+flank*m.stance*1.4;
+  const {reach,lift}=HorseGait.hoof(m,front,flank>0);
+  const rear=front?m.rear:0;
+  const step=forward+reach+sign*(m.stop?m.rise*2:0)+flank*m.stance*1.25;
   const x=forward*diag+4.45*flank*Math.abs(depth),y=depth*forward*.24-1;
-  const toe=reach*diag+flank*(4.7*Math.abs(depth)+1.3*sign);
-  const sole=20+depth*reach*.24-flank*diag*.65+m.lift+4*m.rear-
-   lift*(m.gallop?7:4)-(front?13*m.rear:0)-9*m.fall;
-  const knee=lerp(x,toe,.52)+sign*diag*(1.5+lift*4)+.55*flank;
-  const bend=lerp(y,sole,.49);
-  const light=sign*depth>0||flank<0&&diag>0,body=light?f[0]:f[1];
-  stroke(c,body,1.52,knee,bend,toe,sole-1.2,toe+.54*diag,sole);
-  stroke(c,body,front?4.3:5.2,x,y,x+.15*diag,y+4);
-  brush(c,body,[x-2.1,y+2,x-2,y+7,knee-1.4,bend-1,knee-.9,bend,
-   knee-.3,bend+2,knee+1,bend+1,knee+1.1,bend,knee+1.3,bend-1,x+2,y+6,x+2,y+2],null);
-  oval(c,body,knee,bend,1.14,1.36);oval(c,body,toe,sole-1.16,1.11,.96);
-  line(c,light?f[2]:f[0],.38,x-1.12,y+4,knee-.76,bend,toe-.61,sole-1);
-  c.save();c.translate(toe,sole);c.rotate(.47*lift*diag);
-  poly(c,K,-1,-.34,1,-.42,1.54+diag,1.7,-1.52+diag,1.7);
-  line(c,'#a38d71',.35,-.74,-.28,.7,-.42,1+.6*diag,.49);c.restore()
+  const tx=step*diag+flank*(4.7*Math.abs(depth)+1.3*sign);
+  const ty=22.3+depth*step*.22-flank*diag*.66+m.lift+4*m.rear-
+   lift*(m.gallop?7.3:4.3)-13*rear-9*m.fall;
+  const fx=tx-(1.18-.85*lift)*diag,fy=ty-3;
+  const kx=lerp(x,fx,.55)+sign*diag*((front?.54:1.98)+lift*3.67)+.32*flank;
+  const ky=lerp(y,fy,front?.57:.62);
+  const near=sign*depth>0||flank<0&&diag>0,col=near?f[0]:f[1];
+  const sx=lerp(x,kx,.42)+(front?.28:2.38)*diag;
+  const r=front?2.23:2.91;
+  brush(c,col,[x-r,y,x-r,y+5,sx-2.13,y+6,kx-1.02,ky,
+   kx-.92,ky+1.25,kx+.88,ky+1.24,kx+1.08,ky,
+   sx+2.41,y+6,x+r,y+4,x+r,y,
+   x+r,y-1,x-r,y-1,x-r,y],K,.26);
+  lowerLeg(c,f,near,front,kx,ky,fx,fy,tx,ty,.58*lift*diag,diag,!lift&&!rear&&!m.fall);
  }
  function tail(c,m,f){
   const x=-13*m.diag,y=-3-3*m.depth;
@@ -336,6 +346,7 @@ const {drawRider,drawMountedView}=(()=>{
    state==='idle'?boxes.idle:boxes.normal;
   let [x,y,w,height]=box[angle%2];
   if(anim.gait){x+=4;y+=3;w+=8;height+=6}
+  if(!home&&id!==8)height+=2;
   const key='turned/'+[kit,id,coat,home,state,variant,frame,frames,z,angle].join('/')+Motion.footKey(anim);
   const tile=art.figure(key,w*z,height*z,pixel,g=>{
    g.scale(z,z);g.translate(x,y);g.lineCap='round';g.lineJoin='round';

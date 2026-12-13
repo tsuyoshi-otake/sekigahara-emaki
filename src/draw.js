@@ -64,10 +64,10 @@ function placeMarkers(alpha){
    l.drawX=null;continue
   }
   if(!l.show){el.style.display='flex';l.show=true}
-  let k=view.unit;
-  l.p=p;l.x=p.x;l.y=p.y-79*k-us*.92;
+  const k=view.unit,body=figureScale(view,company.units[u.id][0],p,company.t);
+  l.p=p;l.x=p.x;l.y=p.y-76*body-us*.92;l.body=body;
   if(l.vertical){
-   l.x=p.x+(u.side||1)*Math.max(29,38*k);l.y=p.y-55*k-l.h*.44;
+   l.x=p.x+(u.side||1)*Math.max(29,38*body);l.y=p.y-53*body-l.h*.44;
   }
   if(u.contact&&!rotated){
    l.x+=u.side*Math.max(l.w*.56,43*k);
@@ -108,7 +108,7 @@ function placeMarkers(alpha){
    el.style.transform='translate3d('+x+'px,'+y+'px,0)';l.left=x;l.top=y
   }
   if(Math.abs(p.x-l.drawX)>view.unit*67||l.drawY>p.y||u.id===selected){
-   let end=p.y-42*view.unit;
+   let end=p.y-42*l.body;
    line(ctx,'rgba(44,23,10,.72)',1.6,l.drawX,l.drawY,p.x,end);line(ctx,'#efd496',.62,l.drawX,l.drawY,p.x,end);
    oval(ctx,'#3c2815',p.x,end,3,3);oval(ctx,'#ffe295',p.x,end,2,2)
   }

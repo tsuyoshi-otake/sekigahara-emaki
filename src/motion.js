@@ -1,5 +1,27 @@
 // A frame index is a function of simulated time and events. No wall clock or
 // random numbers here: switching camera, speed or style never restarts a clip.
+// The foot travels one stride backwards during support. Use the same
+// distances and timing for the ground clock and the four projected legs.
+const HorseGait=(()=>{
+ const walk={span:15.5,support:.62},run={span:18.5,support:.37};
+ const frames=16;
+ function cycle(fast,size){
+  const {span,support}=fast?run:walk;
+  return size*span/support
+ }
+ function hoof(m,front,near){
+  if(!m.stride)return {reach:0,lift:0};
+  const {support,span}=m.gallop?run:walk;
+  // Four distinct contacts in a walk. At speed the hind pair leads,
+  // followed by the fore pair and a short interval of suspension.
+  const start=m.gallop?(front?.38:0)+(near?.14:0):(front?.25:0)+(near?0:.5);
+  const phase=(m.t+1-start)%1;
+  if(phase<support)return {reach:span*(.5-phase/support),lift:0};
+  const swing=(phase-support)/(1-support);
+  return {reach:-span*.5*Math.cos(Math.PI*swing),lift:Math.sin(Math.PI*swing)}
+ }
+ return {frames,cycle,hoof}
+})();
 const Motion=(()=>{
  const clips={
   bow:{idle:[4,4],attack:[3,8],react:[3,4]},
@@ -18,8 +40,10 @@ const Motion=(()=>{
   // on the same distance-based cycle across the start and end of a gesture.
   const use=(state,variant,phase)=>{
    const m=clip(role,state,variant,phase);
-   if(a.gait&&state!=='walk'&&state!=='run'&&!a.fall){
-    m.gait=a.gait;m.foot=Math.floor(a.walk%1*8);
+   if(a.gait&&!a.fall){
+    const frames=a.horse?HorseGait.frames:8,foot=Math.floor(a.walk%1*frames);
+    if(state==='walk'||state==='run'){m.frames=frames;m.frame=foot}
+    else{m.gait=a.gait;m.foot=foot;m.footFrames=frames}
    }
    return m;
   };
@@ -29,7 +53,7 @@ const Motion=(()=>{
    return elapsed<0?use('react',a.reaction,1+elapsed/recoil):use('fall',0,elapsed/.63);
   }
   if(a.flight&&a.lord&&u.id===9&&a.run<1.1)return use('signal',0,a.run/1.1);
-  if(a.flight)return a.gait?use('run',0,a.walk%1):use('idle',0,0);
+  if(a.flight)return a.gait?use(a.horse&&a.gait===1?'walk':'run',0,a.walk%1):use('idle',0,0);
   const ago=t-u.signalAt;
   if(a.lord&&ago<1.35)return use('signal',0,ago/1.35);
   if(a.role==='drum'&&u.buff>0&&ago<2)return use('signal',0,ago*2%1);
@@ -51,6 +75,6 @@ const Motion=(()=>{
   return use('idle',variant,cycle%1);
  }
  // Mixed cels need their own cache key and the full untrimmed silhouette.
- const footKey=m=>m.gait?'~'+m.gait+m.foot:'';
+ const footKey=m=>m.gait?'~'+m.gait+'-'+(m.footFrames||8)+'-'+m.foot:'';
  return {clips,pose,footKey};
 })();
