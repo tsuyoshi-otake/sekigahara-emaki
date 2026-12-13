@@ -190,6 +190,7 @@ for(const pixel of [true,false]){
  // Exercise actual depth ordering. Record which drawImage calls put the
  // moving soldier and the same tree on screen before and after crossing.
  function checkDepth(ctx,view){
+  art.overview=view.unit*ctx.canvas.width/view.w<=1.53;
   const props=[];
   drawLandscape(ctx,view,art,pixel,0,props);
   const trees=props.filter(p=>p.kind==='tree');
@@ -210,7 +211,7 @@ for(const pixel of [true,false]){
     for(const side of [-1,1]){
      actor[axis]=tree.world[axis]+side*10;
      const dir=screenBearing(view,actor.face,0);
-     drawFacing({drawImage:image=>retainer=image},art,actor,Motion.pose(actor,0),pixel,dir);
+     drawCrowdFacing({drawImage:image=>retainer=image},art,actor,Motion.pose(actor,0),pixel,dir);
      const order=[];
      ctx.drawImage=(image,...args)=>{
       if(image===plant)order.push('tree');

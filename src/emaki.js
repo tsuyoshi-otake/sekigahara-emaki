@@ -12,7 +12,7 @@ function oval(c,col,x,y,w,h){c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,0,0
 const ink='#282323',cream='#e6ddc6',wine='#924335',steel='#405665',ocher='#b1905c';
 class Workshop{
  constructor(images,create){
-  this.img=images;this.mist=false;this.historicFlags=false;this.make=create;this.cache=new Map();
+  this.img=images;this.injuryLevel=2;this.mist=false;this.historicFlags=false;this.make=create;this.cache=new Map();
   this.dust=[];this.rng=seeded(3146);
   for(let i=0;i<6;i++)this.dust.push(this.smoke(i));
   this.cacheBytes=0;this.limit=52*1024*1024;
@@ -254,7 +254,7 @@ function displayPosition(a,alpha){
 // uses the same ground perspective as the cavalry in his company.
 function figureScale(v,a,p,t){
  const seated=a.lord&&(a.u.id===0||a.u.id===5)&&riderInk.inCamp(a,Motion.pose(a,t).state);
- return v.unit*(seated?1.04:a.size)*depthScale((p.y-v.stage.oy)/v.stage.ph)
+ return v.unit*(seated?1.04*figureRatio:a.size)*depthScale((p.y-v.stage.oy)/v.stage.ph)
 }
 function drawBearerStandard(c,art,a,pixel,face,step,lean,y,flatten=1){
  const {u,variant=0}=a,scale=[1,.86,.82][variant];
@@ -306,7 +306,9 @@ class Panorama{
  draw(c,v,s,t,pixel=false,select=-1,adrift=true,alpha=1){
   let {w,h,unit,point,ox,oy,pw,ph}=v;
   const art=this.art,trails=[],tm=Math.max(0,s.t-(1-alpha)/30);
-  art.overview=unit*c.canvas.width/w<=1.53;
+  // Treat a close-up as detail even on a small phone. The tracking camera
+  // grows the projected paper while a command zoom scales both dimensions.
+  art.overview=unit*c.canvas.width/w<=1.53&&Math.min(pw/w,ph/h)<1.6;
   c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='low';
   const deck=this.layers.ground(c,v,pixel,tm,s.b.terrain);
   c.imageSmoothingEnabled=!pixel||unit<1.65;
@@ -321,7 +323,7 @@ class Panorama{
    for(let a of s.b.terrain===Farmland?this.fieldGuards:this.retainers){
     const p=point(a);
     if(!visible(p,unit*85))continue;
-    deck.push({p,k:unit*a.z,guard:a})
+    deck.push({p,k:unit*a.z*figureRatio,guard:a})
    }
   }
   for(let a of s.agents){
@@ -329,7 +331,7 @@ class Panorama{
    let p=point(displayPosition(a,alpha)),k=figureScale(v,a,p,s.t);
    if(!visible(p,110*k))continue;
    deck.push({p,k,a});
-   if((a.stride>14||a.fighting)&&!a.fall&&(a.key%3===1||a.rider))trails.push({p,k,a})
+   if((a.stride>14||a.fighting)&&!a.fall&&(a.key%15===1||a.rider&&a.key%5===0))trails.push({p,k,a})
   }
   if(select>=0){
    let a=s.units[select][0],p=point(displayPosition(a,alpha));
@@ -373,7 +375,13 @@ class Panorama{
    c.save();c.translate(p.x,p.y);c.scale(k*face,k);
    if(a.life!==1)c.globalAlpha=a.life;
    const anim=Motion.pose(a,s.t||t);
-   if(a.fall)drawFallBase(c,art,a,anim,pixel,face,dir);
+   // Appearance preferences never enter the damage or motion clocks.
+   const level=art.injuryLevel;
+   const inked=a.fall&&level?{...a,wound:level===2?a.injury||'blood':'blood'}:a;
+   if(a.fall){
+    if(level)drawBloodStain(c,inked,anim);
+    drawFallBase(c,art,a,anim,pixel,face,dir)
+   }
    else if(a.horse&&!riderInk.inCamp(a,anim.state))drawMountShadow(c,dir);
    else{
     const w=a.rider?21:8;
@@ -387,7 +395,9 @@ class Panorama{
     drawBearerStandard(c,art,a,pixel,face,Math.floor(tm*5+a.seed)%10,lean+.035*sn(tm*2+a.seed),-2-lift)
    }
    if(a.lord&&u.id===8&&s.b.terrain.kind(a)==='hill')c.rotate(clamp(a.vy/280,-.1,.1));
-   drawFacing(c,art,a,anim,pixel,dir);
+   const drawn=drawCrowdFacing(c,art,inked,anim,pixel,dir)||inked;
+   if(level&&a.lastImpact)ImpactInk.draw(c,a,drawn.renderPose||anim,pixel,dir,v,tm,level);
+   if(level&&a.fall)drawWound(c,drawn,anim,pixel,dir,art);
    c.restore()
   }
   drawVolleys(c,v,s,adrift,art,tm);

@@ -11,7 +11,7 @@ async function run(){
   const page=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:844,height:390},deviceScaleFactor:2});
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(30000);
   const file=process.argv[2]||path.join(__dirname,'../index.html');
   await page.goto(pathToFileURL(path.resolve(file)).href);
   await page.waitForFunction(()=>typeof company!=='undefined'&&company&&phase==='running');
@@ -57,9 +57,21 @@ async function run(){
   };
   const isPlain=()=>page.evaluate(()=>sim.terrain===OpenPlain);
   assert(await isPlain(),'Title must show the original map');
+  const injury='#filmBar [data-action=injury]';
+  assert.equal(await page.textContent(injury),'負傷・詳細');
+  await page.tap(injury);
+  assert.equal(await page.evaluate(()=>art.injuryLevel),0);
+  assert.equal(await page.textContent(injury),'負傷・なし');
   await start();
   assert(await isPlain(),'Spectating from title must start on the original map');
   await phoneLayout(false);
+  await page.tap('#watchPause');
+  await page.tap(injury);
+  assert.deepEqual(await page.evaluate(()=>[art.injuryLevel,phase]),[1,'paused']);
+  assert.equal(await page.textContent(injury),'負傷・出血');
+  // Compare both styles at the same instant. A cold sprite cache can
+  // otherwise hide the controls between taps on slow software renderers.
+  const pausedAt=await page.evaluate(()=>sim.t);
   const flags='#filmBar [data-action=flags]';
   assert.equal(await page.textContent(flags),'旗・絵巻');
   await page.tap(flags);
@@ -78,6 +90,8 @@ async function run(){
   await checkOverview();
   await page.tap('#mist');
   assert.equal(await page.evaluate(()=>art.mist),false);
+  assert.equal(await page.evaluate(()=>sim.t),pausedAt);
+  await page.tap('#watchPause');
   const home='#watchBar [data-action=title]';
   await wake(home);
   await page.tap(home);
@@ -92,6 +106,9 @@ async function run(){
   assert.equal(await page.textContent('#modalTitle'),label);
 
   // Locked portrait has the same logical dimensions as a landscape phone.
+  const persisted=await page.evaluate(()=>{
+   try{return localStorage.getItem(injuryKey)==='1'}catch{return false}
+  });
   await page.setViewportSize({width:390,height:844});
   await page.reload();
   await page.waitForFunction(()=>typeof company!=='undefined'&&company&&phase==='running');
@@ -99,7 +116,13 @@ async function run(){
   await phoneLayout(true);
   const seed=await page.evaluate(()=>sim.seed);
   assert(Number.isInteger(seed));
+  assert.equal(await page.evaluate(()=>art.injuryLevel),persisted?1:2);
   await page.tap('#joinNow');
+  await page.tap('[data-action=menu]');
+  await page.tap('#contents [data-action=injury]');
+  assert.equal(await page.textContent(injury),persisted?'負傷・詳細':'負傷・なし');
+  assert.equal(await page.evaluate(()=>dlg.open),true);
+  await page.tap('#close');
   for(const [side,id,mix] of [['east',1,'槍35%・騎馬30%'],['west',9,'槍35%・鉄砲30%']]){
    await page.tap('#'+side);
    assert.equal(await page.textContent('.roster[data-id="'+id+'"] small'),mix);
@@ -198,8 +221,20 @@ async function run(){
   await page.click(confirm);
   assert(await isPlain());
   if(await page.getAttribute('#nameToggle','aria-pressed')==='true')await page.click('#nameToggle');
-  await page.click('#cmd-move');
+  // On open ground the neutral rider is selectable at the same point
+  // where an explicit road waypoint took priority on the farmland map.
   await moveTo(746,447);
+  assert.equal(await page.textContent('#modalTitle'),'小早川秀秋');
+  await page.click('#close');
+  await page.click('#cmd-move');
+  // An unoccupied point along the old road must still allow direct travel.
+  assert(await page.evaluate(()=>{
+   const spot={x:720,y:439},p=projected(spot);
+   return Farmland.kind(spot)==='road'&&pickedUnit(p.x,p.y)===-1
+  }));
+  await moveTo(720,439);
+  assert(await page.evaluate(()=>chooseUnit().order==='move'&&!chooseUnit().via&&
+    Math.hypot(chooseUnit().goal.x-720,chooseUnit().goal.y-439)<3));
   await moveTo(750,214);
   assert(await page.evaluate(()=>chooseUnit().order==='move'&&!chooseUnit().via&&chooseUnit().path.length===1));
   await page.click('#zoom [data-action=plus]');

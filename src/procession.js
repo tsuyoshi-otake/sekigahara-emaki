@@ -2,36 +2,28 @@
 // including pursuit, separation, fleeing and message delivery, obeys the map.
 // A one-cell border lets the same nine-cell query work at the map edges.
 const depthScale=fraction=>clamp(.81+fraction*.32,.79,1.2);
-const crowdCell=52,crowdRow=Math.ceil(MAXX/crowdCell)+2;
+const crowdCell=28,crowdRow=Math.ceil(MAXX/crowdCell)+2;
 class Procession{
  constructor(battle){
   this.b=battle;this.t=battle.t;this.agents=[];this.units=[];this.match=0;
   this.hits=[];this.shots=[];this.r=seeded(16351);
   this.lastMarch=battle.units.map(()=>-10);
-  this.fronts=[];
+  this.fronts=[];this.frontIndex=new FrontIndex();this.firingRanks=new WeakMap();
   const r=this.r;
   for(const u of battle.units){
    const group=[];
    this.units.push(group);
-   let front=0,back=0,flags=0;
+   const slot=companySlots(u,r);
    for(const [i,role] of u.troops.list.entries()){
     const lord=role==='lord',rider=lord||role==='horse',bearer=role==='flag';
     const horse=role==='horse'||lord&&u.id!==8; // Yoshitsugu travels in a litter.
     const ranged=role==='gun'||role==='bow';
     const melee=!lord&&(rider||role==='spear'||role==='sword');
-    const index=melee?front++:ranged?back++:0;
-    const lane=[0,-1,1,-2,2,-3,3][index%7];
-    let depth=melee?79-38*Math.floor(index/7):-44-34*Math.floor(index/7);
-    let dy=lane*28+(r()-.5)*18;
-    if(lord){depth=0;dy=0}
-    if(bearer){depth=-106+flags*20;dy=[-9,-76,71][flags++]}
-    if(role==='drum'){depth=-82;dy=31}
-    if(role==='runner'){depth=-12;dy=i===2?-35:35}
-    if(!lord)depth+=(r()-.5)*27;
+    const {depth,dy,variant}=slot(role,i);
     const pos=this.b.terrain.placeActor({x:u.x+u.facing*depth,y:u.y+dy},rider);
     const a={u,i,key:this.agents.length,role,depth,dy,seed:r()*12,...pos,face:u.facing,
-     rider,horse,bearer,lord,ranged,melee,size:lord?(horse?.72:1.04):(rider?.66:.73)+r()*.105,
-     variant:i===11?2:i===23?1:0,tint:u.id===10?8:(u.side===E?4:0)+(i+u.id)%4,
+     rider,horse,bearer,lord,ranged,melee,size:figureRatio*(lord?(horse?.72:1.04):(rider?.66:.73)+r()*.105),
+     variant,tint:u.id===10?8:(u.side===E?4:0)+(i+u.id)%4,
      cadence:.80+r()*.39,shock:0,reaction:0,vx:0,vy:0,charge:r(),foe:null,walk:r()*10,
      travelX:0,travelY:0,pace:0,stride:0,gait:0,life:1,flight:false,run:0,fall:false,stopAt:-10,turnAt:-10,bowAt:-10,
      volley:null,variantIndex:i,signalAt:-10,dispatch:null};
@@ -42,7 +34,7 @@ class Procession{
   // movement order should look the same immediately before and after the bell.
   this.remaining=this.units.map(group=>group.length);
   this.grid=Array.from({length:crowdRow*(Math.ceil(MAXY/crowdCell)+2)},()=>[]);
-  for(let i=0;i<5;i++){
+  for(let i=0;i<9;i++){
    this.clearGrid();
    for(const a of this.agents)this.separate(a);
    for(const a of this.agents)this.resolve(a,1/30,true);
@@ -64,43 +56,19 @@ class Procession{
   if(t-prev.turnAt>=.13)prev.facing=u.facing;
  }
  matchFighters(){
-  // Pair only opposing companies in actual contact.
-  const pairs=[];
+  const grid=this.frontIndex,terrain=this.b.terrain;
+  grid.rebuild(this.agents);
+  for(const a of this.agents)a.load=0;
   for(const a of this.agents){
-   if(!a.melee||a.flight||a.u.side!==W)continue;
-   for(const group of this.units){
-    const v=group[0].u;
-    if(v.side!==E||!v.hp)continue;
-    const left=this.fronts[a.u.id]||a.u,right=this.fronts[v.id]||v;
-    if(left.engaged!==v.id&&right.engaged!==a.u.id)continue;
-    for(const b of group){
-     if(!b.melee||b.flight)continue;
-     const dx=a.x-b.x,dy=a.y-b.y,d=dx*dx+dy*dy*2;
-     if(d>175*175||!this.b.terrain.clear(a,b))continue;
-     pairs.push({a,b,d:a.foe===b?d*.24:d});
-    }
-   }
-  }
-  pairs.sort((p,q)=>p.d-q.d);
-  for(const a of this.agents){a.foe=null;a.load=0}
-  for(const {a,b} of pairs)if(!a.foe&&!b.foe){
-   a.foe=b;b.foe=a;a.load++;b.load++;
-  }
-  for(const {a,b,d} of pairs){
-   if(!a.foe&&b.load<2&&d<12300){a.foe=b;b.load++}
-   if(!b.foe&&a.load<2&&d<12300){b.foe=a;a.load++}
-  }
-  // Reassess nearby flankers at the same cadence as the front line.
-  const front=this.agents.filter(a=>a.melee&&!a.flight&&a.u.side);
-  for(const a of this.agents){
-   if(!a.ranged||a.flight||!a.u.side)continue;
-   a.threat=null;
-   let best=100**2;
-   for(const b of front){
-    if(b.u.side===a.u.side)continue;
-    const d=(a.x-b.x)**2+(a.y-b.y)**2;
-    if(d<best&&this.b.terrain.clear(a,b)){a.threat=b;best=d}
-   }
+   if(a.flight||!a.u.side)continue;
+   const front=this.fronts[a.u.id]||a.u;
+   if(a.melee){
+    // Only the exposed files close a gap. The next files step forward
+    // as the line thins, without running through their own vanguard.
+    const reach=a.depth<front.frontLine?27:65;
+    a.foe=front.engaged<0?null:grid.nearest(a,terrain,reach,front.engaged);
+    if(a.foe)a.foe.load++;
+   }else if(a.ranged)a.threat=grid.nearest(a,terrain,100)
   }
  }
  rearRank(a,x,y,lane){
@@ -110,7 +78,7 @@ class Procession{
   if(front.engaged>=0){
    const enemy=this.b.units[front.engaged],d=dist(enemy,u)||1;
    const dx=(enemy.x-u.x)/d,dy=(enemy.y-u.y)/d;
-   const standOff=(bow?187:147)+sn(a.seed)*10;
+   const standOff=(bow?202:161)+sn(a.seed)*7+clamp(-a.depth-(bow?99:53),0,46);
    x=enemy.x-dx*standOff+dy*lane*u.side;
    y=enemy.y-dy*standOff-dx*lane*u.side;
   }
@@ -119,7 +87,7 @@ class Procession{
   if(threat&&!threat.flight){
    const d=dist(a,threat)||1,dx=(a.x-threat.x)/d,dy=(a.y-threat.y)/d;
    const gap=(x-threat.x)*dx+(y-threat.y)*dy;
-   const back=clamp((bow?86:68)-gap,0,72);
+   const back=clamp((bow?86:68)-gap,0,d<46?132:82);
    x+=back*dx;y+=back*dy;
   }
   return {x,y};
@@ -159,7 +127,20 @@ class Procession{
  volleys(a){
   if(!a.ranged)return;
   const v=a.u.volleys.find(v=>v.role===a.role&&!v.cancelled);
-  if(!v){a.volley=null;a.mark=null;a.aimedAt=null;a.release=null;return}
+  let file=v&&this.firingRanks.get(v);
+  if(v&&!file){
+   file=firingRank(this,v,a.u);this.firingRanks.set(v,file)
+  }
+  if(!file?.has(a)){
+   a.volley=null;a.mark=null;a.aimedAt=null;a.release=null;return
+  }
+  if(v.fired&&a.volley===v&&(!a.fired||this.t-v.launch>.1&&this.t-v.start<.8)){
+   const blocked=this.frontIndex.nearest(a,this.b.terrain,45);
+   if(blocked){
+    file.delete(a);a.threat=blocked;a.volley=null;a.mark=null;a.aimedAt=null;a.release=null;
+    return
+   }
+  }
   if(a.volley!==v){
    a.volley=v;a.variantIndex++;a.fired=false;a.release=null;
    a.aimedAt=this.aim(a,v)
@@ -181,12 +162,13 @@ class Procession{
    shot.resolved=true;
    let nearest=null,best=18**2;
    for(const a of group){
-    if(a.flight||a.lord||a.hitAt===this.t)continue;
+    if(a.flight||a.lord)continue;
     const d=(a.x-shot.end.x)**2+(a.y-shot.end.y)**2;
     if(d<best){best=d;nearest=a}
    }
-   if(!nearest)continue;
+   if(!nearest||nearest.hitAt===this.t)continue;
    shot.struck=nearest;
+   ImpactInk.record(nearest,shot,this.t);
    nearest.shock=1;nearest.reaction++;nearest.hitAt=this.t
   }
  }
@@ -197,13 +179,8 @@ class Procession{
   if(a.shock>0)return 4+a.shock;
   if(a.fighting&&a.foe&&!a.foe.flight)return 3;
   if(!a.u.contact)return 0;
-  let score=0;
-  for(const b of this.agents){
-   if(!b.melee||b.flight||!b.u.side||b.u.side===a.u.side)continue;
-   const d=(a.x-b.x)**2+(a.y-b.y)**2;
-   if(d<56**2&&this.b.terrain.clear(a,b))score=Math.max(score,2-d/56**2)
-  }
-  return score
+  const b=this.frontIndex.nearest(a,this.b.terrain,42);
+  return b?2-dist(a,b)/42:0
  }
  retire(u){
   const group=this.units[u.id];
@@ -231,7 +208,7 @@ class Procession{
     if(a.flight||a.lord&&keep)continue;
     if(a.ranged&&keep>=3&&reserve[a.role]===1)continue;
     if(a.melee&&keep>=4&&reserve.front===1)continue;
-    const score=this.blow(a);
+    const score=keep||finalBlow?this.blow(a):0;
     if(score>=best){best=score;victim=a}
    }
    const a=victim;
@@ -243,6 +220,12 @@ class Procession{
    if(!keep&&(!finalBlow||best<4))continue;
    finalBlow=false;
    a.fall=true;a.vx=a.vy=a.pace=a.stride=a.gait=0;
+   // Only a recently observed cutting gesture can produce a loose piece.
+   if(a.lastImpact?.kind==='cut'&&this.t-a.lastImpact.time<.37&&
+      (a.role==='spear'||a.role==='sword')){
+    const choice=a.seed%1;
+    if(choice<.24)a.injury=choice<.08?'head':'arm'
+   }
    if(!a.shock){
     a.shock=1;a.reaction++;
     this.hits.push({time:this.t,x:a.x,y:a.y,seed:a.key,dustOnly:true})
@@ -266,11 +249,11 @@ class Procession{
   }
   if(foe&&!foe.flight&&u.order!=='move'&&dist(a,u)<158&&
      (front.engaged===foe.u.id||(this.fronts[foe.u.id]||foe.u).engaged===u.id)&&this.b.terrain.clear(a,foe)){
-   const gap=(a.rider?23:13)+(foe.rider?23:13);
+   const gap=(a.rider?17:9)+(foe.rider?17:9);
    const dir=Math.sign(foe.x-a.x)||a.face;
    if(Math.abs(foe.x-a.x)>7)a.face=dir;
    const d=dist(a,foe);
-   if(d<gap+(engaged?22:15)&&contact){
+   if(d<gap+(engaged?14:9)&&contact){
     a.fighting=true;
     const before=a.charge;
     a.charge+=dt*(.58+a.cadence*.28);
@@ -279,21 +262,26 @@ class Procession{
     if(!a.shock&&foe.struckAt!==this.t&&foe.shock<.9&&foe.u.damage>0&&
        Math.floor(before-.4)!==Math.floor(a.charge-.4)){
      a.struckAt=this.t;
+     ImpactInk.melee(foe,a,this.t);
      foe.shock=1;foe.reaction++;
      this.hits.push({time:this.t,x:(a.x+foe.x)*.5,y:(a.y+foe.y)*.5-10,seed:a.key});
     }
    }
    const beat=sn(a.charge*TAU-.95);
    const middle=(u.x+foe.u.x)/2+clamp(a.depth-48,-30,30)*dir;
-   return {x:lerp(foe.x-dir*(gap+3),middle-dir*gap*.5,.26)+dir*6*beat,
+   return {x:lerp(foe.x-dir*(gap+3),middle-dir*gap*.5,.26)+dir*4*beat,
     y:lerp(foe.y,(u.y+foe.u.y)/2+a.dy,.35)};
   }
   const facing=front.facing;
   let depth=a.depth,dy=a.dy;
   if(contact){
    if(a.lord)depth=-40;
-   else if(a.melee)depth=Math.min(depth*.62,49);
+   else if(a.bearer)depth=Math.min(depth,0);
    if(u.id===7||u.id===6)dy*=1.18;
+  }
+  if(front.press){
+   if(a.melee)depth=98-front.press-(98-depth)*front.depth;
+   else if(!a.lord)depth-=front.press*(a.ranged?.59:.47)
   }
   const since=this.t-u.signalAt;
   if(u.signal==='hold'&&since<1.25){
@@ -365,7 +353,7 @@ class Procession{
    for(const b of bin){
     if(a.standing&&b.standing)continue;
     const dx=a.x-b.x,dy=(a.y-b.y)*1.2,dd=dx*dx+dy*dy;
-    const req=(a.rider?25:14)+(b.rider?25:14);
+    const req=(a.rider?13:7.5)+(b.rider?13:7.5);
     if(dd>=req*req||dd<.0001)continue;
     const q=Math.sqrt(dd),p=(req-q)/q;
     const x=dx*p,y=dy*p/1.2;
@@ -378,8 +366,8 @@ class Procession{
  }
  update(dt){
   this.t=this.b.t;this.match-=dt;
-  for(const u of this.b.units)this.trackFront(u);
-  if(this.match<=0){this.match=.32;this.matchFighters()}
+  for(const u of this.b.units){this.trackFront(u);dressRanks(this,u,dt)}
+  if(this.match<=0){this.match=.24;this.matchFighters()}
   const t=this.t;this.clearGrid();
   for(const u of this.b.units){
    if(u.moving||u.contact)this.lastMarch[u.id]=t;
@@ -400,7 +388,7 @@ class Procession{
    // A firing pose has planted feet. Stop both coasting and crowd drift
    // from the first wind-up frame until the recovery starts.
    const planted=a.volley&&!a.volley.cancelled&&t-a.volley.start<.8;
-   a.standing=planted||(!a.flight&&!a.fighting&&!a.threat&&!errand&&t-this.lastMarch[u.id]>1.25&&dist(a,u)<150);
+   a.standing=planted||(!a.flight&&!a.fighting&&!a.threat&&!errand&&t-this.lastMarch[u.id]>1.25&&dist(a,u)<215);
    if(a.standing){
     a.vx=a.vy=0;
     if(!a.volley)a.face=u.facing;
@@ -415,9 +403,11 @@ class Procession{
    this.resolve(a,dt);
    const dx=a.travelX,dy=a.travelY,d=Math.hypot(dx,dy),gait=a.gait;
    a.stride=a.standing?0:lerp(a.stride,d/dt,1-Math.exp(-dt*11));
-   if(a.standing||a.stride<.5){
+   if(a.standing||a.stride<.08){
     a.gait=0;
-    a.restX=a.x;a.restY=a.y;
+    // Keep the planted point through a series of subpixel crowd nudges.
+    // Resetting every tick hides a sustained slide over several seconds.
+    if(gait||a.standing){a.restX=a.x;a.restY=a.y}
    }else if(gait||a.stride>5&&dx*a.vx+dy*a.vy>0||
             Math.hypot(a.x-a.restX,a.y-a.restY)>1.2){
     a.gait=a.stride>(gait===2?23:34)?2:1;
@@ -432,7 +422,7 @@ class Procession{
    if(a.gait){
     // Ground scale in the default landscape view. Never advance gait
     // from a camera transform, which may change while the game is paused.
-    const length=a.horse?HorseGait.cycle(a.gait===2,a.size*depthScale(.123+.823*a.y/MAXY)):a.rider?40:25;
+    const length=a.horse?HorseGait.cycle(a.gait===2,a.size*depthScale(.123+.823*a.y/MAXY)):a.rider?40*figureRatio:25*figureRatio;
     a.walk+=d/length;
    }
   }

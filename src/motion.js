@@ -34,6 +34,15 @@ const Motion=(()=>{
   const [count,frames]=clips[role]?.[state]||[state==='idle'?2:1,state==='idle'?4:8];
   return {state,variant:variant%count,frame:clamp(Math.floor(phase*frames),0,frames-1),frames};
  }
+ // The first close contact reads differently in silhouette. Alternate
+ // later reactions to avoid repeating the same recoil in a long exchange.
+ function recoilVariant(a){
+  if(a.reaction%2){
+   if(a.lastImpact?.kind==='cut')return 2;
+   if(a.lastImpact?.kind==='thrust')return 1;
+  }
+  return a.reaction
+ }
  function pose(a,t){
   const role=a.lord?'horse':a.role,u=a.u;
   // Upper-body events have a clock of their own. Keep feet and hooves
@@ -50,14 +59,14 @@ const Motion=(()=>{
   if(a.fall){
    // Finish the recoil already in progress, then collapse without turning.
    const recoil=.24,elapsed=a.run-(a.shock?recoil*Math.max(.25,a.shock):0);
-   return elapsed<0?use('react',a.reaction,1+elapsed/recoil):use('fall',0,elapsed/.63);
+   return elapsed<0?use('react',recoilVariant(a),1+elapsed/recoil):use('fall',0,elapsed/.63);
   }
   if(a.flight&&a.lord&&u.id===9&&a.run<1.1)return use('signal',0,a.run/1.1);
   if(a.flight)return a.gait?use(a.horse&&a.gait===1?'walk':'run',0,a.walk%1):use('idle',0,0);
   // Preserve the hand-off to the projectile, but don't suppress an entire
   // recoil during the rest of the firing or signalling animation.
   if(a.shock>0&&(!a.volley||a.volley.cancelled||t-a.volley.start>=.4))
-   return use('react',a.reaction,1-a.shock);
+   return use('react',recoilVariant(a),1-a.shock);
   const ago=t-u.signalAt;
   if(a.lord&&ago<1.35)return use('signal',0,ago/1.35);
   if(a.role==='drum'&&u.buff>0&&ago<2)return use('signal',0,ago*2%1);

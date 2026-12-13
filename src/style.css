@@ -483,6 +483,10 @@ footer.lacquer{background:linear-gradient(110deg,#27241d,#171715 50%,#27241e);bo
  .sitters button{padding:2px 4px}
 }
 
+/* Keep the divider short while making the full ink band tappable. */
+#filmBar button{height:100%;position:relative;white-space:nowrap}
+#filmBar button+button{border-left:none}
+#filmBar button+button:before{content:"";position:absolute;left:0;top:18%;height:64%;border-left:1px solid #dcc18d75}
 #filmBar #mist[hidden]{display:none}
 #mist[aria-pressed=true]{color:#f4ce87}
 #mist[aria-pressed=false]{color:#ccc1a7;text-decoration:line-through}

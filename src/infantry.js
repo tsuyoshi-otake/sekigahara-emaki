@@ -460,7 +460,7 @@ const Infantry = (() => {
    arm(c,p,pal,3,sy+6-p.raise*.5,true)
   }
  }
- function paint(c,p,pal){
+ function paint(c,p,pal,part){
   c.lineCap='round';c.lineJoin='round';
   if(p.bend){c.translate(4*p.bend,-5*p.bend-3*sn(2*p.bend));c.rotate(-p.bend)}
   leg(c,p,pal,-1);leg(c,p,pal,1);
@@ -468,13 +468,24 @@ const Infantry = (() => {
   const aide=p.role==='drum'||p.role==='runner'||p.role==='flag';
   const g=aide?null:prop(p);
   if(g)arm(c,p,pal,g.fx,g.fy,false);
-  trunk(c,p,pal);head(c,p,pal);
+  trunk(c,p,pal);
+  if(part!=='head')head(c,p,pal);
   if(aide)support(c,p,pal);
   else{
-   gear(c,p,g);arm(c,p,pal,g.nx,g.ny,true)
+   gear(c,p,g);
+   if(part!=='arm')arm(c,p,pal,g.nx,g.ny,true)
   }
  }
 
+ // Keep matching components in the original shoulder and head coordinates.
+ function loose(c,p,pal,part){
+  if(part==='head')head(c,p,pal);
+  else{const g=prop(p);arm(c,p,pal,g.nx,g.ny,true)}
+ }
+ function detached(a,anim){
+  if(anim.state!=='fall'||!a.fall||!(a.wound==='arm'||a.wound==='head'))return '';
+  return ['spear','sword','gun','bow'].includes(a.role)?a.wound:''
+ }
  // Each box holds [width, height, origin x]. Small support cels do not
  // reserve space for the reach or height of a long infantry attack.
  const boxes={
@@ -485,13 +496,13 @@ const Infantry = (() => {
  function draw(c,art,a,anim,pixel){
   const id=colors[a.u.id],role=a.role,z=art.detail||2;
   const [width,height,ox]=anim.state==='fall'?fallen:boxes[role],oy=height-5;
-  const cut=(a.i??0)%3;
-  const key='foot:'+ [role,id,cut,anim.state,anim.variant,anim.frame,anim.frames,z].join(':')+Motion.footKey(anim);
+  const cut=(a.i??0)%3,part=detached(a,anim);
+  const key='foot:'+ [role,id,cut+part,anim.state,anim.variant,anim.frame,anim.frames,z].join(':')+Motion.footKey(anim);
   const sprite=art.figure(key,width*z,height*z,pixel,ctx=>{
    ctx.scale(z,z);ctx.translate(ox,oy);ctx.scale(stature,stature);
    const p=pose(role,anim);
    p.light=role==='runner'||(cut===2&&role!=='sword');
-   paint(ctx,p,outfits[id][cut])
+   paint(ctx,p,outfits[id][cut],part)
   });
   drawCel(c,sprite,-ox,-oy,width,height)
  }
@@ -501,6 +512,6 @@ const Infantry = (() => {
   return {x:(px+distance*dx)*stature,y:(py+distance*dy)*stature,angle}
  }
  const palette=a=>outfits[colors[a.u.id]][(a.i??0)%3];
- return {draw,origin,palette,pose,prop,gear,lamellae,quiver}
+ return {draw,origin,palette,pose,prop,gear,lamellae,quiver,detached,loose}
 })();
 const drawInfantry=Infantry.draw, infantryEffectOrigin=Infantry.origin;

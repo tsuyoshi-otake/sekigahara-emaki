@@ -10,14 +10,16 @@
   // One hit, one visual loss. The victim has residual velocity from a march.
   victim.vx=75;victim.vy=-45;
   unit.hp=strength(unit,group.length-1);unit.damage=120;unit.rangedHitAt=dt;
-  s.shots.push({event:{hit:true,target:unit.id},end:{x,y},impact:dt});
+  s.shots.push({role:'bow',x:x+135,y:y-10,event:{hit:true,target:unit.id},end:{x,y},impact:dt});
   tick();
   assert(victim.fall&&victim.flight);
   assert.equal(group.filter(a=>a.flight).length,1);
   assert.equal(Motion.pose(victim,s.t).state,'react');
   unit.damage=0;
-  const frames=new Set();
+  const frames=new Set(),shaft=victim.lodged[0];
+  assert.equal(shaft.time,dt);
   for(let i=0;i<275;i++){
+   assert.equal(victim.lodged[0],shaft,'arrow lost during the fall or fade');
    if(i===155)assert.equal(victim.life,1);
    if(i===239)assert(Math.abs(victim.life-.5)<1e-6);
    const m=Motion.pose(victim,s.t);

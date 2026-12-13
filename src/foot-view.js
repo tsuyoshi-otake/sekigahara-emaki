@@ -270,7 +270,7 @@ const FootView=(()=>{
    c.restore()
   }
  }
- function paint(c,p,pal){
+ function paint(c,p,pal,part){
   c.lineCap='round';c.lineJoin='round';
   if(p.bend){
    const q=p.bend/1.45;
@@ -282,18 +282,19 @@ const FootView=(()=>{
   if(p.role==='bow'&&front>0)Infantry.quiver(c,p,pal);
   shape(c,front>0?skin:hair,p.sx-1.37,p.sy-2,p.sx+1.39,p.sy-2,p.sx+1.03,p.sy+.27,p.sx-1.09,p.sy+.24);
   const hand=()=>arm(c,p,pal,front,g.fx,g.fy);
-  const other=()=>arm(c,p,pal,-front,g.nx,g.ny);
+  const other=()=>{if(part!=='arm')arm(c,p,pal,-front,g.nx,g.ny)};
   if(front<0)equipment(c,p);
   hand();
   if(front<0)other();
-  body(c,p,pal);head(c,p,pal);
+  body(c,p,pal);
+  if(part!=='head')head(c,p,pal);
   if(front>0){
    equipment(c,p);
    oval(c,skin,g.fx,g.fy,1.14,1.18);other()
   }else{
    // The back faces the viewer. Keep both forearms behind the body
    // and show only the near shoulder at the outside of its contour.
-   if(side&&!p.light){
+   if(side&&!p.light&&part!=='arm'){
     c.save();c.translate(p.sx+4,p.sy-.54);c.rotate(-.17);
     Infantry.lamellae(c,pal,1.95,4.7,3,.51);c.restore()
    }
@@ -302,6 +303,10 @@ const FootView=(()=>{
     c.rotate(-.22);Infantry.quiver(c,{sx:0,sy:0,w:p.w},pal);c.restore()
    }
   }
+ }
+ function loose(c,p,pal,part){
+  if(part==='head')head(c,p,pal);
+  else arm(c,p,pal,-p.front,p.tool.nx,p.tool.ny)
  }
  function origin(role,variant,dir){
   const {tool:g}=setPose(role,{state:'attack',variant,frame:3,frames:8},planes[dir]);
@@ -395,17 +400,17 @@ const FootView=(()=>{
   const role=a.role,z=art.detail||2,view=planes[dir],cut=(a.i??0)%3;
   let [w,h,x,y]=bounds(role,view,anim);
   if(anim.gait){w+=16;x+=8;h+=5}
-  const pal=Infantry.palette(a);
+  const pal=Infantry.palette(a),part=Infantry.detached(a,anim);
   // Different units with the same cloth and cut share their cels.
-  const key='inclined:'+role+':'+pal[0]+':'+cut+':'+view+':'+anim.state+':'+anim.variant+':'+anim.frame+':'+anim.frames+':'+z+Motion.footKey(anim);
+  const key='inclined:'+role+':'+pal[0]+':'+cut+part+':'+view+':'+anim.state+':'+anim.variant+':'+anim.frame+':'+anim.frames+':'+z+Motion.footKey(anim);
   const tile=art.figure(key,w*z,h*z,pixel,ctx=>{
    ctx.scale(z,z);ctx.translate(x,y);ctx.scale(size,size);
    const p=setPose(role,anim,view);
    p.light=role==='runner'||(cut===2&&role!=='sword');p.red=a.u.id===1;
-   paint(ctx,p,pal)
+   paint(ctx,p,pal,part)
   });
   drawCel(c,tile,-x,-y,w,h)
  }
- return {draw,origin}
+ return {draw,origin,loose,setPose}
 })();
 const drawFootView=FootView.draw,footViewOrigin=FootView.origin;

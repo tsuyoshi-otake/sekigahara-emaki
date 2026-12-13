@@ -9,7 +9,7 @@
  assert.deepEqual(displayPosition(actor,.5),{x:55,y:78});
  assert.equal(displayPosition(actor,1),actor);
  assert.deepEqual(displayPosition({x:60,y:76},.5),{x:60,y:76});
- assert.equal(s.agents.length,328);
+ assert.equal(s.agents.length,1640);
  for(const group of s.units){
   const roles=new Set(group.map(a=>a.role));
   assert.deepEqual(roles,new Set([...Troops.roles,'lord','flag','runner','drum']));
@@ -199,8 +199,20 @@
    if(step%100===0)assert.deepEqual(snapshot(b),snapshot(control),'visuals changed the battle');
    const struck=new Set();
    for(const shot of s.shots){
+    // Inspect actual positions at release, independently of the rank index.
+    if(Math.abs(shot.start-s.t)<1e-6){
+     for(const enemy of s.agents){
+      if(!enemy.melee||enemy.flight||enemy.u.side!==-shot.a.u.side)continue;
+      if((enemy.x-shot.x)**2+(enemy.y-shot.y)**2<41**2)
+       assert(!b.terrain.clear(enemy,shot),'rear rank fired under immediate pressure');
+     }
+    }
     if(!shot.struck||seenShots.has(shot))continue;
     seenShots.add(shot);
+    if(shot.role==='bow'){
+     const arrows=shot.struck.lodged;
+     assert(arrows.length>0&&arrows.length<=2&&shot.struck.lastImpact.time===s.t,'arrow lost on contact');
+    }
     assert(!struck.has(shot.struck),'duplicate impact on the same soldier');
     struck.add(shot.struck);
     assert(shot.event.hit&&Math.abs(s.t-shot.impact)<=dt);
@@ -257,5 +269,5 @@
  checkAnimation(b,s);
  const fields=new Battle(E,1,0,Farmland);
  checkAnimation(fields,new Procession(fields));
- console.log('Formations: both maps, 328 actors, waypoint traffic, volley timing, camera independence, 50 clips and all 288 frames passed');
+ console.log('Formations: both maps, 1640 actors, waypoint traffic, volley timing, camera independence, 50 clips and all 288 frames passed');
 })();

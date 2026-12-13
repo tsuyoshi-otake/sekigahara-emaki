@@ -11,13 +11,13 @@ const Troops=(()=>{
   [8,2,3,4,3]
  ];
  function company(id,capacity){
-  const size=19+Math.ceil(capacity/625),list=['lord','flag','runner','drum'];
+  const size=5*(19+Math.ceil(capacity/625)),list=['lord','flag','runner','drum'];
   const mix=Object.fromEntries(roles.map((r,i)=>[r,weights[id][i]/20]));
   const assigned=Object.fromEntries(roles.map(r=>[r,0]));
   // Interleave subgroups so casualties don't remove one entire class first.
   let rank=0;
   while(list.length<size){
-   if(list.length===11||list.length===23){list.push('flag');continue}
+   if(list.length%18===11){list.push('flag');continue}
    if(id===0&&list.length===12){list.push('runner');continue}
    rank++;
    const priority=r=>mix[r]*rank-assigned[r];

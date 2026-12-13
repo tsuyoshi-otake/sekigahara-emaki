@@ -25,8 +25,12 @@ function makeCel(art,key,w,h,pixel,small,paint){
  // Gold uses known ink bounds and never reads pixels back from the GPU.
  // At overview scale only the atlas resolution changes, not the pose.
  if(!pixel){
-  const [x,y,width,height]=goldBounds(key,w,h),z=small?.5:1;
-  const tile=art.make(width*z,height*z),ctx=tile.getContext('2d');
+  // Wide shots shrink the ordinary actors more than the other artwork.
+  // Round the backing rectangle outwards to keep ink at its edges.
+  const [x,y,width,height]=goldBounds(key,w,h);
+  const rank=/^(foot:|inclined:|rider\/|turned\/)/.test(key);
+  const z=!small?1:rank?5/16:.5;
+  const tile=art.make(Math.ceil(width*z),Math.ceil(height*z)),ctx=tile.getContext('2d');
   tile.cut={x:x*z,y:y*z,width:w*z,height:h*z};
   ctx.scale(z,z);ctx.translate(-x,-y);
   ctx.save();paint(ctx);ctx.restore();
@@ -72,4 +76,32 @@ function makeCel(art,key,w,h,pixel,small,paint){
  out.putImageData(data,-l,-t,l,t,tile.width,tile.height);
  out.translate(-l,-t);pigment(art,out,true,w,h,.52);
  return tile
+}
+
+// At overview scale a coat is only a few pixels across. Give each rank one
+// consistent livery within its own house. Use a drawing proxy so a zoom
+// change cannot modify the soldier, the motion clock or the attack event.
+const rankCut={spear:0,sword:1,horse:2,bow:2,gun:1,flag:1,runner:0,drum:2};
+function drawCrowdFacing(c,art,a,anim,pixel,dir){
+ if(!art.overview||art.detail||a.lord){drawFacing(c,art,a,anim,pixel,dir);return a}
+ const i=(a.u.id+rankCut[a.role])%3;
+ const actor={u:a.u,role:a.role,i,rider:a.rider,fall:a.fall,wound:a.wound,seed:a.seed,key:a.key,run:a.run};
+ let pose=anim;
+ // Keep the two clocks independent while reducing the cross-product of
+ // stride and gesture frames for tiny figures. Never quantize a release,
+ // a pure walk or run, or any frame of the fall itself.
+ if(anim.gait){
+  const step=(anim.footFrames||8)/4;
+  pose={...anim,foot:Math.floor(anim.foot/step)*step};
+  if(anim.state==='attack'&&!a.ranged){
+   if(!a.rider)pose.variant=i;
+   if(anim.frame!==3&&anim.frame!==4)pose.frame=anim.frame&~1
+  }else if(anim.state==='react'||anim.state==='retreat'){
+   if(anim.state==='retreat')pose.variant=0;
+   pose.frame=anim.frame&~1
+  }
+ }
+ actor.renderPose=pose;
+ drawFacing(c,art,actor,pose,pixel,dir);
+ return actor
 }
