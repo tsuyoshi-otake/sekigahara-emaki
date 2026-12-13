@@ -152,11 +152,11 @@ function watchCamera(scene,time,w,h,pixel){
  return v
 }
 function watchEvent(b){
- const join=b.units[10],crossing=b.firstCrossing;
+ const join=b.units[10],contact=b.firstContact;
  if(b.t-join.joinAt<5)return {unit:join,head:join.name,sub:army(join.side)+'に参戦',zoom:2.65};
- if(crossing&&b.t-crossing.time<3.8){
-  const unit=b.units[crossing.id];
-  return {unit,head:unit.name,sub:crossing.kind==='bridge'?'橋に迫る':'浅瀬を渡る',zoom:3.15}
+ if(contact&&b.t-contact.time<3.8){
+  const unit=b.units[contact.id];
+  return {unit,head:unit.name,sub:'先陣が激突',zoom:3.15}
  }
  return null
 }
@@ -294,7 +294,7 @@ class Panorama{
   }
   for(let {p,k,a} of trails){
    const q=(a.seed+tm*.82)%1;
-   if(Terrain.kind(a)==='ford'){
+   if(Terrain.kind(a)==='stream'){
     for(let j=-1;j<=1;j++){
      const f=(q+j*.33+1)%1;
      oval(c,'#fffcdecb',p.x+j*f*12*k,p.y-24*k*f*(1-f),1.15*k,1.6*k)

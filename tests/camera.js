@@ -27,7 +27,7 @@
     const p=fixed.point({x,y});
     assert(p.x>=0&&p.x<=w&&p.y>=0&&p.y<=h);
    }
-   b.t=12;b.firstCrossing={time:11,id:1,kind:'bridge'};
+   b.t=12;b.firstContact={time:11,id:1};
    assert.equal(watchEvent(b).head,b.units[1].name);
    assert(watchCamera(scene,12,w,h,true).pw>w);
    assert.equal(watchCamera(scene,12,w,h,false),fixed);
@@ -42,7 +42,7 @@
  for(const fps of [30,60])for(const speed of [1,2,4]){
   const b=new Battle(E,1),scene={b,resumeShot:speed!==1};
   const wide=watchCamera(scene,0,1280,720,false);
-  let tick=0,previous=null,peak=0,captionChanges=0,samples=0;
+  let tick=0,previous=null,peak=0,captionChanges=0,samples=0,subject=null;
   for(let frame=0;b.winner===null;frame++){
    const time=frame/fps;
    while(tick<Math.floor(frame*speed*30/fps)&&b.winner===null){
@@ -57,15 +57,19 @@
    assert.equal(repeat.ox,v.ox);assert.equal(repeat.oy,v.oy);
    assert.equal(repeat.caption.sub,v.caption.sub);
    const cap=v.caption;
-   // Changes of scene, the river crossing and the alliance get deliberate cuts.
+   // Changes of scene, first contact and the alliance get deliberate cuts.
    const shot=b.t-b.units[10].joinAt<5?'join':
-    b.firstCrossing&&b.t-b.firstCrossing.time<3.8?'crossing':cap.shot;
+    b.firstContact&&b.t-b.firstContact.time<3.8?'contact':cap.shot;
    if(previous?.shot===shot){
     const p=v.point(previous.center),d=Math.hypot(p.x-640,p.y-360);
     peak=Math.max(peak,d);
     assert(d<600/fps,'Camera jumped '+d+'px at '+time+'s ('+speed+'x, '+fps+' fps)');
     if(speed===1&&time>=49.2&&time<=50.9){
-     assert.equal(cap.head,b.units[7].name);
+     // The terrain determines which unit reaches the front. The camera
+     // must keep that live subject throughout this cut.
+     subject??=scene.lens.focus;
+     assert(subject.hp>0&&b.units.includes(subject));
+     assert.equal(cap.head,subject.name);
      samples++;
      if(previous.sub!==cap.sub)captionChanges++;
     }

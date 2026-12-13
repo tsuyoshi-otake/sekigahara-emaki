@@ -4,7 +4,7 @@ const clans=['西軍','中立','東軍'],army=s=>clans[s+1],nameOf=id=>ROSTER[id
 const ROSTER=[
 // Name, initial side, men, x, y, speed, power, spirit
  ['徳川 家康',E,10500,1320,330,15,1.0,92],
- ['井伊 直政',E,5500,910,214,25,1.19,94],
+ ['井伊 直政',E,5500,895,214,25,1.19,94],
  ['福島 正則',E,6500,960,428,22,1.07,88],
  ['黒田 長政',E,6000,1150,128,21,1.04,86],
  ['本多 忠勝',E,3500,1210,514,24,1.21,98],
@@ -12,7 +12,7 @@ const ROSTER=[
  ['島 左近',W,3500,590,214,22,1.28,96],
  ['宇喜多 秀家',W,9500,540,428,19,1.00,90],
  ['大谷 吉継',W,3000,290,514,19,1.16,98],
- ['島津 義弘',W,5500,350,128,22,1.10,94],
+ ['島津 義弘',W,5500,570,118,22,1.10,94],
  ['小早川 秀秋',0,8000,750,548,22,1.06,80]
 ];
 function clock(t){
@@ -28,7 +28,7 @@ class Battle{
   this.units=ROSTER.map(([name,s,men,x,y,speed,power,morale],id)=>({id,name:name.replace(' ',''),side:s,cap:men,hp:men,x,y,speed,power,morale,
    leader:id===0||id===5,order:'auto',goal:null,cool:0,buff:0,moving:false,contact:false,facing:-s||1,engaged:-1,damage:0,
    troops:Troops.company(id,men),path:[],destination:null,dx:-s||1,dy:0,via:null,joinAt:-10}));
-  this.firstCrossing=null;
+  this.firstContact=null;
   // Each side fields 21,500 up front. Only the supporting companies
   // stagger their departure. A new order can override this opening delay.
   const random=seeded(this.seed);
@@ -51,8 +51,8 @@ class Battle{
   if(type==='move'&&(!goal||!Number.isFinite(goal.x)||!Number.isFinite(goal.y)))return false;
   if(!['attack','move','guard','auto'].includes(type))return false;
   u.signalAt=this.t;u.signal=type;
-  const crossing=u.order==='move'&&Terrain.crossings.find(c=>c.kind===Terrain.kind(u.goal));
-  u.via=crossing&&(type==='move'||type==='attack')?{x:crossing.x,y:crossing.y}:null;
+  const via=u.order==='move'&&(type==='move'||type==='attack')&&March.waypoint(u.goal);
+  u.via=via?{x:u.goal.x,y:u.goal.y}:null;
   u.order=type;u.goal=type==='move'?Terrain.snap(goal):goal;
   March.cancel(u);
   if(type==='move'||type==='attack'){
@@ -112,10 +112,6 @@ class Battle{
   for(let i=0;i<live.length;i++){
    const u=live[i];
    if(dist(u,aliveBefore[i])<.03)u.moving=false;
-   const kind=Terrain.kind(u);
-   if(!this.firstCrossing&&(kind==='bridge'||kind==='ford')){
-    this.firstCrossing={time:this.t,id:u.id,kind};
-   }
    const foes=live.filter(v=>v.side!==u.side).sort((a,b)=>dist(a,u)-dist(b,u));
    const reach=v=>dist(u,v)<100&&Terrain.clear(u,v);
    const enemy=u.order==='attack'&&reach(u.goal)?u.goal:foes.find(reach);
@@ -127,13 +123,15 @@ class Battle{
    if(u.order==='guard')strength*=.93;
    Volleys.advance(this,u,foes,strength,losses);
    if(enemy){
+    if(!this.firstContact)this.firstContact={time:this.t,id:u.id};
     if(!u.contact){
      if(u.side===this.side)this.note(u.name+'隊、'+enemy.name+'隊と交戦。','battle',u.id);
      if(this.t-u.signalAt>1){u.signalAt=this.t;u.signal='contact'}
     }
     if(!u.moving)u.facing=Math.sign(enemy.x-u.x)||u.facing;
     const {spear,sword,horse}=u.troops.mix;
-    const mounted=kind==='plain'?1.26:kind==='bridge'||kind==='ford'||kind==='forest'?.72:1;
+    const kind=Terrain.kind(u);
+    const mounted=kind==='plain'||kind==='road'?1.26:kind==='forest'?.72:kind==='paddy'||kind==='stream'?.9:1;
     const close=spear+sword*(u.hp<u.cap*.65?1.22:1)+horse*mounted;
     losses[enemy.id]+=dt*strength*close*(1+.048*Math.sin(this.t*1.6+u.id*3.4));
     press[enemy.id]++;

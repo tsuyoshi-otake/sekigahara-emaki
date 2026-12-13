@@ -5,7 +5,7 @@ const fmt=n=>Math.round(n).toLocaleString('ja-JP');
 let fw,fh,dpr,scale=1,ox=0,oy=0,rotated=false,us=1,tall=false,compact=false;
 let labels=[],anchors=[],fx=[],dirty=true,tokenLayer=$('tokens');
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let view,art,painter,company,screenMode='title',pixel=false,cinemaStart=0,filmClock=0,mouseAt=0,namesVisible=true;
+let view,art,painter,company,screenMode='title',pixel=false,cinemaStart=0,filmClock=0,namesVisible=true;
 const gameEl=$('game');
 const makeCanvas=(w,h)=>{let f=document.createElement('canvas');f.width=w;f.height=h;return f};
 const blurProxy=makeCanvas(24,24);

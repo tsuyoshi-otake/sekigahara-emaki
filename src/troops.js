@@ -31,12 +31,17 @@ const Troops=(()=>{
 })();
 
 const groundNames={
- plain:'平地', river:'川・通行不可', bridge:'橋・縦列', ford:'浅瀬・減速', forest:'林・視界減少',
+ plain:'平地', road:'街道・加速', paddy:'水田・減速', stream:'小川・減速', forest:'林・視界減少',
  hill:'坂道・減速', fence:'柵・迂回', rock:'岩・迂回'
 };
 
 // Orders, projected paths and the AI all use the same walkable coordinates.
 const March=(()=>{
+ function waypoint(p){
+  if(!p)return false;
+  const ground=Terrain.kind(p);
+  return ground==='road'||ground==='stream';
+ }
  function plan(u,target,now){
   const end=Terrain.snap(target);
   u.path=Terrain.route(u,end,u.troops.mounted);
@@ -78,7 +83,7 @@ const March=(()=>{
   const next=u.path[0],d=dist(u,next);
   const {horse}=u.troops.mix;
   const ground=Terrain.kind(u);
-  const riding=ground==='plain'?1+.38*horse:1;
+  const riding=ground==='plain'||ground==='road'?1+.38*horse:1;
   const pace=Terrain.speed(u)*(1-horse)+Terrain.speed(u,true)*horse;
   const slowed=(u.slowUntil>b.t?.76:1)*(u.restUntil>b.t?.82:1);
   const speed=u.speed*pace*riding*slowed*(dn<98?.52:1)*(u.buff?1.18:1);
@@ -95,23 +100,19 @@ const March=(()=>{
  function separate(live,dt){
   for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){
    const u=live[i],v=live[j],d=dist(u,v),friendly=u.side===v.side;
-   if(d>104)continue;
-   const narrow=Terrain.kind(u)==='bridge'||Terrain.kind(v)==='bridge';
-   const limit=friendly?(narrow?58:96):72;
+   const limit=friendly?96:72;
    if(d>=limit||!Terrain.clear(u,v))continue;
    const dx=d?(v.x-u.x)/d:0,dy=d?(v.y-u.y)/d:1;
    const anchor=a=>a.order==='guard'?5+4*a.troops.mix.spear:1;
    const share=anchor(v)/(anchor(u)+anchor(v));
-   // Queue behind an ally travelling the same way. Opposing traffic and
-   // stationary guards must leave room for the other file to pass.
-   const queue=narrow&&u.dx*v.dx>.4&&u.order!=='guard'&&v.order!=='guard';
-   const passing=friendly&&!queue&&(narrow||u.order==='move'||v.order==='move');
+   // Allow allied companies to pass each other on a shared waypoint.
+   const passing=friendly&&(u.order==='move'||v.order==='move'||u.via||v.via);
    const force=(limit-d)*Math.min(.46,dt*(passing?.12:3.4));
    displace(u,-force*dx*share,-force*dy*share);
    displace(v,force*dx*(1-share),force*dy*(1-share));
   }
  }
- return {plan,cancel,step,separate};
+ return {plan,cancel,step,separate,waypoint};
 })();
 
 // Volleys are combat events owned by the simulation. Animation only observes them.

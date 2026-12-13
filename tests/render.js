@@ -140,7 +140,7 @@ for(const pixel of [true,false]){
   assert.equal(trees.length,38);
   for(const tree of trees)assert.deepEqual(tree.p,view.point(tree.world));
   const bank=props.find(p=>p.kind==='reeds');
-  assert(bank,'Missing riverbank');
+  assert(bank,'Missing grass along a field boundary');
   for(const tree of [trees[11],bank]){
    let plant,retainer;
    tree.scenery({drawImage:image=>plant=image});

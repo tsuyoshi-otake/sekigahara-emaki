@@ -64,7 +64,7 @@ class Procession{
   if(t-prev.turnAt>=.13)prev.facing=u.facing;
  }
  matchFighters(){
-  // Pair only opposing companies in actual contact; don't duel on opposite banks.
+  // Pair only opposing companies in actual contact.
   const pairs=[];
   for(const a of this.agents){
    if(!a.melee||a.flight||a.u.side!==W)continue;
@@ -269,16 +269,6 @@ class Procession{
   let x=u.x+depth*facing,y=u.y+dy;
   const marching=u.order==='move'||u.via;
   if(a.ranged&&!marching)({x,y}=this.rearRank(a,x,y,dy));
-  const crossing=Terrain.crossings.find(c=>Math.abs(u.x-c.x)<c.halfWidth+82&&Math.abs(u.y-c.y)<c.halfHeight+30);
-  if(crossing&&(!contact||marching)){
-   // Fold into files before entering the narrows; unfold on the far bank.
-   const width=crossing.kind==='bridge'?12:21;
-   // Leave the banks spread out. Only the ranks about to step onto a deck
-   // should compress; collapsing the entire company hides its captain.
-   const blend=clamp(1-(Math.abs(x-crossing.x)-crossing.halfWidth)/38,0,1);
-   y=lerp(y,crossing.y+clamp(dy/75,-1,1)*width,blend);
-   x+=blend*clamp(depth/85,-1,1)*facing*27;
-  }
   return {x:clamp(x,20,1480),y:clamp(y,56,612)};
  }
  move(a,goal,dt){
@@ -295,16 +285,6 @@ class Procession{
   a.vx=lerp(a.vx,(d?dx*speed/d:0)-push,blend);
   a.vy=lerp(a.vy,d?dy*speed/d:0,blend);
   const q={x:clamp(a.x+a.vx*dt,20,1480),y:clamp(a.y+a.vy*dt,56,612)};
-  // A horse is wider than its ground anchor. When holding the bank,
-  // leave space for the outer hooves without blocking a bridge or ford.
-  if(a.rider&&this.fronts[a.u.id].engaged>=0&&a.u.order!=='move'&&!a.u.via&&!a.flight){
-   for(const sign of [-1,1]){
-    const reach=sign*(a.horse?12:16);
-    if(Terrain.kind({x:q.x+reach,y:q.y})!=='river')continue;
-    q.x=Terrain.kind({x:a.x+reach,y:q.y})==='river'?a.x-sign*dt*32:a.x;
-    break;
-   }
-  }
   const pos=Terrain.moveActor(a,q);
   if(pos===a){a.vx=0;a.vy=0}
   else{a.x=pos.x;a.y=pos.y}
@@ -328,7 +308,7 @@ class Procession{
    const k=1-Math.exp(-dt*12);
    x=lerp(start.x+a.travelX,x,k);y=lerp(start.y+a.travelY,y,k);
   }
-  // Recheck the complete step against the bank, fences and trunks.
+  // Recheck the complete step against rocks, fences and trunks.
   const p=Terrain.moveActor(start,{x:clamp(x,20,1480),y:clamp(y,56,612)});
   if(!placing){a.travelX=p.x-start.x;a.travelY=p.y-start.y}
   a.x=p.x;a.y=p.y;

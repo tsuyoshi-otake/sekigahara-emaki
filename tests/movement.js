@@ -1,4 +1,4 @@
-// Reproduce the crowded opening around the bridge. Measure foot motion at
+// Reproduce the crowded opening between the vanguards. Measure foot motion at
 // a fixed camera transform for each pair of ticks, excluding camera cuts.
 ;(()=>{
  const assert=require('node:assert/strict');

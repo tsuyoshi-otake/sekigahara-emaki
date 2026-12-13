@@ -2,6 +2,61 @@
 // These houses stand beyond the map. No building is baked into a unit's path.
 const preparedPaper=(()=>{
  const sheets=new WeakMap();
+ // Successive washes of verdigris, ink and ochre recede into unpainted
+ // paper. Only the northern skyline sits beyond the actors' depth range.
+ function hillside(c,pixel){
+  const r=seeded(1745);
+  function ridge(x,y,w,h,dark){
+   function edge(u){
+    const top=sn(Math.PI*u);
+    return y-top*(h+4*sn(21*u)+2.3*sn(33*u)+1.7*sn(u*54))
+   }
+   c.save();
+   const ink=c.createLinearGradient(0,y-h,0,y+9);
+   ink.addColorStop(0,dark?'#3c503fe0':'#5d675faf');
+   ink.addColorStop(.42,dark?'#586a45bb':'#8a836780');
+   ink.addColorStop(.72,dark?'#90825394':'#b597656b');
+   ink.addColorStop(1,'#c5a56a00');
+   c.beginPath();
+   for(let i=0;i<=w;i++)c.lineTo(x+i,edge(i/w)+r()*1.9);
+   c.lineTo(x+w,y+13);c.lineTo(x,y+13);c.closePath();
+   c.fillStyle=ink;c.fill();c.clip();
+   for(let i=0;i<w*6;i++){
+    const u=r(),v=r(),px=x+u*w,py=edge(u)+v*v*h;
+    c.fillStyle=i%3?'#39362833':'#e7c18161';
+    c.fillRect(px,py,.52+r()*1.56,.5+r());
+    if(i%17===0)line(c,'#4d432438',.6,px,py,px+4,py+5,px+10,py+8)
+   }
+   c.restore();
+   if(!dark)return;
+   for(let i=0;i<w/4;i++){
+    const u=.04+r()*.92;
+    if(sn(u*53)<-.18)continue;
+    const xx=x+u*w,yy=edge(u)+3.5+r()*5;
+    const high=4+r()*9;
+    line(c,'#393126bd',.65,xx,yy,xx-.7,yy-high);
+    for(let j=0;j<4;j++){
+     const dx=r()*8-4;
+     oval(c,j===1?'#767844b8':'#354132cd',xx+dx,yy-high+Math.abs(dx)*.64,1.4+r()*3,.5+r()*1.6)
+    }
+   }
+  }
+  ridge(511,99,374,55,false);
+  ridge(730,97,309,60,false);
+  ridge(309,138,316,41,true);
+  ridge(667,125,318,52,true);
+  ridge(959,121,233,54,true);
+  // Distant cypresses and an ochre bank anchor the cluster of roofs.
+  for(let i=0;i<34;i++){
+   const x=775+r()*239,y=88+r()*18,h=8+r()*29;
+   line(c,'#49422e',.87,x,y,x+.8,y-h);
+   for(let j=1;j<12;j++){
+    const t=j/12,dx=h*t*(.1+r()*.14),ty=y-h*(1.08-t*.86);
+    poly(c,i%4?'#263b30af':'#4b5637ca',x,ty-6,x-dx,ty+1,x+.8,ty,x+dx,ty+1);
+    line(c,'#a6a061a6',.65,x-dx,ty+.3,x-.3,ty-3)
+   }
+  }
+ }
  function hamlet(c,pixel){
   const r=seeded(1142),reed=pixel?'#907654':'#a48251';
   const post='#544232',deep='#372f29',glint='#c3ac82';
@@ -53,9 +108,12 @@ const preparedPaper=(()=>{
   }
   c.save();c.translate(825,111);c.lineJoin='round';
   oval(c,'#6655322a',73,-18,139,21);
-  verge(73,-21,130);thatch(121,-15,5,.76);
+  verge(73,-21,130);
+  c.save();c.globalAlpha=.84;
+  thatch(-18,-16,3,.58);thatch(15,-26,4,.52);thatch(74,-31,3,.47);
+  c.restore();thatch(121,-15,5,.76);
   thatch(76,-12,3,.68);thatch(27,0,4,.86);
-  verge(-34,4,128);verge(110,-2,90);
+  verge(-34,4,128);verge(110,-2,90);verge(142,-11,150);
   // A low woven fence opens on to the lane.
   for(let [x,y] of [[59,3],[110,-8]]){
    for(let i=0;i<7;i++)line(c,i%2?'#765c3d':'#ad8b5c',1.1,x,y-i,x+32,y-i-7);
@@ -114,11 +172,11 @@ const preparedPaper=(()=>{
  // Portrait changes the direction of travel. The village belongs only on
  // the distant strip of hills outside the playable area in landscape.
  ground.village=(ctx,art,pixel,v)=>{
-  const x=v.ox+v.pw*780/1500,y=v.oy+v.ph*42/716;
-  const w=v.pw*245/1500,h=v.ph*84/716;
+  const x=v.ox+v.pw*300/1500,y=v.oy;
+  const w=v.pw*900/1500,h=v.ph*158/716;
   if(y+h<0||x+w<0||x>v.w||y>v.h)return;
-  const tile=art.sheet('village'+pixel,490,168,c=>{
-   c.scale(2,2);c.translate(-780,-42);hamlet(c,pixel)
+  const tile=art.sheet('village'+pixel,1800,316,c=>{
+   c.scale(2,2);c.translate(-300,0);hillside(c,pixel);hamlet(c,pixel)
   });
   ctx.drawImage(tile,x,y,w,h)
  };

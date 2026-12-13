@@ -2,7 +2,7 @@
 // coordinates and lift trees, boulders and posts in the direction of the sky.
 const drawLandscape=(()=>{
  const sheets=new WeakMap();
- const region={x:40,y:-72,w:1340,h:772};
+ const region={x:-12,y:-72,w:1524,h:772};
  const {x:left,y:top,w:width,h:height}=region;
  function paint(art,pixel,rotated){
   const res=2;
@@ -19,9 +19,8 @@ const drawLandscape=(()=>{
    draw();c.restore();c=ground;
    props.push({kind,world:{x,y},tile,w,h,rx,up})
   }
-  const {features,river,crossings}=Terrain;
-  const bridge=crossings.find(a=>a.kind==='bridge'),ford=crossings.find(a=>a.kind==='ford');
-  const bark=pixel?'#523b2b':'#4c372d',water=pixel?'#71918e':'#454958';
+  const {features}=Terrain;
+  const bark=pixel?'#523b2b':'#4c372d';
   c.scale(res,res);
   if(rotated)c.transform(0,1,1,0,0,0);
   c.translate(-left,-top);
@@ -54,7 +53,7 @@ const drawLandscape=(()=>{
     line(c,'#4635239e',.065,-.62,-.03,-.34,-.68,.02,-.78);
     c.restore()
    }
-   // Gravel on the riverbed has no raised silhouette.
+   // Gravel on the bank has no raised silhouette.
    if(s<4){upright(x,y);body();c.restore()}
    else prop('rock',x,y,Math.ceil(s)+2,Math.ceil(sy*1.3)+2,Math.ceil(sy*.3)+2,body)
   }
@@ -223,130 +222,6 @@ const drawLandscape=(()=>{
    c.bezierCurveTo(l+w*.65,t+h*.22,l+w*.18,t+h*.29,l+w*.5,t+h*.6);
    c.strokeStyle=lane;c.lineWidth=6;c.stroke();
   }
-  function trail(x,y,side,w){
-   for(let i=0;i<45;i++){
-    const u=i/45,d=u*w*side,dy=sn(u*5)*8+u*(side>0?-14:12);
-    wash(x+d,y+dy,12,12,'#b89b7644');
-    for(let sign of [-1,1]){
-     let off=dy+sign*(10+r()*4);
-     line(c,'#7a5c3c40',.7,x+d,y+off,x+d+side*(1-u)*11,y+off+r()*1.6-.8)
-    }
-   }
-  }
-  function stream(){
-   for(const {x,y,halfWidth} of crossings){
-    for(const s of [-1,1])trail(x+s*halfWidth*.7,y,s,140+r()*65)
-   }
-   const riverPath=features.find(f=>f.kind==='river').points;
-   const first=river[0],last=river[river.length-1],half=riverPath[0].x-first.x;
-   // Extend a narrow source towards the mountains, fading into distant mist.
-   const bend=[{x:first.x-63,y:-66},{x:first.x-27,y:-45},{x:first.x-31,y:-27}];
-   const edge=s=>bend.map(({x,y},i)=>({x:x+s*(1+3*i),y}));
-   const shore=[...edge(1),...riverPath,...edge(-1).reverse()];
-   function fade(tint){
-    const g=c.createLinearGradient(0,-50,0,50);
-    g.addColorStop(0,tint.slice(0,7)+'00');g.addColorStop(1,tint);return g
-   }
-   const channel=pixel?'#425d5b':'#282b3c';
-   const shoals=pixel?'#adb39a':'#aaa996';
-   for(const [w,tint] of [[24,'#857e542a'],[14,'#75654c54'],[9,'#52463867'],[6,'#e1d4b293']])stroke(fade(tint),w,shore);
-   c.beginPath();for(const p of shore)c.lineTo(p.x,p.y);
-   c.fillStyle=fade(water+'f4');c.fill();
-   // Break up the pale rims with wet gravel, and wash a deeper blue into
-   // the outside of each bend, leaving the shallows at the ford unpainted.
-   const foam=seeded(9238);
-   for(let i=1;i<river.length;i++){
-    const a=river[i-1],b=river[i];
-    for(let j=0;j<b.y-a.y;j++){
-     const u=j/(b.y-a.y),x=lerp(a.x,b.x,u),y=a.y+j;
-     const fordHere=Math.abs(y-ford.y)<ford.halfHeight;
-     c.globalAlpha=clamp(y/60,0,1);
-     const depth=sn(y*.058)*3.1;
-     if(!fordHere&&j%5===0)wash(x+depth,y,14,12,channel+'5d');
-     if(fordHere)wash(x,y,31,9,shoals+'26');
-     for(let n=0;n<8;n++){
-      const q=x+(foam()-.5)*25;
-      const color=foam()<.53?'#ece9d6':'#293f4a';
-      grainMark(q,y+foam(),color+(n%3?'41':'5c'),.4+foam()*2,.45+foam()*.66)
-     }
-     if(j%4===0){
-      const q=x+(foam()-.5)*20,span=.5+foam()*2.6;
-      line(c,fordHere?'#f7f2d0cd':'#edf1e5a2',.58,q-span,y+.6,q,y,q+span,y+.5);
-      if(j%3===0)line(c,'#f3eddd85',.48,q-span*.6,y+1.8,q+span*1.45,y+1.3)
-     }
-     for(const sign of [-1,1]){
-      const px=x+sign*(half+sn(y*.13)*.93);
-      if(!fordHere&&j%3===0){
-       wash(px+sign*4,y,13,8,pixel?'#6670495f':'#625e4335');
-       wash(px-sign*.8,y,3,4,channel+'98')
-      }
-      for(let n=0;n<11;n++){
-       const z=foam()*foam()*9;
-       const tint=n%3===0?'#f0e6ccab':n%2?'#817c587f':'#47453f81';
-       grainMark(px+sign*(z-.55),y+foam(),tint,.55+foam(),.5+foam()*.8)
-      }
-      if(j%5||fordHere)continue;
-      if(foam()<.35)rock(px,y,.65+foam()*2.6);
-      if(foam()<.45)grass(px+sign*4,y,.74+foam()*.8)
-     }
-    }
-   }
-   c.globalAlpha=1;
-   for(let j=0;j<86;j++){
-    const x=ford.x+(foam()-.5)*ford.halfWidth*1.65,y=ford.y+(foam()-.5)*ford.halfHeight*1.6;
-    oval(c,'#78604284',x,y,1.15,.76);oval(c,'#ece3c994',x-.32,y-.4,.88,.55);
-   }
-   // The stream disappears into a low sedge bed. The two reflected slivers
-   // are only a few units deep, keeping the open ground beyond legible.
-   wash(last.x+14,last.y+7,68,21,'#586146a4');
-   for(let i=0;i<26;i++){
-    const x=last.x+i*1.18,y=last.y+sn(i*.12)*4;
-    wash(x,y,(1-i/26)*15+2,6,water+'c4');
-    grainMark(x,y+foam()*4-2,'#e9e3d8b7',.7+foam()*3.7,.6)
-   }
-   for(let i=0;i<12;i++){
-    const x=last.x-15+foam()*56,y=last.y+6+foam()*6;
-    rock(x,y,1+foam()*2.9);grass(x,y,.8+foam())
-   }
-   reeds(last.x-26,last.y+5,39,9,.92);
-   reeds(last.x+4,last.y+11,58,-6,1.18);
-   reeds(last.x+17,last.y-8,22,13,.68);
-   reeds(681,111,-86,16,.95);reeds(701,118,-35,-6,.64);
-   reeds(769,152,58,-19,.82);reeds(711,271,-53,-6,.86);
-   reeds(767,245,42,3,.57)
-  }
-  function span({x,y,halfWidth:w,halfHeight:h}){
-   c.save();c.translate(x,y);
-   const rise=u=>(1-u*u/(w*w))*4;
-   const rail=(v,z,col,thick)=>{
-    const pts=[];
-    for(let i=0;i<=16;i++){
-     let u=w*(i/8-1);
-     pts.push({x:u-(rotated?z:0),y:v-rise(u)-(rotated?0:z)})
-    }
-    stroke(col,thick,pts)
-   };
-   oval(c,'#2e28237d',0,h-2,w-1,9);
-   rail(h-1,-2,bark,4);
-   for(let i=0;i<17;i++){
-    const u=2*w*i/17-w,v=u+2*w/17;
-    poly(c,['#a48a68','#b29a78','#a18560'][i%3],u,-h-rise(u),v+.5,-h-rise(v),v+.5,h-rise(v),u,h-rise(u));
-    line(c,'#604830',.7,u,-h-rise(u),u,h-rise(u));
-    line(c,'#ddc597',.6,u+.8,-h-rise(u),u+.8,h-rise(u));
-    for(let j=0;j<3;j++){
-     const a=u+1.5+r()*2,b=-h+r()*h-rise(u);
-     line(c,'#75432161',.45,a,b,a+r()*.7,b+3+r()*10)
-    }
-   }
-   c.restore();
-   for(const v of [-h,h]){
-    const posts=Array.from({length:7},(_,i)=>{
-     const u=w*(i/3-1);
-     return {x:x+u,y:y+v-rise(u),height:9}
-    });
-    barrier(posts,true)
-   }
-  }
   function fence([a,b,third,last]){
    const l=(a.y+last.y)/2,h=(b.y+third.y)/2;
    line(c,'#66382044',6,a.x,l+2,b.x,h+2);
@@ -355,20 +230,17 @@ const drawLandscape=(()=>{
     if(j%2)grass(x+1,y+2,1.1);
     return {x,y,height}
    });
-   barrier(posts,false)
+   barrier(posts)
   }
   // Split rails midway between posts. A diagonal fence cannot be sorted
   // correctly against a column of soldiers as one flat rectangular sprite.
-  function barrier(posts,isBridge){
+  function barrier(posts){
    posts.forEach(({x,y,height:h},i)=>{
-    prop(isBridge?'rail':'fence',x,y,11,24,7,()=>{
-     const w=isBridge?2.6:3.8;
+    prop('fence',x,y,11,24,7,()=>{
+     const w=3.8;
      line(c,bark,w,0,0,0,-h);
      line(c,'#b79560',w*.3,-.54,0,-.54,-h);
-     if(isBridge){
-      oval(c,'#564032',0,-h,1.8,1.3);oval(c,'#cfaf7a',-.3,-h-.5,1.2,.6)
-     }
-     for(const z of isBridge?[7]:[5,13]){
+     for(const z of [5,13]){
       for(const other of [posts[i-1],posts[i+1]]){
        if(!other)continue;
        const dx=(other.x-x)*.5,dy=(other.y-y)*.5;
@@ -376,16 +248,15 @@ const drawLandscape=(()=>{
        line(c,bark,2.7,0,-z,u,v);
        line(c,'#b39159',.89,0,-z-.6,u,v-.6)
       }
-      if(!isBridge&&i%3===0)line(c,'#d5bd84',1,-1.5,-z-2,1.5,-z+2,-1,1-z,1,-1-z)
+      if(i%3===0)line(c,'#d5bd84',1,-1.5,-z-2,1.5,-z+2,-1,1-z,1,-1-z)
      }
     });
    })
   }
+  paintFarmland(c,pixel,rotated,{wash,grass,reeds,rock,stroke});
   for(const {kind,points} of features){
    if(kind==='forest')forest(points);
    if(kind==='hill')mountain(points);
-   if(kind==='river')stream();
-   if(kind==='bridge')span(bridge);
    if(kind==='fence')fence(points);
    if(kind==='rock'){
     const n=points.length,x=points.reduce((s,p)=>s+p.x/n,0),y=points.reduce((s,p)=>s+p.y/n,0);
@@ -452,13 +323,12 @@ const drawLandscape=(()=>{
 
 function drawRipples(c,v,t){
   // A few threads of reflected light, moving only while the simulation advances.
-  const {river,crossings}=Terrain,bridge=crossings.find(p=>p.kind==='bridge');
-  for(let i=1;i<river.length;i++){
-   const p=river[i-1],q=river[i];
+  const {stream}=Terrain;
+  for(let i=1;i<stream.length;i++){
+   const p=stream[i-1],q=stream[i];
    for(let j=0;j<3;j++){
     const u=(t*.38+j*.361+i*.17)%1,y=lerp(p.y,q.y,u);
-    if(y<35||Math.abs(y-bridge.y)<bridge.halfHeight+6)continue;
-    const o=v.point({x:lerp(p.x,q.x,u)+sn(i*13+j)*9,y});
+    const o=v.point({x:lerp(p.x,q.x,u)+sn(i*13+j)*1.7,y});
     if(o.x<0||o.y<0||o.x>v.w||o.y>v.h)continue;
     const w=sn(u*Math.PI)*2.9*v.unit;
     line(c,'#fff9e293',v.unit*.56,o.x-w,o.y,o.x+.25*w,o.y-.21*w,o.x+w,o.y-.12*w)

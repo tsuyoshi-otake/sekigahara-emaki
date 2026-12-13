@@ -119,6 +119,35 @@ async function run(){
   await page.keyboard.press('v');
   const played=await finish();
   assert.equal(await page.textContent('#modalTitle'),played===0?'引き分け':played===1?'勝利':'敗北');
+  // Select a painted waypoint and a final destination using real pointer
+  // events. The route must retain the clicked point after projection.
+  await page.setViewportSize({width:1380,height:776});
+  await page.reload();
+  await page.waitForFunction(()=>typeof company!=='undefined'&&company&&phase==='running');
+  await page.click('#opening [data-action=new]');
+  await page.click('#close');
+  await page.click('#nameToggle');
+  const moveTo=async(x,y)=>{
+   const coords=await page.evaluate(point=>{
+    const p=projected(point),rect=field.getBoundingClientRect();
+    return [p.x+rect.left,p.y+rect.top]
+   },{x,y});
+   await page.mouse.click(...coords);
+  };
+  for(const [x,y,kind] of [[746,447,'road'],[234,532,'stream']]){
+   await page.click('#cmd-move');
+   await moveTo(x,y);
+   assert.equal(await page.evaluate(()=>Terrain.kind(chooseUnit().goal)),kind);
+   await moveTo(750,214);
+   const route=await page.evaluate(()=>{
+    const u=chooseUnit();
+    return {via:u.via,goal:u.goal,order:u.order,legs:u.afterVia.length}
+   });
+   assert.equal(route.order,'move');
+   assert(route.legs>0&&Math.hypot(route.via.x-x,route.via.y-y)<3);
+   assert(Math.hypot(route.goal.x-750,route.goal.y-214)<3);
+   await page.click('#cmd-auto');
+  }
   assert.deepEqual(errors,[]);
   console.log('watch UI OK');
  }finally{await browser.close()}

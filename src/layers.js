@@ -41,7 +41,7 @@ class Layers {
   }
   c.drawImage(this.wash.image,0,0,w,h)
  }
- // Keep the camps legible in the wide shot. Only the crossing and the
+ // Keep the camps legible in the wide shot. Only first contact and the
  // alliance get a short horizontal inscription in the lower margin.
  report(c,w,h,event){
   const size=clamp(Math.min(h*.032,w*.042),14,32);

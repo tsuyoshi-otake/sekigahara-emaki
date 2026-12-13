@@ -46,10 +46,10 @@
    }
   }
   stationary(scene.agents.filter(a=>a.role!=='runner'));
-  const riders=scene.units[ii.id].filter(a=>a.rider),start=riders[0].x;
+  const riders=scene.units[ii.id].filter(a=>a.rider),start={x:riders[0].x,y:riders[0].y};
   assert(test.order(ii,'move',{x:990,y:330}));
   for(let i=0;i<300&&ii.order==='move';i++)tick();
-  assert(ii.order==='guard'&&riders[0].x>start+40);
+  assert(ii.order==='guard'&&dist(riders[0],start)>40);
   for(let i=0;i<60;i++)tick(); // Let the rear ranks catch up.
   stationary(riders);
  }
@@ -74,60 +74,75 @@
   assert.deepEqual(scene.destination(bow,dt),{x:1005,y:360});
  }
 
- // Crossing a bridge in opposite directions should not lock two allied companies.
- for(const y of [210,214,218]){
+ // Two allied columns must be able to exchange sides via the same landmark.
+ const road={x:746,y:447};
+ for(const y of [443,447,451]){
   const swap=new Battle(E,1);
   for(const u of swap.units)u.order='guard';
   const left=swap.units[2],right=swap.units[1];
-  Object.assign(left,{x:590,y});Object.assign(right,{x:910,y});
-  for(const [unit,x] of [[left,910],[right,590]]){
-   assert(swap.order(unit,'move',{x:750,y:214}));
+  Object.assign(left,{x:660,y});Object.assign(right,{x:840,y});
+  for(const [unit,x] of [[left,840],[right,660]]){
+   assert(swap.order(unit,'move',road));
    assert(swap.order(unit,'move',{x,y}));
-   assert.deepEqual(unit.via,{x:750,y:214});
+   assert.deepEqual(unit.via,road);
   }
   for(let j=0;j<1800&&(left.order==='move'||right.order==='move');j++)swap.tick(dt);
-  assert(left.x>900&&right.x<600);
+  assert(left.x>830&&right.x<670);
   assert([left,right].every(u=>u.order==='guard'&&u.signal==='guard'&&!u.via));
  }
 
- // Four companies enter from different angles. Near-vertical approach
- // vectors must not count as same-direction traffic on the bridge.
+ // Four companies approach the same road point from different directions.
  {
   const test=new Battle(E,1);
   for(const u of test.units)u.order='guard';
-  const paths=[[980,428,567,326],[581,163,908,267],[984,144,446,386],[461,315,1035,352]];
+  const paths=[[980,428,567,326],[581,163,908,267],[744,590,746,195],[461,315,1035,352]];
   paths.forEach(([x,y,gx,gy],i)=>{
    const u=test.units[i+1];Object.assign(u,{x,y});
-   test.order(u,'move',{x:750,y:214});test.order(u,'move',{x:gx,y:gy});
+   test.order(u,'move',road);test.order(u,'move',{x:gx,y:gy});
+   assert.deepEqual(u.via,road);
   });
   for(let i=0;i<1800;i++)test.tick(dt);
-  assert(test.units.slice(1,5).every(u=>!u.via),'cross traffic gridlock');
+  assert(test.units.slice(1,5).every(u=>u.hp&&!u.via),'cross traffic gridlock');
  }
 
- // A tap on the edge of a crossing still designates that crossing.
+ // Road and brook waypoints use the selected spot, not the centre of a tile.
+ for(const waypoint of [{x:703,y:454},{x:236,y:532}]){
+  const march=new Battle(E,1),u=march.units[1],goal={x:815,y:190};
+  for(const v of march.units){
+   v.order='guard';
+   if(v.side===W)v.x=75;
+  }
+  assert(march.order(u,'move',waypoint));
+  assert(march.order(u,'move',goal));
+  assert.deepEqual(u.via,waypoint);
+  assert.deepEqual(u.path.at(-1),waypoint);
+  assert.deepEqual(u.afterVia.at(-1),goal);
+  let nearest=Infinity;
+  for(let i=0;i<3000&&u.order==='move';i++){
+   march.tick(dt);
+   nearest=Math.min(nearest,dist(u,waypoint));
+  }
+  assert(nearest<=3,'explicit waypoint was ignored');
+  assert(!u.via&&u.order==='guard'&&dist(u,goal)<=3);
+ }
  {
   const march=new Battle(E,1),u=march.units[1];
-  for(const v of march.units)v.order='guard';
-  march.order(u,'move',{x:773,y:298});
-  march.order(u,'move',{x:495,y:156});
-  assert.deepEqual(u.via,{x:730,y:318});
-  let ford=false;
-  for(let i=0;i<600&&u.order==='move';i++){
-   march.tick(dt);
-   if(Terrain.kind(u)==='ford'&&u.x<735)ford=true;
-  }
-  assert(ford,'explicit ford was ignored');
+  march.order(u,'move',road);march.order(u,'attack',march.foe);
+  assert.deepEqual(u.via,road);
+  march.order(u,'guard');assert.equal(u.via,null);
+  march.order(u,'move',{x:708,y:317});march.order(u,'move',road);
+  assert.equal(u.via,null,'ordinary movement target became a waypoint');
  }
 
- // Adjacent opponents on opposite banks may exchange a volley but cannot
+ // Adjacent opponents across a fence may exchange a volley but cannot
  // enter melee. Each impact is applied once, and reordering cancels wind-up.
  function across(){
   const test=new Battle(E,1);
   const a=test.units[1],v=test.units[6];
   for(const u of test.units)u.order='guard';
-  Object.assign(a,{x:775,y:179});Object.assign(v,{x:704,y:179});
+  Object.assign(a,{x:375,y:310});Object.assign(v,{x:375,y:381});
   a.readyAt={bow:0,gun:10};
-  assert(!Terrain.clear(a,v));return {test,a,v};
+  assert(!Terrain.clear(a,v)&&Terrain.visible(a,v));return {test,a,v};
  }
  {
   const {test,a,v}=across();
@@ -136,6 +151,7 @@
   for(let j=0;j<90&&!shot.resolved;j++)test.tick(dt);
   assert(shot.hit&&v.hp<v.cap&&!a.contact&&v.slowUntil>test.t);
   const hp=v.hp;test.tick(dt);assert.equal(v.hp,hp);
+  assert.equal(test.firstContact,null);
  }
  {
   const {test,a}=across();test.tick(dt);
@@ -143,7 +159,23 @@
   for(let j=0;j<40;j++)test.tick(dt);
   assert(shot.cancelled&&!shot.fired&&!shot.hit);
  }
+ // The former centre line must allow contact even away from the road.
+ {
+  const test=new Battle(E,1),a=test.units[1],v=test.units[6];
+  for(const u of test.units)u.order='guard';
+  Object.assign(a,{x:775,y:179});Object.assign(v,{x:704,y:179});
+  test.tick(dt);
+  assert(a.contact&&v.contact);
+  assert.equal(test.firstContact.time,test.t);
+  assert([a.id,v.id].includes(test.firstContact.id));
+  test.tick(dt);assert.equal(test.firstContact.time,dt);
+ }
  const seen=new Set(),frames=new Set(),signals=new Set();
+ function record(a,m){
+  if(!Motion.clips[a.role]?.[m.state])return;
+  const key=[a.role,m.state,m.variant].join('/');
+  seen.add(key);frames.add(key+'/'+m.frame);
+ }
  const snapshot=b=>b.units.map(u=>[u.hp,u.morale,u.x,u.y,u.side,u.engaged]);
  const control=new Battle(E,1);
  // Measure at the ground anchor, independent of camera movement. Remember
@@ -174,16 +206,23 @@
    else if(!a.fall&&step-start.step>=7){
     assert(dist(a,start)<8,'sliding '+a.u.name+' '+a.role+' '+a.key+' at '+s.t);
    }
-   if(!Motion.clips[a.role]?.[m.state])continue;
-   const key=[a.role,m.state,m.variant].join('/');
-   seen.add(key);frames.add(key+'/'+m.frame);
+   record(a,m);
   }
  }
  assert.notEqual(b.winner,null);assert.deepEqual(snapshot(b),snapshot(control));
  assert.equal(b.winner,control.winner);assert.equal(b.log.filter(e=>e.kind==='join').length,1);
- assert(b.firstCrossing);
+ assert(b.firstContact&&b.firstContact.time>0&&b.firstContact.time<b.units[10].joinAt);
+ // A different route can end a battle before a rare reaction is played.
+ // Supplement only clip coverage; the full seed-zero checks above still apply.
+ for(let seed=1;seed<=3&&frames.size<288;seed++){
+  const battle=new Battle(E,1,seed),scene=new Procession(battle);
+  while(battle.winner===null&&battle.t<240&&frames.size<288){
+   battle.tick(dt);scene.update(dt);
+   for(const a of scene.agents)if(a.life)record(a,Motion.pose(a,scene.t));
+  }
+ }
  assert.equal(seen.size,50);assert.equal(frames.size,288);
  assert(mountedSignals>=25&&walkingAttacks>0,'missing simultaneous actions and steps');
  assert(signals.has(1)&&signals.has(6)&&signals.has(10));
- console.log('Formations: 328 actors, bridge traffic, volley timing, camera independence, 50 clips and all 288 frames passed');
+ console.log('Formations: 328 actors, waypoint traffic, volley timing, camera independence, 50 clips and all 288 frames passed');
 })();
