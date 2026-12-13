@@ -92,8 +92,10 @@ async function run(){
 
   await page.keyboard.press('v');
   await page.setViewportSize({width:844,height:390});
-  // A slow rotation may outlast auto-hide. Wake the controls on open ground.
-  await page.touchscreen.tap(422,195);
+  // Pause after rotation to keep the controls visible on slow software
+  // renderers. The running, auto-hidden bars are exercised by wake() above.
+  await page.keyboard.press('Space');
+  assert.equal(await page.evaluate(()=>phase),'paused');
   await page.tap('#joinNow');
   assert.equal(await page.evaluate(()=>sim.seed),seed,'switching views restarted the opening');
   const after=await getView();
