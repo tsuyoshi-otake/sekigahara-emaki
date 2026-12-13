@@ -70,6 +70,8 @@ async function run(){
   await page.reload();
   await page.waitForFunction(()=>typeof company!=='undefined'&&company&&phase==='running');
   await start();
+  const seed=await page.evaluate(()=>sim.seed);
+  assert(Number.isInteger(seed));
   await page.tap('#joinNow');
   await page.tap('#zoom [data-action=plus]');
   await page.tap('#zoom [data-action=plus]');
@@ -90,7 +92,10 @@ async function run(){
 
   await page.keyboard.press('v');
   await page.setViewportSize({width:844,height:390});
+  // A slow rotation may outlast auto-hide. Wake the controls on open ground.
+  await page.touchscreen.tap(422,195);
   await page.tap('#joinNow');
+  assert.equal(await page.evaluate(()=>sim.seed),seed,'switching views restarted the opening');
   const after=await getView();
   assert.equal(after.scale,before.scale);
   assert(Math.hypot(after.focus.x-before.focus.x,after.focus.y-before.focus.y)<.001);

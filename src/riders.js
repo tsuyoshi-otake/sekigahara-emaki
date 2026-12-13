@@ -87,15 +87,16 @@ const riderInk=(()=>{
  }
  function pose(anim,id){
   const {state,variant:v,frame,frames}=anim;
-  const t=frame/frames,cycle=2*PI*t,q=frame/Math.max(frames-1,1);
+  // A command follows the event frame while the mount follows the ground.
+  const t=anim.gait?anim.foot/8:frame/frames,cycle=2*PI*t,q=frame/Math.max(frames-1,1);
   const rise=q===1?0:sin(PI*q),breathe=.5-.5*cos(cycle),beat=sin(cycle);
   const attack=state==='attack',idle=state==='idle',react=state==='react';
   const signal=state==='signal'&&id>=0?rise:0,fall=state==='fall'?q:0;
   const stop=state==='stop'||(react&&v===0);
   const rear=react&&v===1?.12+.88*rise:(attack&&v===2||id===10&&signal)?rise:0;
   const charge=attack&&v===0?rise:0,turn=attack&&v===3||state==='turn'?rise:0;
-  const gallop=state==='run'||state==='retreat'||attack&&v!==2;
-  const walk=state==='walk';
+  const gallop=anim.gait?anim.gait===2:state==='run'||state==='retreat'||attack&&v!==2;
+  const walk=state==='walk'||anim.gait===1;
   // Idle cels share a single planted stance. Only the neck, ears, tail,
   // tack and rider change. Signals and a glance back do not imply a gait.
   const ears=idle&&v===1?.16+.84*breathe:0;

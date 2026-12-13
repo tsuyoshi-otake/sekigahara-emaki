@@ -3,15 +3,15 @@ const E=1,W=-1,MAXX=1500,MAXY=650,clamp=(v,l,h)=>Math.min(h,Math.max(l,v)),dist=
 const clans=['西軍','中立','東軍'],army=s=>clans[s+1],nameOf=id=>ROSTER[id][0].replace(' ','');
 const ROSTER=[
 // Name, initial side, men, x, y, speed, power, spirit
- ['徳川 家康',E,12000,1320,330,15,1.0,92],
- ['井伊 直政',E,5000,910,214,25,1.19,94],
- ['福島 正則',E,6000,960,428,22,1.07,88],
- ['黒田 長政',E,5500,1150,128,21,1.04,86],
+ ['徳川 家康',E,10500,1320,330,15,1.0,92],
+ ['井伊 直政',E,5500,910,214,25,1.19,94],
+ ['福島 正則',E,6500,960,428,22,1.07,88],
+ ['黒田 長政',E,6000,1150,128,21,1.04,86],
  ['本多 忠勝',E,3500,1210,514,24,1.21,98],
- ['石田 三成',W,9000,180,330,16,1.02,92],
- ['島 左近',W,4000,590,214,22,1.28,96],
- ['宇喜多 秀家',W,10000,540,428,19,1.00,90],
- ['大谷 吉継',W,3500,290,514,19,1.16,98],
+ ['石田 三成',W,10500,180,330,16,1.02,92],
+ ['島 左近',W,3500,590,214,22,1.28,96],
+ ['宇喜多 秀家',W,9500,540,428,19,1.00,90],
+ ['大谷 吉継',W,3000,290,514,19,1.16,98],
  ['島津 義弘',W,5500,350,128,22,1.10,94],
  ['小早川 秀秋',0,8000,750,548,22,1.06,80]
 ];
@@ -20,14 +20,22 @@ function clock(t){
  return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 }
 function general(s){return s===E?0:5}
+function seeded(n){return ()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)}
 class Battle{
- constructor(side=E,difficulty=1){
+ constructor(side=E,difficulty=1,seed=0){
+  this.seed=seed>>>0;
   this.side=side;this.difficulty=difficulty;this.t=0;this.log=[];this.events=[];this.winner=null;this.reason='';this.pact=false;this.wave=0;
   this.units=ROSTER.map(([name,s,men,x,y,speed,power,morale],id)=>({id,name:name.replace(' ',''),side:s,cap:men,hp:men,x,y,speed,power,morale,
    leader:id===0||id===5,order:'auto',goal:null,cool:0,buff:0,moving:false,contact:false,facing:-s||1,engaged:-1,damage:0,
    troops:Troops.company(id,men),path:[],destination:null,dx:-s||1,dy:0,via:null,joinAt:-10}));
   this.firstCrossing=null;
-  for(const u of this.units)Volleys.create(u,0);
+  // Each side fields 21,500 up front. Only the supporting companies
+  // stagger their departure. A new order can override this opening delay.
+  const random=seeded(this.seed);
+  for(const u of this.units){
+   u.departAt=u.leader?110:!u.side||u.id===1||u.id===6?0:random()*4;
+   Volleys.create(u,0);
+  }
  }
  get me(){return this.units[general(this.side)]}
  get foe(){return this.units[general(-this.side)]}
@@ -77,7 +85,7 @@ class Battle{
    const near=foes[0],dn=dist(u,near);
    if(u.order==='attack'&&!u.goal.hp){u.order='auto';u.goal=null;u.via=null;March.cancel(u)}
    let target=null;
-   const guard=u.order==='guard'||(u.order==='auto'&&u.leader&&this.t<110);
+   const guard=u.order==='guard'||(u.order==='auto'&&this.t<u.departAt);
    if(u.order==='move'){target=u.goal}
    else if(u.order==='attack')target=u.goal;
    else if(!guard){
@@ -135,7 +143,7 @@ class Battle{
   }
   for(let u of live){
    let loss=losses[u.id];
-   if(u.order==='guard'||(u.order==='auto'&&u.leader&&this.t<110))loss*=.76-.18*u.troops.mix.spear;
+   if(u.order==='guard'||(u.order==='auto'&&this.t<u.departAt))loss*=.76-.18*u.troops.mix.spear;
    if(u.buff)loss*=.90;
    if(loss>0){
     u.damage=loss/dt;

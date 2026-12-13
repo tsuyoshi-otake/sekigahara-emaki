@@ -14,7 +14,15 @@ const Motion=(()=>{
  }
  function pose(a,t){
   const role=a.lord?'horse':a.role,u=a.u;
-  const use=(state,variant,phase)=>clip(role,state,variant,phase);
+  // Upper-body events have a clock of their own. Keep feet and hooves
+  // on the same distance-based cycle across the start and end of a gesture.
+  const use=(state,variant,phase)=>{
+   const m=clip(role,state,variant,phase);
+   if(a.gait&&state!=='walk'&&state!=='run'&&!a.fall){
+    m.gait=a.gait;m.foot=Math.floor(a.walk%1*8);
+   }
+   return m;
+  };
   if(a.fall){
    // Finish the recoil already in progress, then collapse without turning.
    const recoil=.24,elapsed=a.run-(a.shock?recoil*Math.max(.25,a.shock):0);
@@ -32,8 +40,8 @@ const Motion=(()=>{
   if(a.shock>0)return use('react',a.reaction,1-a.shock);
   if(a.fighting)return use('attack',a.key+Math.floor(a.charge),a.charge%1);
   if(a.volley?.fired&&t-a.volley.start<1.15)return use('retreat',0,(t-a.volley.start-.8)/.35);
-  if(t-a.turnAt<.26)return use('turn',0,(t-a.turnAt)/.26);
   if(a.gait)return use(a.gait===2?'run':'walk',0,a.walk%1);
+  if(t-a.turnAt<.26)return use('turn',0,(t-a.turnAt)/.26);
   if(t-a.stopAt<.34)return use('stop',0,(t-a.stopAt)/.34);
   if(u.order==='guard'&&ago<1.8)return use('brace',0,ago/1.8);
   if((u.buff>0||u.signal==='join')&&ago<2)return use('rally',0,ago/2);
@@ -42,5 +50,7 @@ const Motion=(()=>{
   const variant=(a.key+Math.floor(cycle)*(a.key%2?n-1:1))%n;
   return use('idle',variant,cycle%1);
  }
- return {clips,pose};
+ // Mixed cels need their own cache key and the full untrimmed silhouette.
+ const footKey=m=>m.gait?'~'+m.gait+m.foot:'';
+ return {clips,pose,footKey};
 })();

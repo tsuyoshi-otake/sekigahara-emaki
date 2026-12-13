@@ -49,7 +49,8 @@
   const b=new Battle(),s=new Procession(b);
   // The opening crowd used to push this horse to the right for over a
   // second while its walking and galloping poses faced left.
-  const rider=s.agents[215];
+  const rider=s.units[7].find(a=>a.role==='horse');
+  rider.u.departAt=0; // Reproduce the immediate departure that triggered the shove.
   assert.equal(rider.role,'horse');
   let steps=0;
   for(let i=0;i<73;i++){

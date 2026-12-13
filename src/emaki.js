@@ -2,7 +2,6 @@
 // position, gait, opponent, recovery interval and escape route.
 const TAU=Math.PI*2,sn=Math.sin,cs=Math.cos,lerp=(a,b,t)=>a+(b-a)*t;
 const easing=t=>clamp(t,0,1)**2*(3-2*clamp(t,0,1));
-function seeded(n){return ()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)}
 function line(c,col,w,...p){
  c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.stroke()
 }

@@ -88,7 +88,8 @@ const Terrain=(()=>{
      a.y<z.y0&&b.y<z.y0||a.y>z.y1&&b.y>z.y1)return -1;
   let lo=0,hi=1;
   for(const e of z.edges){
-   const u=e.d-a.x*e.nx-a.y*e.ny,v=e.d-b.x*e.nx-b.y*e.ny;
+   // Match contains()'s rounding at the bank, even for tiny crowd corrections.
+   const u=e.d-(a.x*e.nx+a.y*e.ny),v=e.d-(b.x*e.nx+b.y*e.ny);
    if(u<0){
     if(v<0)return -1;
     lo=Math.max(lo,u/(u-v));

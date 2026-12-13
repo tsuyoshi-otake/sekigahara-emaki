@@ -38,7 +38,7 @@
     peak=Math.max(peak,d);
     assert(d<600/fps,'Camera jumped '+d+'px at '+time+'s ('+speed+'x, '+fps+' fps)');
     if(speed===1&&time>=49.2&&time<=50.9){
-     assert.equal(cap.head,b.units[6].name);
+     assert.equal(cap.head,b.units[7].name);
      samples++;
      if(previous.sub!==cap.sub)captionChanges++;
     }

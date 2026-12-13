@@ -31,6 +31,11 @@
  assert.deepEqual(T.snap(p(1600,0),true),p(1480,56));
  const bank=T.snap(p(732,90));
  assert(T.passable(bank)&&bank.y===90&&bank.x>732&&bank.x<733);
+ // A crowd correction pushed Ii onto the river boundary at 45.67 seconds.
+ const shore=p(758.2556364220263,170.01252538227567);
+ const edge=p(758.2556364220128,170.01252538225054);
+ assert(T.passable(shore)&&!T.passable(edge));
+ assert(!T.clear(shore,edge)&&!T.clear(edge,shore));
 
  function check(a,b,mounted){
   const path=T.route(a,b,mounted);

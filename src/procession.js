@@ -45,6 +45,7 @@ class Procession{
    for(const a of this.agents)this.separate(a);
    for(const a of this.agents)this.resolve(a,1/30,true);
   }
+  for(const a of this.agents){a.restX=a.x;a.restY=a.y}
  }
  // Contacts in the simulation may alternate between two equally close
  // enemies. Keep the visual formation intact through brief interruptions.
@@ -370,34 +371,39 @@ class Procession{
    // Let the rear ranks catch up after a march. Once in place, hold their
    // ground even if a messenger or another company passes through the file.
    const errand=a.role==='runner'&&(a.dispatch||a.bowAt>=0&&dist(a,goal)>4);
-   a.standing=!a.flight&&!a.fighting&&!a.threat&&!errand&&t-this.lastMarch[u.id]>1.25&&dist(a,u)<150;
+   // A firing pose has planted feet. Stop both coasting and crowd drift
+   // from the first wind-up frame until the recovery starts.
+   const planted=a.volley&&!a.volley.cancelled&&t-a.volley.start<.8;
+   a.standing=planted||(!a.flight&&!a.fighting&&!a.threat&&!errand&&t-this.lastMarch[u.id]>1.25&&dist(a,u)<150);
    if(a.standing){
     a.vx=a.vy=0;
     if(!a.volley)a.face=u.facing;
    }else this.move(a,goal,dt);
    if(!a.flight)this.separate(a);
   }
-  // Only actual progress along the intended path or the marching column
-  // counts as a stride. A sideways nudge or a shove backwards is not a step.
+  // Use the final displacement, after steering, crowd pressure and terrain.
+  // A single bump from rest does not start a step. Sustained sideways or
+  // backward movement does, even if it opposes the intended velocity.
   for(const a of this.agents){
    if(!a.life||a.fall)continue;
    this.resolve(a,dt);
-   const dx=a.travelX,dy=a.travelY,u=a.u;
-   const speed=Math.hypot(a.vx,a.vy);
-   let d=speed?clamp((dx*a.vx+dy*a.vy)/speed,0,speed*dt):0;
-   if(!a.flight&&u.moving&&speed>0)d=Math.max(d,Math.min(dx*u.dx+dy*u.dy,u.speed*dt));
-   a.pace=d/dt;
-   // Use a short moving average and separate enter/exit thresholds. Do
-   // not count a shove as a stride or let it restart the stopping pose.
-   const gait=a.gait;
-   a.stride=a.standing?0:lerp(a.stride,a.pace,1-Math.exp(-dt*11));
-   a.gait=a.stride<(gait?6:12)?0:a.stride>(gait===2?23:34)?2:1;
+   const dx=a.travelX,dy=a.travelY,d=Math.hypot(dx,dy),gait=a.gait;
+   a.stride=a.standing?0:lerp(a.stride,d/dt,1-Math.exp(-dt*11));
+   if(a.standing||a.stride<.5){
+    a.gait=0;
+    a.restX=a.x;a.restY=a.y;
+   }else if(gait||a.stride>5&&dx*a.vx+dy*a.vy>0||
+            Math.hypot(a.x-a.restX,a.y-a.restY)>1.2){
+    a.gait=a.stride>(gait===2?23:34)?2:1;
+    a.restX=a.x;a.restY=a.y;
+   }
+   a.pace=a.gait?d/dt:0;
    if(!a.fighting&&!a.flight&&!a.shock&&(!a.volley||t-a.volley.start>=.8)){
     a.face=a.gait&&Math.abs(dx)>.35*Math.abs(dy)&&Math.abs(dx)>.12?Math.sign(dx):a.prevFace;
    }
    if(a.prevFace!==a.face&&t-a.turnAt>.3)a.turnAt=t;
    if(gait&&!a.gait)a.stopAt=t;
-   a.walk+=d/(a.rider?40:25);
+   if(a.gait)a.walk+=d/(a.rider?40:25);
   }
   this.hits=this.hits.filter(h=>t-h.time<.48);
   this.shots=this.shots.filter(h=>t-h.impact<.5);

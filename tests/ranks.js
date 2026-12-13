@@ -136,6 +136,11 @@
  const seen=new Set(),frames=new Set(),signals=new Set();
  const snapshot=b=>b.units.map(u=>[u.hp,u.morale,u.x,u.y,u.side,u.engaged]);
  const control=new Battle(E,1);
+ // Measure at the ground anchor, independent of camera movement. Remember
+ // the start of a held foot frame even across changes of upper-body pose.
+ const held=[];
+ let mountedSignals=0,walkingAttacks=0;
+
  for(let step=0;step<7300&&b.winner===null;step++){
   b.tick(dt);s.update(dt);control.tick(dt);
   if(step%100===0)assert.deepEqual(snapshot(b),snapshot(control),'visuals changed the battle');
@@ -145,7 +150,20 @@
    assert(Terrain.clearOfTrees(a,a.rider),'sprite on trunk '+a.key);
    const m=Motion.pose(a,s.t);
    assert(Number.isInteger(m.frame)&&m.frame>=0&&m.frame<m.frames);
-   if(a.lord&&m.state==='signal')signals.add(a.u.id);
+   if(a.lord&&m.state==='signal'){
+    signals.add(a.u.id);
+    if(a.u.id===1&&m.gait)mountedSignals++;
+   }
+   if(m.state==='attack'&&m.gait)walkingAttacks++;
+   if(a.ranged&&m.state==='attack'){
+    assert.equal(a.x,a.prevX);assert.equal(a.y,a.prevY);
+   }
+   const foot=m.foot??(m.state==='walk'||m.state==='run'?m.frame:-1);
+   const start=held[a.key];
+   if(!start||foot!==start.foot)held[a.key]={foot,x:a.x,y:a.y,step};
+   else if(!a.fall&&step-start.step>=7){
+    assert(dist(a,start)<8,'sliding '+a.u.name+' '+a.role+' '+a.key+' at '+s.t);
+   }
    if(!Motion.clips[a.role]?.[m.state])continue;
    const key=[a.role,m.state,m.variant].join('/');
    seen.add(key);frames.add(key+'/'+m.frame);
@@ -155,6 +173,7 @@
  assert.equal(b.winner,control.winner);assert.equal(b.log.filter(e=>e.kind==='join').length,1);
  assert(b.firstCrossing);
  assert.equal(seen.size,50);assert.equal(frames.size,288);
+ assert(mountedSignals>=25&&walkingAttacks>0,'missing simultaneous actions and steps');
  assert(signals.has(1)&&signals.has(6)&&signals.has(10));
  console.log('Formations: 328 actors, bridge traffic, volley timing, camera independence, 50 clips and all 288 frames passed');
 })();

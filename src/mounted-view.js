@@ -68,7 +68,7 @@ const {drawRider,drawMountedView}=(()=>{
  function drawRider(c,art,a,anim,pixel){
   const {state,variant,frame,frames}=anim;
   const {home,hero,kit,id,h,coat,f}=outfit(a,state);
-  const z=art.detail||2,key='rider/'+[kit,id,coat,home,state,variant,frame,frames,z].join('/');
+  const z=art.detail||2,key='rider/'+[kit,id,coat,home,state,variant,frame,frames,z].join('/')+Motion.footKey(anim);
   const tile=art.figure(key,88*z,70*z,pixel,g=>{
    g.scale(z,z);g.translate(44,66);g.lineCap='round';g.lineJoin='round';
    const m=pose(anim,id);m.stance=coat%2?1:-1;
@@ -334,8 +334,9 @@ const {drawRider,drawMountedView}=(()=>{
    id===8?(state==='attack'?boxes.litterAttack:boxes.litter):
    state==='attack'?boxes.attack:state==='signal'?boxes.signal:
    state==='idle'?boxes.idle:boxes.normal;
-  const [x,y,w,height]=box[angle%2];
-  const key='turned/'+[kit,id,coat,home,state,variant,frame,frames,z,angle].join('/');
+  let [x,y,w,height]=box[angle%2];
+  if(anim.gait){x+=4;y+=3;w+=8;height+=6}
+  const key='turned/'+[kit,id,coat,home,state,variant,frame,frames,z,angle].join('/')+Motion.footKey(anim);
   const tile=art.figure(key,w*z,height*z,pixel,g=>{
    g.scale(z,z);g.translate(x,y);g.lineCap='round';g.lineJoin='round';
    const m=pose(anim,id);m.stance=coat%2?1:-1;

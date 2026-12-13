@@ -36,7 +36,7 @@ function guide(){
  else setHint('');
 }
 function setupGame(side=E,diff=1,observe=false){
- silence(true);orchestra=new FieldSound(sample);sim=new Battle(side,diff);selected=general(side);phase='ready';pointing=false;speed=1;fx=[];accum=0;
+ silence(true);orchestra=new FieldSound(sample);sim=new Battle(side,diff,Math.floor(Math.random()*2**32));selected=general(side);phase='ready';pointing=false;speed=1;fx=[];accum=0;
  spectator=observe;
  if(!spectator)sim.note(army(side)+'を指揮。敵大将・'+sim.foe.name+'の撃破を目指せ。');
  sim.events=[];noteUntil=0;$('notice').classList.remove('show');$('inspect').style.display='none';

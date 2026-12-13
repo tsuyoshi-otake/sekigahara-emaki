@@ -26,10 +26,10 @@ const Infantry = (() => {
  const lift=[0,.43,1,1,.89,.54,.28,.08],strike=[0,-.25,-.46,.57,1,.85,.44,.11];
 
  // The pose solver is also the source of the ranged effect attachment points.
- function pose(role,{state,variant:v,frame:f,frames}){
+ function pose(role,{state,variant:v,frame:f,frames,gait,foot}){
   const t=f/frames,phase=t*TAU,w=sn(phase),b=cs(phase),pulse=sn(Math.PI*(f+.3)/frames);
   const idle=state==='idle',action=state==='attack',hit=state==='react';
-  const retreat=state==='retreat',walk=state==='walk'||state==='run'||retreat,run=state==='run';
+  const retreat=state==='retreat',walk=state==='walk'||state==='run'||retreat,run=state==='run'||gait===2;
   const shot=action&&(role==='bow'||role==='gun');
   const size=role==='sword'?1.13:role==='runner'||role==='bow'?.9:1;
   const beat=state==='signal'?w:0;
@@ -97,9 +97,14 @@ const Infantry = (() => {
   }else if(state==='fall'){
    kneel=Math.min(1,t*4);bend=easing((t-.1)*1.4)*1.45;lean-=2*pulse;tilt+=.44*t;
   }
+  // Do not change the gesture clock (w, b) or its hand positions.
+  const legs=gait?foot*TAU/8:phase;
+  if(gait){
+   kneel=0;spread=1;step=cs(legs)*(run?11.6:7.6);
+  }
   lower+=9.5*kneel;
   const y=-16.8+lower-air,sx=x+lean,sy=y-10.6+Math.abs(lean)*.3-raise*.38;
-  return {role,v,f,state,x,y,sx,sy,w,b,look,tilt,bend,reach,arm,step,spread,kick,air,walk,run,kneel,raise,size,action,hit};
+  return {role,v,f,state,x,y,sx,sy,w,b,look,tilt,bend,reach,arm,step,spread,kick,air,walk:walk||!!gait,legWave:gait?sn(legs):w,run,kneel,raise,size,action,hit};
  }
 
  // Ink outlines are deliberately finer than the stitching on the outer edge.
@@ -147,7 +152,7 @@ const Infantry = (() => {
  }
  function leg(c,p,pal,sign){
   const [,dark,light,trouser]=pal;
-  const lift=p.walk?Math.max(0,-sign*p.w)*(p.run?7.2:4.7):sign<0?p.kick:0;
+  const lift=p.walk?Math.max(0,-sign*p.legWave)*(p.run?7.2:4.7):sign<0?p.kick:0;
   const ax=p.x+sign*1.4,ay=p.y-.3;
   let fx=sign*(p.spread+p.step),fy=-1-lift-p.air;
   let kx=(ax+fx)*.5+1.35+lift*.7,ky=(ay+fy)*.5+.25;
@@ -359,7 +364,7 @@ const Infantry = (() => {
    angle=action?[-.72,-.63,-.4,-.22,-.03,-.06,-.29,-.65][f]:-.95+sway;
    if(v===1&&action)angle-=.4;
    if(v===2&&action)angle+=.21;
-   if(p.walk||p.state==='brace')angle=-.45+sway;
+   if(p.walk&&!action||p.state==='brace')angle=-.45+sway;
    px+=3*r-3;py+=r*(v===2?2:-1);gap=4.7;
    angle=Math.max(angle,-Math.asin(clamp((-py-1)/18,0,1)));
   }else if(role==='sword'){
@@ -481,7 +486,7 @@ const Infantry = (() => {
   const id=colors[a.u.id],role=a.role,z=art.detail||2;
   const [width,height,ox]=anim.state==='fall'?fallen:boxes[role],oy=height-5;
   const cut=(a.i??0)%3;
-  const key='foot:'+ [role,id,cut,anim.state,anim.variant,anim.frame,anim.frames,z].join(':');
+  const key='foot:'+ [role,id,cut,anim.state,anim.variant,anim.frame,anim.frames,z].join(':')+Motion.footKey(anim);
   const sprite=art.figure(key,width*z,height*z,pixel,ctx=>{
    ctx.scale(z,z);ctx.translate(ox,oy);ctx.scale(stature,stature);
    const p=pose(role,anim);

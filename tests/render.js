@@ -106,6 +106,20 @@ for(const pixel of [true,false]){
   }
   assert.equal(planted.size,1,'idle hooves '+directionName[dir]);
  }
+ // Hold the command or attack at one frame. The lower legs must still
+ // change on a cache hit for the same upper body in every projection.
+ for(const actor of [scene.units[1][0],scene.units[8][0],cast.find(a=>a.bearer),cast.find(a=>a.role==='spear')]){
+  const state=actor.role==='spear'?'attack':'signal';
+  for(let dir=0;dir<8;dir++){
+   const steps=new Set();
+   for(let foot=0;foot<8;foot++){
+    render(actor,{state,variant:0,frame:3,frames:8,gait:1,foot},dir);
+    const feet=c.getImageData(40,129,144,29).data;
+    steps.add(createHash('sha256').update(feet).digest('hex'));
+   }
+   assert(steps.size>=4,actor.u.name+' '+actor.role+' frozen steps '+directionName[dir]);
+  }
+ }
  // Exercise actual depth ordering. Record which drawImage calls put the
  // moving soldier and the same tree on screen before and after crossing.
  function checkDepth(ctx,view){

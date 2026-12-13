@@ -55,7 +55,7 @@ const FootView=(()=>{
  function leg(c,p,pal,s){
   const [,dark,light,hakama]=pal;
   const {x,y,side,depth,front,kneel,walk}=p;
-  const lift=walk?Math.max(0,-s*p.w)*(p.run?5.9:3.9):s<0?p.kick:0;
+  const lift=walk?Math.max(0,-s*p.legWave)*(p.run?5.9:3.9):s<0?p.kick:0;
   const ax=x+depth*s*1.74;
   const stride=walk?p.step:(p.spread-4)*.7;
   const lateral=walk?2.7:3.7+stride*.38;
@@ -393,9 +393,11 @@ const FootView=(()=>{
  }
  function draw(c,art,a,anim,pixel,dir){
   const role=a.role,z=art.detail||2,view=planes[dir],cut=(a.i??0)%3;
-  const [w,h,x,y]=bounds(role,view,anim),pal=Infantry.palette(a);
+  let [w,h,x,y]=bounds(role,view,anim);
+  if(anim.gait){w+=16;x+=8;h+=5}
+  const pal=Infantry.palette(a);
   // Different units with the same cloth and cut share their cels.
-  const key='inclined:'+role+':'+pal[0]+':'+cut+':'+view+':'+anim.state+':'+anim.variant+':'+anim.frame+':'+anim.frames+':'+z;
+  const key='inclined:'+role+':'+pal[0]+':'+cut+':'+view+':'+anim.state+':'+anim.variant+':'+anim.frame+':'+anim.frames+':'+z+Motion.footKey(anim);
   const tile=art.figure(key,w*z,h*z,pixel,ctx=>{
    ctx.scale(z,z);ctx.translate(x,y);ctx.scale(size,size);
    const p=setPose(role,anim,view);
