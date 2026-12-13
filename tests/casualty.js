@@ -20,8 +20,8 @@
   assert.equal(shaft.time,dt);
   for(let i=0;i<275;i++){
    assert.equal(victim.lodged[0],shaft,'arrow lost during the fall or fade');
-   if(i===155)assert.equal(victim.life,1);
-   if(i===239)assert(Math.abs(victim.life-.5)<1e-6);
+   if(i<25)assert.equal(s.fallen.length,0);
+   if(i>31)assert(s.fallen.length===1&&s.fallen[0]===victim,'lost or duplicate fallen figure');
    const m=Motion.pose(victim,s.t);
    if(m.state==='fall')frames.add(m.frame);
    if(i>=30)assert.equal(m.frame,7);
@@ -30,6 +30,8 @@
   }
   assert.equal(frames.size,8);
   assert.equal(victim.life,0);
+  assert.equal(s.fallen[0],victim);
+  assert.equal(new Procession(new Battle()).fallen.length,0);
  }
  // All non-command roles can be struck. No splash reaction across an
  // empty space and no duplicate recoil at the same point on the same tick.

@@ -178,10 +178,8 @@ const SpriteGallery=(()=>{
    if(role==='bow'){
     line(c,ink,1,14*k,0,14*k+17,0);poly(c,ink,14*k+16,-1,14*k+20,0,14*k+16,1)
    }else{
-    if(!k)poly(c,'#fff3bb',0,0,11,-4,7,0,11,3);
     c.rotate(-angle);
-    c.globalAlpha=.72-k*.17;
-    c.drawImage(art.dust[0],-3,-6-4*k,18+5*k,11+3*k)
+    drawGunSmoke(c,art,angle,k*.25,m.variant,face,!reduced)
    }
   }
   c.restore()
@@ -227,7 +225,8 @@ const SpriteGallery=(()=>{
     current.frames===HorseGait.frames?(current.state==='walk'?78:61):155;
    if(now-last>=delay){
     current.frame=(current.frame+1)%current.frames;
-    last=now;render()
+    last=now;render();
+    if(actor.role==='gun'&&current.state==='attack'&&current.frame===3)sample('report0',.45)
    }
    raf=requestAnimationFrame(tick)
   }

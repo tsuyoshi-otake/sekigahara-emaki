@@ -6,7 +6,7 @@ const crowdCell=28,crowdRow=Math.ceil(MAXX/crowdCell)+2;
 class Procession{
  constructor(battle){
   this.b=battle;this.t=battle.t;this.agents=[];this.units=[];this.match=0;
-  this.hits=[];this.shots=[];this.r=seeded(16351);
+  this.hits=[];this.shots=[];this.fallen=[];this.r=seeded(16351);
   this.lastMarch=battle.units.map(()=>-10);
   this.fronts=[];this.frontIndex=new FrontIndex();this.firingRanks=new WeakMap();
   const r=this.r;
@@ -377,8 +377,16 @@ class Procession{
    if(!a.life)continue;
    const {u}=a;
    a.prevX=a.x;a.prevY=a.y;a.prevFace=a.face;
-   if(a.flight){a.run+=dt;a.life=clamp(1-(a.run-(a.fall?7:2.5))*.5,0,1)}
-   if(a.fall)continue;
+   if(a.flight){
+    a.run+=dt;
+    if(a.fall){
+     // Recoil and collapse have finished by one second. Retain the
+     // original actor and its facing, but retire it from the moving cast.
+     if(a.run>=1){a.life=0;this.fallen.push(a)}
+     continue
+    }
+    a.life=clamp(1-(a.run-2.5)*.5,0,1)
+   }
    a.shock=Math.max(0,a.shock-dt*2.8);
    if(!a.flight)this.volleys(a);
    const goal=this.destination(a,dt);
@@ -427,6 +435,6 @@ class Procession{
    }
   }
   this.hits=this.hits.filter(h=>t-h.time<.48);
-  this.shots=this.shots.filter(h=>t-h.impact<.5);
+  this.shots=this.shots.filter(h=>h.role==='gun'?t-h.start<gunSmokeTime:t-h.impact<.5);
  }
 }

@@ -288,7 +288,7 @@ function drawFallBase(c,art,a,m,pixel,face,dir){
  }
 }
 class Panorama{
- constructor(kit){this.bearings=new WeakMap();this.art=kit;this.layers=new Layers(kit);this.retainers=[];this.press=[];this.hitboxes=[];
+ constructor(kit){this.bearings=new WeakMap();this.art=kit;this.layers=new Layers(kit);this.fallen=new FallenLayer();this.retainers=[];this.press=[];this.hitboxes=[];
   const r=seeded(91916);
   // A rear guard and each lord's curtain enclosures. The runners use separate paths.
   for(let [id,x,y,z] of [[5,145,297,1],[0,1351,300,1],[9,282,76,.64],[3,1189,82,.65],[10,756,568,.64]]){
@@ -312,6 +312,7 @@ class Panorama{
   c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='low';
   const deck=this.layers.ground(c,v,pixel,tm,s.b.terrain);
   c.imageSmoothingEnabled=!pixel||unit<1.65;
+  this.fallen.draw(c,art,v,s,pixel,this.bearings);
   let visible=(p,r)=>p.x>-r&&p.x<w+r&&p.y>-r&&p.y<h+r;
   if(!v.rotated){
    for(let camp of this.press){
@@ -375,15 +376,8 @@ class Panorama{
    c.save();c.translate(p.x,p.y);c.scale(k*face,k);
    if(a.life!==1)c.globalAlpha=a.life;
    const anim=Motion.pose(a,s.t||t);
-   // Appearance preferences never enter the damage or motion clocks.
-   const level=art.injuryLevel;
-   const inked=a.fall&&level?{...a,wound:level===2?a.injury||'blood':'blood'}:a;
-   if(a.fall){
-    if(level)drawBloodStain(c,inked,anim);
-    drawFallBase(c,art,a,anim,pixel,face,dir)
-   }
-   else if(a.horse&&!riderInk.inCamp(a,anim.state))drawMountShadow(c,dir);
-   else{
+   if(!a.fall&&a.horse&&!riderInk.inCamp(a,anim.state))drawMountShadow(c,dir);
+   else if(!a.fall){
     const w=a.rider?21:8;
     poly(c,'#49372726',-w-3,-.8,-w*.6,-2,w*.7,-1,w+2,.3,w*.4,1.8,0,1,-w,2)
    }
@@ -395,9 +389,7 @@ class Panorama{
     drawBearerStandard(c,art,a,pixel,face,Math.floor(tm*5+a.seed)%10,lean+.035*sn(tm*2+a.seed),-2-lift)
    }
    if(a.lord&&u.id===8&&s.b.terrain.kind(a)==='hill')c.rotate(clamp(a.vy/280,-.1,.1));
-   const drawn=drawCrowdFacing(c,art,inked,anim,pixel,dir)||inked;
-   if(level&&a.lastImpact)ImpactInk.draw(c,a,drawn.renderPose||anim,pixel,dir,v,tm,level);
-   if(level&&a.fall)drawWound(c,drawn,anim,pixel,dir,art);
+   drawRetainer(c,art,a,anim,pixel,dir,v,tm);
    c.restore()
   }
   drawVolleys(c,v,s,adrift,art,tm);
@@ -448,14 +440,8 @@ function drawVolleys(c,v,s,animated,art,tm){
    poly(c,ink,3,0,-2,-1.7,-1,0,-2,1.7);
    poly(c,cream,-13,0,-18,-1.8,-17,0,-18,1.8)
   }else if(shot.role==='gun'){
-   c.translate(x,y);c.scale(k*face,k);c.rotate(tip.angle);
-   if(animated&&time<.105)poly(c,'#ffdb78',-2,0,7,-3,5,-1,14,0,5,1,8,4);
-   for(let j=0;j<4;j++){
-    const f=clamp(time*1.55-j*.055,0,1),r=4+f*(8+j);
-    c.globalAlpha=.72*(1-f);
-    const w=5*r;
-    c.drawImage(art.dust[(shot.a.key+j)%6],4+f*(18+j*4)-w*.5,-f*(11+j*5)+j-2-r,w,2*r)
-   }
+   c.translate(x,y);c.scale(k*face,k);
+   drawGunSmoke(c,art,tip.angle,time,shot.a.key,face,animated);
   }
   c.restore();
   if(shot.struck&&tm>=shot.impact&&tm-shot.impact<.22){

@@ -473,7 +473,7 @@ function loop(now){
    barIdle+=dt;
    if(barIdle>=2.9)gameEl.classList.add('calm')
   }
-  const front=screenMode==='title';
+  const front=screenMode==='title',previousTime=sim.t;
   if(screenMode!=='play')filmClock+=dt;
   accum+=dt*(front?.85:speed);
   while(accum>=1/30&&sim.winner===null){advance();accum-=1/30}
@@ -485,7 +485,7 @@ function loop(now){
    if(sim.winner!==null){
     phase='ended';setMode('play');draw(now*.001);switchPhase();cue(spectator||sim.winner===sim.side?'win':'lose');openPanel('result')
    }else if(!chooseUnit().hp){select(sim.me.id,true);notify('選択した部隊が敗走。大将に戻りました。')}
-   if(phase==='running'&&audioCtx&&audioEnabled&&seLevel)orchestra.tick(dt,company,currentCamera());
+   if(phase==='running'&&audioCtx&&audioEnabled&&seLevel)orchestra.tick(dt,company,currentCamera(),previousTime);
    if(now-lastUI>110){refreshHUD();guide();lastUI=now}
   }
  }

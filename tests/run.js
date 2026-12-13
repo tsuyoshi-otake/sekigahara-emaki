@@ -26,9 +26,9 @@ if(process.argv.includes('--attrition')){
  const keys=['silk','field'];
  Promise.all(keys.map(k=>loadImage(path.join(__dirname,'../assets',k+'.webp')))).then(images=>{
   const art=Object.fromEntries(keys.map((key,i)=>[key,images[i]]));
-  Function('require','images','createCanvas',source+'\n'+read('tests/render.js')+'\n'+read('tests/wounds.js')+'\n'+read('tests/impacts.js'))(require,art,createCanvas);
+  Function('require','images','createCanvas',source+'\n'+read('tests/render.js')+'\n'+read('tests/wounds.js')+'\n'+read('tests/impacts.js')+'\n'+read('tests/field-effects.js'))(require,art,createCanvas);
  }).catch(e=>{console.error(e);process.exitCode=1});
 }else{
- const suite=['tests/terrain.js','tests/ranks.js','tests/battle.js','tests/camera.js','tests/casualty.js','tests/facing.js','tests/camp.js','tests/movement.js','tests/mounts.js'];
+ const suite=['src/report.js','src/theatre.js','tests/sound.js','tests/terrain.js','tests/ranks.js','tests/battle.js','tests/camera.js','tests/casualty.js','tests/facing.js','tests/camp.js','tests/movement.js','tests/mounts.js'];
  Function('require',source+'\n'+suite.map(read).join('\n'))(require);
 }

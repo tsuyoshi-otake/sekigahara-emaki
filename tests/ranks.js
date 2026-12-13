@@ -251,6 +251,10 @@
   assert.notEqual(b.winner,null);assert.deepEqual(snapshot(b),snapshot(control));
   assert(seenShots.size>0&&fallen>3*fled&&fled>0,'balance of falls and withdrawals');
   assert(midFalls>=midFlights&&midFalls>0,'excessive withdrawals 60–90s');
+  const settled=new Set(s.fallen);
+  assert.equal(settled.size,s.fallen.length);
+  assert(s.fallen.every(a=>a.fall&&a.flight&&!a.life&&a.run>=1));
+  assert.equal(settled.size+s.agents.filter(a=>a.fall&&a.life).length,fallen);
   assert.equal(b.winner,control.winner);assert.equal(b.log.filter(e=>e.kind==='join').length,1);
   assert(b.firstContact&&b.firstContact.time>0&&b.firstContact.time<b.units[10].joinAt);
   // A different route can end a battle before a rare reaction is played.

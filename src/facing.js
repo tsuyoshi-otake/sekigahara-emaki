@@ -13,7 +13,9 @@ function screenBearing(v,dx,dy,previous){
 function actorBearing(v,a,t,history){
  let old=history.get(a);
  if(!old||old.rotated!==v.rotated){
-  old={dir:screenBearing(v,a.face,0),rotated:v.rotated};
+  // A change of projection exchanges the axes of a grounded figure.
+  const dir=old&&a.fall?(14-old.dir)%8:screenBearing(v,a.face,0);
+  old={dir,rotated:v.rotated};
   history.set(a,old)
  }
  if(a.fall)return old.dir;
