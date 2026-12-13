@@ -101,6 +101,13 @@ async function run(){
   const result=await finish();
   const label=result===0?'引き分け':result===1?'東軍勝利':'西軍勝利';
   assert.equal(await page.textContent('#modalTitle'),label);
+  for(const side of ['W','E']){
+   await page.tap('#contents [data-action=army'+side+']');
+   assert(await page.evaluate(s=>sim.units.filter(u=>u.side===s).every(u=>
+    document.querySelector('.roster[data-id="'+u.id+'"]').textContent.includes(u.outcome)),side==='E'?1:-1));
+   await page.tap('#contents [data-action=result]');
+   assert.equal(await page.textContent('#modalTitle'),label)
+  }
   await page.tap('#close');
   await page.tap('#start');
   assert.equal(await page.textContent('#modalTitle'),label);
@@ -127,17 +134,24 @@ async function run(){
    await page.tap('#'+side);
    assert.equal(await page.textContent('.roster[data-id="'+id+'"] small'),mix);
    assert(await page.evaluate(()=>$('paper').scrollWidth<=$('paper').clientWidth+1));
+   assert.equal(await page.locator('.sectorHeading').count(),side==='east'?3:4);
+   if(side==='west'){
+    for(const id of [26,27]){
+     const row=page.locator('.roster[data-id="'+id+'"]');
+     assert(await row.isDisabled());assert.match(await row.textContent(),/不参戦/)
+    }
+   }
    await page.tap('#close');
   }
   // Tap empty ground through the inverse of the clockwise UI turn.
   await page.tap('#nameToggle');
   await page.tap('#cmd-move');
   const spot=await page.evaluate(()=>{
-   const r=field.getBoundingClientRect(),p=projected({x:85,y:120});
+   const r=field.getBoundingClientRect(),p=projected({x:85,y:360});
    return [r.right-p.y,r.top+p.x]
   });
   await page.touchscreen.tap(...spot);
-  assert(await page.evaluate(()=>chooseUnit().order==='move'&&dist(chooseUnit().goal,{x:85,y:120})<4));
+  assert(await page.evaluate(()=>chooseUnit().order==='move'&&dist(chooseUnit().goal,{x:85,y:360})<4));
   await page.tap('#cmd-auto');
   await page.tap('#nameToggle');
   await page.tap('#zoom [data-action=plus]');
@@ -200,14 +214,14 @@ async function run(){
    await page.click('#cmd-move');
    await moveTo(x,y);
    assert.equal(await page.evaluate(()=>sim.terrain.kind(chooseUnit().goal)),kind);
-   await moveTo(750,214);
+   await moveTo(553,125);
    const route=await page.evaluate(()=>{
     const u=chooseUnit();
     return {via:u.via,goal:u.goal,order:u.order,legs:u.afterVia.length}
    });
    assert.equal(route.order,'move');
    assert(route.legs>0&&Math.hypot(route.via.x-x,route.via.y-y)<3);
-   assert(Math.hypot(route.goal.x-750,route.goal.y-214)<3);
+   assert(Math.hypot(route.goal.x-553,route.goal.y-125)<3);
    await page.click('#cmd-auto');
   }
   await page.keyboard.press('v');
@@ -221,21 +235,38 @@ async function run(){
   await page.click(confirm);
   assert(await isPlain());
   if(await page.getAttribute('#nameToggle','aria-pressed')==='true')await page.click('#nameToggle');
-  // On open ground the neutral rider is selectable at the same point
-  // where an explicit road waypoint took priority on the farmland map.
-  await moveTo(746,447);
+  // Select a newly added company from the roster. It uses a surname seal
+  // instead of any of the historical portraits in the original catalogue.
+  await page.click('#east');
+  await page.click('.roster[data-id="11"]');
+  assert.equal(await page.textContent('#name'),'細川 忠興');
+  assert.equal(await page.evaluate(()=>getComputedStyle($('bust').firstElementChild,'::before').content),'"細川"');
+  await page.click('#cmd-guard');
+  assert(await page.evaluate(()=>chooseUnit().id===11&&chooseUnit().order==='guard'));
+  await page.click('#cmd-auto');
+  await page.keyboard.press('1');
+  assert(await page.evaluate(()=>chooseUnit()===sim.me));
+  // Use a real hitbox in the Matsuo position. The old waypoint is now
+  // on the battle line, with no neutral company stationed there.
+  const rider=await page.evaluate(()=>{
+   const p=projected(company.units[10][0]);
+   return [p.x+field.getBoundingClientRect().left,p.y+field.getBoundingClientRect().top-5];
+  });
+  await page.mouse.click(...rider);
   assert.equal(await page.textContent('#modalTitle'),'小早川秀秋');
+  assert(await page.evaluate(()=>$('contents').textContent.includes(fmt(sim.units[10].hp))&&
+    $('contents').textContent.includes(fmt(sim.units.filter(u=>!u.side).reduce((n,u)=>n+u.hp,0)))));
   await page.click('#close');
   await page.click('#cmd-move');
   // An unoccupied point along the old road must still allow direct travel.
   assert(await page.evaluate(()=>{
-   const spot={x:720,y:439},p=projected(spot);
+   const spot={x:390,y:391},p=projected(spot);
    return Farmland.kind(spot)==='road'&&pickedUnit(p.x,p.y)===-1
   }));
-  await moveTo(720,439);
+  await moveTo(390,391);
   assert(await page.evaluate(()=>chooseUnit().order==='move'&&!chooseUnit().via&&
-    Math.hypot(chooseUnit().goal.x-720,chooseUnit().goal.y-439)<3));
-  await moveTo(750,214);
+    Math.hypot(chooseUnit().goal.x-390,chooseUnit().goal.y-391)<3));
+  await moveTo(553,125);
   assert(await page.evaluate(()=>chooseUnit().order==='move'&&!chooseUnit().via&&chooseUnit().path.length===1));
   await page.click('#zoom [data-action=plus]');
   await page.click('#zoom [data-action=plus]');

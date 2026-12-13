@@ -3,7 +3,7 @@
  const assert=require('node:assert/strict');
  for(const terrain of [OpenPlain,Farmland])for(const s of [E,W])for(const diff of [0,1,2]){
   for(const tactic of ['auto','pact','buff','attack','guard']){
-   const b=new Battle(s,diff,0,terrain),allies=b.units.filter(u=>u.side===s);
+   const b=new Battle(s,diff,0,terrain),allies=b.units.filter(u=>u.side===s&&!u.inactive);
    if(tactic==='pact'){
     const before=b.me.hp;
     assert(b.negotiate()&&!b.negotiate());
@@ -15,7 +15,7 @@
    }
    while(b.winner===null){
     if(tactic==='buff')for(const u of b.units){
-     if(u.side===s&&u.contact&&u.hp&&!u.cool)assert(b.order(u,'buff'));
+     if(u.side===s&&!u.inactive&&u.contact&&u.hp&&!u.cool)assert(b.order(u,'buff'));
     }
     b.tick(1/30);
     assert(b.t>0&&b.t<=240);
@@ -26,7 +26,8 @@
     const side=b.units[10].side;
     if(b.t<120)assert.equal(side,0);
     else if(b.pact)assert.equal(side,s);
-    else assert(side===E||side===W);
+    else assert.equal(side,E);
+    for(const id of matsuo)assert.equal(b.units[id].side,side);
    }
    assert.equal(b.log.filter(e=>e.kind==='join').length,Number(b.t>=120));
    assert.equal(b.log.filter(e=>e.kind==='end').length,1);
@@ -41,17 +42,17 @@
 ;(()=>{
  const assert=require('node:assert/strict');
  const b=new Battle(E,1,0x12345678);
- for(const side of [E,W]){
-  assert.equal(b.total(side),32000);
-  const leader=b.units[general(side)];
-  assert.equal(b.total(side)-leader.hp,21500);
-  assert.equal(leader.departAt,110);
- }
- for(const id of [1,6,10])assert.equal(b.units[id].departAt,0);
- for(const id of [2,3,4,7,8,9])assert(b.units[id].departAt>=0&&b.units[id].departAt<4);
+ assert.equal(b.units.length,28);
+ assert.equal(b.total(E),BATTLE_ROSTER.reduce((n,row)=>n+(row[1]===E?row[2]:0),0));
+ assert.equal(b.total(W),BATTLE_ROSTER.slice(0,26).reduce((n,row)=>n+(row[1]===W?row[2]:0),0));
+ assert.equal(b.units[0].departAt,90);
+ for(const id of [1,14])assert.equal(b.units[id].departAt,0);
+ for(const id of [2,3,4,6,7,8])assert(b.units[id].departAt>0&&b.units[id].departAt<90);
  b.tick(1/30);
- assert(b.units[1].moving&&b.units[6].moving);
- assert(!b.units[10].moving);
+ assert(b.units[1].moving&&b.units[14].moving);
+ for(const id of [0,2,5,9,10,26,27])assert(!b.units[id].moving);
+ assert(!b.order(b.me,'attack',b.units[26]));
+ assert(!new Battle(W).order(b.units[26],'move',{x:700,y:380}));
  for(const [id,order] of [[2,'move'],[3,'attack']]){
   const u=b.units[id];
   assert(!u.moving&&b.t<u.departAt);
@@ -66,7 +67,6 @@
   assert.notEqual(game.winner,null);
   return {winner:game.winner,time:game.t,units:game.units.map(u=>[u.departAt,u.side,u.x,u.y,u.hp,u.morale])};
  }
- // The original four openings all favour the same army on the plain.
  // Also sample the first four independent starts from the balance suite.
  const {createHash}=require('node:crypto');
  const seeds=[0x12345678,0xabcdef01,0xdeadbeef,0xffffffff];

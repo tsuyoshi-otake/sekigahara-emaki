@@ -16,7 +16,8 @@ function buildMarkers(){
  for(let u of sim.units){
   const el=document.createElement('button');el.className='unit '+faction(u.side);el.dataset.id=u.id;
   el.innerHTML='<span class="txt"><b>'+u.name+'</b><span class="num"></span></span><span class="bar"><i></i></span>';
-  el.setAttribute('aria-label',u.name);tokenLayer.append(el);
+  if(u.inactive){el.disabled=true;el.title=u.name+'　不参戦'}
+  el.setAttribute('aria-label',u.name+(u.inactive?'　不参戦':''));tokenLayer.append(el);
   labels.push({u,el,num:el.querySelector('.num'),bar:el.querySelector('.bar i')})
  }
  resizeStage()
@@ -36,7 +37,14 @@ function resizeStage(restore){
  field.style.setProperty('--unitFont',us+'px');
  for(const l of labels){
   l.vertical=fh>413&&fw>570;
-  l.w=l.vertical?us*1.68:us*((fw<=490?1.25:4.9)+l.u.name.length);l.h=l.vertical?(l.u.name.length*1.1+1.25)*us:us*1.75;
+  // In the short command view, keep the gauge and move the head count
+  // to the selection panel. On the smallest screens use family names.
+  const label=!l.vertical&&(fh<240||fw<780)?BATTLE_ROSTER[l.u.id][0].split(' ')[0]:l.u.name;
+  const count=!l.vertical&&fw>=1140&&fh>=310;
+  l.el.querySelector('b').textContent=label;
+  l.num.style.display=count?'':'none';
+  l.w=l.vertical?us*1.68:us*((count?4.9:2.1)+label.length);
+  l.h=l.vertical?(label.length*1.1+1.25)*us:us*1.75;
   l.el.style.width=l.w+'px';l.el.style.height=l.h+'px';l.drawX=null
  }
  if(!restore||restore.z===1){setView(1,0,0);return}
@@ -83,7 +91,7 @@ function placeMarkers(alpha){
   if(el.className!==cl)el.className=cl;
   if(l.hp!==u.hp||l.pact!==sim.pact||l.side!==u.side){
    l.hp=u.hp;l.pact=sim.pact;l.side=u.side;
-   const val=u.side===0?(sim.pact?'密約':'静観'):fmt(u.hp);
+   const val=u.inactive?'不参戦':u.side===0?(sim.pact?'密約':'静観'):fmt(u.hp);
    if(l.num.textContent!==val)l.num.textContent=val;
    l.bar.style.transform='scaleX('+u.hp/u.cap+')'
   }
@@ -94,10 +102,10 @@ function placeMarkers(alpha){
   let moved=false;
   for(let i=0;i<pool.length;i++)for(let j=0;j<i;j++){
    let a=pool[i],b=pool[j],dx=b.x-a.x,dy=b.y-a.y;
-   let xx=(a.w+b.w)*.5+8-Math.abs(dx),yy=(a.h+b.h)*.5+10-Math.abs(dy);
+   let xx=(a.w+b.w)*.5+(a.vertical?8:5)-Math.abs(dx),yy=(a.h+b.h)*.5+(a.vertical?10:5)-Math.abs(dy);
    if(xx<.1||yy<.1)continue;
    moved=true;
-   if(xx<1.85*yy){let v=Math.sign(dx||1)*xx*.52;a.x-=v;b.x+=v}
+   if(xx<(a.vertical?1.85:3)*yy){let v=Math.sign(dx||1)*xx*.52;a.x-=v;b.x+=v}
    else{let v=Math.sign(dy||1)*yy*.52;a.y-=v;b.y+=v}
    cap(a);cap(b)
   }
@@ -106,7 +114,7 @@ function placeMarkers(alpha){
  for(let l of pool){
   let {el,p,u}=l,k=l.drawX==null||held||phase!=='running'?1:.28;
   l.drawX=k===1?l.x:lerp(l.drawX,l.x,k);l.drawY=k===1?l.y:lerp(l.drawY,l.y,k);
-  const z=u.id===selected?15:1+u.id;
+  const z=u.id===selected?labels.length+1:1+u.id;
   if(z!==l.z){el.style.zIndex=z;l.z=z}
   const x=Math.round(l.drawX-l.w/2),y=Math.round(l.drawY-l.h/2);
   if(l.left!==x||l.top!==y){

@@ -53,6 +53,13 @@
    assert.equal(watchCamera(scene,121,w,h,false),fixed);
    b.t=126;assert.equal(watchEvent(b),null);
    b.units[10].joinAt=-10;
+   for(const [at,id,t] of [['advanceAt',0,90],['breakoutAt',9,165]]){
+    b.t=b[at]=t;
+    const caption=watchCamera(scene,t,w,h,true).caption;
+    assert.equal(caption.head,b.units[id].name);
+    assert.equal(watchCamera(scene,t,w,h,false),fixed);
+    b.t+=3;assert.equal(watchEvent(b),null);
+   }
   }
  }
  for(const fps of [30,60])for(const speed of [1,2,4]){
@@ -74,8 +81,8 @@
    assert.equal(repeat.caption.sub,v.caption.sub);
    const cap=v.caption;
    // Changes of scene, first contact and the alliance get deliberate cuts.
-   const shot=b.t-b.units[10].joinAt<5?'join':
-    b.firstContact&&b.t-b.firstContact.time<3.8?'contact':cap.shot;
+   const cue=watchEvent(b);
+   const shot=cue?.zoom?'cue'+cue.unit.id:cap.shot;
    if(previous?.shot===shot){
     const p=v.point(previous.center),d=Math.hypot(p.x-640,p.y-360);
     peak=Math.max(peak,d);

@@ -43,10 +43,12 @@ art.figure=(key,w,h,pixel,paint)=>{
 // clipping check above, even when an angle is rare in the opening formation.
 for(const historic of [true,false]){
  art.historicFlags=historic;
- for(let id=0;id<11;id++)for(let step=0;step<10;step++){
+ for(let id=0;id<b.units.length;id++)for(let step=0;step<10;step++){
   for(const variant of [0,1,2])for(const mirror of [false,true])art.banner(id,step,variant,false,mirror);
  }
 }
+const auxiliary=b.units.slice(ROSTER.length);
+assert.equal(new Set(auxiliary.map(u=>hash(art.banner(u.id,0,0,false)))).size,auxiliary.length);
 const classic=art.banner(9,0,0,false);
 art.historicFlags=true;
 assert.notEqual(hash(classic),hash(art.banner(9,0,0,false)));
@@ -101,7 +103,7 @@ for(const pixel of [true,false]){
  assert.equal(frames.size,288);
  assert.equal(hooves.size,1,'The 30 idle cels must all have planted hooves');
  for(const group of scene.units)signals.add(render(group[0],{state:'signal',frame:4,frames:8,variant:0}));
- assert.equal(signals.size,11);
+ assert.equal(signals.size,b.units.length);
  const cast=[...Object.keys(Motion.clips),'runner','flag','drum'].map(role=>scene.agents.find(a=>a.role===role));
  cast.push(...scene.units.map(group=>group[0]));
  for(const a of cast){
@@ -121,7 +123,7 @@ for(const pixel of [true,false]){
   const tile=createCanvas(440,256),ctx=tile.getContext('2d');
   const v={w:440,h:256,unit:2,stage:{oy:0,ph:256},point:p=>p};
   const test=new Panorama(new Workshop(images,createCanvas));
-  test.press=[];test.retainers=[];test.layers.ground=()=>[];
+  test.press=[];test.layers.ground=()=>[];
   const actor={...cast.find(a=>a.bearer),x:220,y:204,size:1,flight:true,fall:true,run:2};
   const state={b,agents:[actor],shots:[],hits:[]};
   function draw(t){
@@ -203,7 +205,7 @@ for(const pixel of [true,false]){
    let plant,retainer;
    tree.scenery({drawImage:image=>plant=image});
    const actor={...scene.agents.find(a=>a.role==='spear'),...tree.world,pace:0,fighting:false};
-   const test=new Panorama(art);test.retainers=[];test.fieldGuards=[];test.press=[];
+   const test=new Panorama(art);test.press=[];
    const state={agents:[actor],b:fields.b,shots:[],hits:[],t:0};
    const axis=view.rotated?'x':'y';
    const draw=ctx.drawImage.bind(ctx);
@@ -261,5 +263,5 @@ for(const pixel of [true,false]){
   assert.notEqual(still,paint());
   assert(art.cacheBytes<=52*1024*1024);
  }
- console.log(pixel?'群像図':'金屏風','288 unique cels, 19 figures × 8 directions, planted hooves, landscape and portrait depth passed');
+ console.log(pixel?'群像図':'金屏風','288 unique cels, '+cast.length+' figures × 8 directions, planted hooves, landscape and portrait depth passed');
 }

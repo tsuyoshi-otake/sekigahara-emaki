@@ -15,15 +15,22 @@
   }
   assert.deepEqual([...poses],['signal','rally','idle']);
 
-  // A short march stays inside the camp. The arrival signal precedes
-  // the captain settling into place behind the company.
-  assert(b.order(u,'move',{x:u.x-50*side,y:u.y}));
-  let arrived=false;
-  for(let n=0;n<180;n++){
+  // On the west side the front rank has to clear a space first. Check
+  // arrival at the destination, not just an intermediate halt in traffic.
+  const goal={x:u.x-50*side,y:u.y};
+  assert(b.order(u,'move',goal));
+  let arrived=false,blocked=false;
+  for(let n=0;n<270;n++){
    advance();
-   if(!u.moving&&!a.standing)arrived=true;
+   if(u.order==='move'){
+    if(!u.moving&&a.standing)blocked=true;
+    assert(!seated(),u.name+' sat during a temporary halt');
+   }else if(u.order==='guard'&&!u.moving&&!a.standing)arrived=true;
    if(!a.standing)assert(!seated(),u.name+' moving with the seat');
   }
+  if(side===W)assert(blocked,'expected a pause behind the allied line');
+  assert.equal(u.order,'guard');
+  assert(dist(u,goal)<4);
   assert(arrived&&seated(),u.name+' did not return to camp');
  }
 })();

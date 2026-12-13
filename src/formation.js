@@ -1,49 +1,54 @@
-// A company is a set of files, not five copies of the same figure.
-// Keep the officer and messengers unique, distribute banners across the ranks,
-// and leave a gap between the rear ranks and the front line.
-const figureRatio=.76;
+// Each actor has a permanent place in the company's footprint. Ranks are
+// counted from the fighting edge, files run along that edge.
+const figureRatio=.68;
 function companySlots(u,random){
- const list=u.troops.list;
- const files=list.length>=170?13:11;
+ const {list}=u.troops;
+ const files=Math.max(3,Math.round(u.width/6));
  const counts={front:0,bow:0,gun:0,flag:0};
  const rows=Math.ceil(list.filter(role=>role==='spear'||role==='sword'||role==='horse').length/files);
- const offset=clamp(u.y,128,540)-u.y;
- const grid=(section,width,pitch)=>{
-  const index=counts[section]++,row=Math.floor(index/width);
-  const file=(index%width*5)%width;
-  return {row,lane:(file-(width-1)*.5+(row%2)*.4)*pitch}
+ const pitch=(u.depth*1.27-6)/Math.max(1,rows-1);
+ const grid=section=>{
+  const n=counts[section]++,row=Math.floor(n/files),file=n%files;
+  return {row,file,lane:(file-(files-1)*.5+(row%2?.16:-.16))*2*u.width/files}
  };
+ const rear=role=>Math.ceil(list.filter(r=>r===role).length/files);
+ const rearRows={gun:rear('gun'),bow:rear('bow')};
  return (role,i)=>{
-  let depth=0,dy=0,variant=0;
+  let depth=0,dy=0,variant=0,file=-1,row=-1;
   switch(role){
-   case 'lord':return {depth,dy,variant};
-   case 'runner':depth=-12;dy=i===2?-35:35;break;
-   case 'drum':depth=-46;dy=30;break;
+   case 'lord':return {depth,dy,variant,file,row,pitch};
+   case 'runner':depth=-u.depth*.22;dy=(i===2?-.62:.62)*u.width;break;
+   case 'drum':depth=-u.depth*.42;dy=u.width*.34;break;
    case 'flag':{
     const n=counts.flag++;
-    depth=-102+n%4*46;dy=[-15,-69,39,0,64,-40,12,59,-71,30,-45,4][n%12];
+    depth=u.depth*(-.78+n%4*.35);dy=u.width*[-.22,-.85,.59,0,.81,-.51,.19,.72][n%8];
     variant=n%3===1?2:n%3===2?1:0;
     break
    }
    case 'bow':
    case 'gun':{
-    const {row,lane}=grid(role,files,12);
-    depth=(role==='bow'?-99:-53)-row*14;dy=lane;
+    const slot=grid(role);
+    depth=-u.depth*((role==='bow'?.71:.39)+slot.row*.25/Math.max(1,rearRows[role]-1));
+    dy=slot.lane;
     break
    }
    default:{
-    const {row,lane}=grid('front',files,13.4);
-    depth=98-130*row/Math.max(1,rows-1);
-    dy=lane;
+    const slot=grid('front');
+    file=slot.file;row=slot.row;
+    depth=u.depth-6-pitch*row;dy=slot.lane;
     break
    }
   }
-  return {depth:depth+(random()-.5)*9,dy:dy+offset+(random()-.5)*7,variant}
+  // Seed once per figure. Small differences in stance stay put while
+  // marching and are bounded so even the outer files stay in formation.
+  depth=clamp(depth+(random()-.5)*Math.min(10,.9*pitch),3-u.depth,u.depth-3);
+  dy=clamp(dy+(random()-.5)*9,2-u.width,u.width-2);
+  return {depth,dy,variant,file,row,pitch}
  }
 }
 
-// Reuse fixed spatial bins. The short-range query for a break in the line
-// runs again just before an archer or gunner commits to a firing animation.
+// Reuse fixed spatial bins for checking pressure on the rear and animating
+// nearby blows. This index never supplies a destination or a company target.
 class FrontIndex{
  constructor(){
   this.cols=Math.ceil(MAXX/64)+4;
@@ -52,9 +57,9 @@ class FrontIndex{
  cell(a){return ((a.y>>6)+2)*this.cols+(a.x>>6)+2}
  rebuild(actors){
   for(const bin of this.bins)bin.length=0;
-  for(const a of actors)if(a.melee&&!a.flight&&a.u.side)this.bins[this.cell(a)].push(a)
+  for(const a of actors)if(a.melee&&!a.flight&&inField(a.u))this.bins[this.cell(a)].push(a)
  }
- nearest(a,terrain,radius,engaged){
+ nearest(a,terrain,radius,strike=false){
   const c=this.cell(a),n=radius>64?2:1,inc=this.cols;
   let best=radius*radius,result=null;
   for(let line=c-inc*n;line<=c+inc*n;line+=inc)for(let j=line-n;j<=line+n;j++){
@@ -62,13 +67,11 @@ class FrontIndex{
    for(let k=0;k<bin.length;k++){
     const b=bin[k];
     if(b.u.side===a.u.side||b.flight)continue;
-    if(engaged!==undefined&&(b.load>=2||b.u.id!==engaged&&b.u.engaged!==a.u.id))continue;
+    // A flank exposes a side file. Face to face only the two leading
+    // rows can exchange blows, even while their replacements close up.
+    if(strike&&(b.load>=2||!a.u.contacts.includes(b.u.id)||b.row>0&&b.u.engaged===a.u.id))continue;
     const dx=a.x-b.x,dy=a.y-b.y;
-    let d=dx*dx+dy*dy;
-    if(engaged!==undefined){
-     if(d>best&&a.foe!==b)continue;
-     d=(d+dy*dy)*(a.foe===b?.36:1)
-    }
+    const d=(dx*dx+dy*dy)*(strike&&a.foe===b?.8:1);
     if(d<best&&terrain.clear(a,b)){result=b;best=d}
    }
   }
@@ -76,23 +79,26 @@ class FrontIndex{
  }
 }
 
-// Ease the files back as two companies approach. Without this offset, the
-// leading rows would already have marched through one another at contact.
-function dressRanks(scene,u,dt){
- const f=scene.fronts[u.id],remaining=scene.remaining[u.id];
- let gap=244;
- if(u.side&&remaining&&u.order!=='move'&&!u.via){
-  for(const other of scene.b.units){
-   if(!other.hp||other.side!==-u.side)continue;
-   const d=dist(u,other);
-   if(d<gap&&scene.b.terrain.clear(u,other))gap=d
-  }
+// Close holes from the front of each file. Losing someone in another file
+// never causes a lateral reshuffle. Only the new row zero can fight.
+function dressRanks(group){
+ const ranks=[];
+ for(const a of group){
+  if(!a.melee||a.flight)continue;
+  const row=ranks[a.file]||0;
+  a.depth=Math.min(a.u.depth-3,a.depth+(a.row-row)*a.pitch);
+  a.row=row;
+  ranks[a.file]=row+1;
  }
- const press=clamp(110-gap*.5,0,78);
- const portion=remaining/scene.units[u.id].length;
- f.press=lerp(f.press||0,press,1-Math.exp(-dt*5));
- f.depth=clamp(portion*1.4,.34,1);
- f.frontLine=98-(33+62*(1-portion));
+}
+
+// Turn toward a primary flank along the touching edge. Normalized offsets
+// preserve the same world-space rectangle even for a north/south contact.
+function rankAxis(u,enemy){
+ if(!enemy||!u.contact||u.order==='move'||u.via)return 0;
+ const x=Math.abs(enemy.x-u.x)-u.depth-enemy.depth;
+ const y=Math.abs(enemy.y-u.y)-u.width-enemy.width;
+ return y>x?Math.sign(enemy.y-u.y):0
 }
 
 // Different files participate on successive beats. A disturbed rank is

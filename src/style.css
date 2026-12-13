@@ -60,7 +60,8 @@ header{padding:0 clamp(18px,2.4cqw,54px);border-bottom:2px solid var(--gold);box
  --yoshihiro:url('../assets/portraits/yoshihiro.webp');
  --yoshitsugu:url('../assets/portraits/yoshitsugu.webp');
 }
-.portrait{display:block;position:relative;background-image:var(--face);background-size:var(--pz) auto;background-position:var(--px) var(--py);background-repeat:no-repeat;background-color:#bf9448}
+.portrait{display:block;position:relative;container-type:size;background-image:var(--face);background-size:var(--pz) auto;background-position:var(--px) var(--py);background-repeat:no-repeat;background-color:#bf9448}
+.portrait:before{content:var(--seal,none);position:absolute;inset:6%;border-radius:50%;border:1px solid #e5c892aa;display:grid;place-content:center;writing-mode:vertical-rl;color:#feebc9;font:34cqh/1 var(--brush);letter-spacing:.03em}
 #objective,#notice,#hint{position:absolute;z-index:3;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;pointer-events:none;white-space:nowrap;line-height:1.45;letter-spacing:.07em;text-shadow:0 1px 3px #000}
 #objective{top:0;padding:10px 46px 13px;font-size:clamp(14px,1.18cqw,22px);gap:.86em;color:#fff4d6;background:linear-gradient(90deg,transparent,#231e18ed 10%,#16140ff5 50%,#231e18ed 90%,transparent);clip-path:polygon(0 0,100% 0,96% 76%,85% 94%,65% 94%,42% 100%,17% 95%,5% 82%)}
 #objective span{font-size:.84em;letter-spacing:.18em;color:#ebc878;border-right:1px solid #a2834c;padding-right:.8em}
@@ -117,8 +118,8 @@ h2{text-align:center;margin:0 0 22px;font-size:26px;color:#f2d693;letter-spacing
 .lord:not(.chosen){filter:brightness(.71)}.lord:hover{filter:brightness(1.08)}.lord small{font-size:14px}
 .menuEntry{width:100%;margin-top:10px;gap:14px}.menuEntry:hover,.choice:hover{border-color:#f3d794}
 .roster{justify-content:start;padding:7px 10px;gap:12px;background:linear-gradient(100deg,var(--deep),#141210);letter-spacing:0}
-.roster .portrait{width:43px;height:43px;border-radius:50%;border:1px solid var(--gold)}
-.roster span:last-child{margin-left:auto;text-align:right;font:14px/1.4 var(--serif)}.log{font:15px/1.6 var(--serif);display:flex;gap:14px;border-top:1px solid #ffe2a22e;padding:11px 0}.log b{color:#c6a76d}
+.roster .portrait{flex:none;width:43px;height:43px;border-radius:50%;border:1px solid var(--gold)}
+.roster span:nth-child(2){text-align:left}.roster span:last-child{margin-left:auto;text-align:right;font:14px/1.4 var(--serif)}.log{font:15px/1.6 var(--serif);display:flex;gap:14px;border-top:1px solid #ffe2a22e;padding:11px 0}.log b{color:#c6a76d}
 .resultPic{margin:2px auto 14px}#contents .center{text-align:center}
 #modal.gallery{width:95cqw}#modal.gallery #paper{padding:12px 12px 20px}#artView{display:flex;overflow:auto;align-items:start;max-height:70cqh}#artView img{width:100%;height:auto;cursor:zoom-in}#artView img.large{width:auto;max-width:none;height:max(65cqh,576px);cursor:zoom-out}
 @container viewport (min-width:1850px){.detail{max-width:420px}#zoom,#historyBtn{height:47px}#zoom button{width:47px}}
@@ -166,7 +167,7 @@ h2{text-align:center;margin:0 0 22px;font-size:26px;color:#f2d693;letter-spacing
 #tokens .bar i{display:block;width:100%;height:100%;background:var(--team);transform-origin:left}
 #tokens .unit.chosen{background:#fff1b3;border-color:#392611;box-shadow:0 0 0 2px #ffdc80,0 0 0 3px #60431c}
 #tokens .unit.chosen:after{content:"";border:6px solid transparent;border-top-color:#422e14;position:absolute;left:calc(50% - 6px);bottom:-13px}
-#tokens .unit:hover{z-index:24!important}
+#tokens .unit:hover{z-index:40!important}
 #tokens .badge{display:none}
 #tokens.noNames{display:none}
 #tags,#watchLive,#filmBar,#watchBar{position:absolute;display:flex;align-items:stretch;height:38px;bottom:17px;font-size:14px}
@@ -333,6 +334,9 @@ footer.lacquer{background:linear-gradient(110deg,#27241d,#171715 50%,#27241e);bo
 #contents .choice.lord .portrait{border-color:#6a4c25}
 .lord:not(.chosen){filter:grayscale(.6);opacity:.87}
 .menuEntry:hover,.choice:hover{background:#b5884333;border-color:#91754b;filter:none}
+.roster:disabled{opacity:.77}
+#contents .sectorHeading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;border-bottom:1px solid #795e409e;padding-bottom:4px}
+.sectorHeading small{font-weight:400;color:#524226}
 .roster{background:none;border-bottom:1px solid #795e404a;border-width:0 0 1px;color:#2c2115}
 #paper .primary{letter-spacing:.25em;min-height:53px;margin-block:12px}
 /* Large lettering is brushed. Small labels retain the Mincho text face. */

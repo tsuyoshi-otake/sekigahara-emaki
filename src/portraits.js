@@ -17,6 +17,8 @@ const Portraits=(()=>{
   ['hideaki',379.4,45.47,37.47,'肖像画','小早川秀秋像（部分）','高台寺蔵',commons+'Kobayakawa_Hideaki_cropped.jpg']
  ];
  function style(id){
+  // Companies without a sourced portrait carry a family-name seal.
+  if(!plates[id])return `--seal:'${BATTLE_ROSTER[id][0].split(' ')[0]}';--face:radial-gradient(var(--team),var(--deep))`;
   const [key,zoom,x,y]=plates[id];
   return `--face:var(--${key});--pz:${zoom}%;--px:${x}%;--py:${y}%`
  }

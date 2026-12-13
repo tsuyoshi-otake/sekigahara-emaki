@@ -56,9 +56,9 @@
  <header class="lacquer">
   <div class="brand"><h1>関ヶ原合戦</h1><span class="seal">慶長<br>五年</span><div>慶長五年　九月十五日</div></div>
   <div class="score">
-   <button class="total west" id="west" data-action="armyW" title="西軍の部隊一覧"><svg class="mon"><use href="#ishida"/></svg><span>西軍</span><strong id="westSum">32,000</strong><i></i></button>
+   <button class="total west" id="west" data-action="armyW" title="西軍の部隊一覧"><svg class="mon"><use href="#ishida"/></svg><span>西軍</span><strong id="westSum">—</strong><i></i></button>
    <div class="clock"><small id="hourName">辰の刻</small><svg class="icon"><use href="#sun"/></svg><b id="time">08:00</b></div>
-   <button class="total east" id="east" data-action="armyE" title="東軍の部隊一覧"><svg class="mon"><use href="#aoi"/></svg><span>東軍</span><strong id="eastSum">32,000</strong><i></i></button>
+   <button class="total east" id="east" data-action="armyE" title="東軍の部隊一覧"><svg class="mon"><use href="#aoi"/></svg><span>東軍</span><strong id="eastSum">—</strong><i></i></button>
   </div>
   <nav class="tools"><button id="audioBtn" data-action="sound" aria-label="音の切り替え" title="音の切り替え" aria-pressed="true"><svg class="icon"><use href="#sound"/></svg></button><button data-action="help" aria-label="遊び方" title="遊び方"><span>指南</span></button><button data-action="menu" aria-label="メニュー" title="メニュー"><span>軍議</span></button></nav>
  </header>
@@ -124,6 +124,9 @@
 <script src="assets/sound-3.js"></script>
 <script src="assets/sound-4.js"></script>
 <script src="src/engine.js"></script>
+<script src="src/deployment.js"></script>
+<script src="src/detour.js"></script>
+<script src="src/front.js"></script>
 <script src="src/terrain.js"></script>
 <script src="src/troops.js"></script>
 <script src="src/motion.js"></script>

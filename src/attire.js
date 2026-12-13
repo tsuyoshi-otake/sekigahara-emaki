@@ -12,13 +12,32 @@ const armorNotes=[
  '墨色の具足に薄い布を合わせました。顔立ちや髭、当日の装いは推定です。',
  '東京国立博物館の伝秀秋所用の陣羽織に倣い、緋色に違い鎌の意匠を描きました。'
 ];
+// The additional formations have pictorial liveries, not attributed family
+// crests. Keep the same field signs for both banner settings. Mounted
+// captains share their silhouette, with the coat drawn in the house colour.
+// In BATTLE_ROSTER order: dye, linen, infantry palette, horse, pale ground.
+const supportDress=[
+ ['#374b60','#ede1c4',6,2], ['#48504b','#e1d7bf',0,4,true],
+ ['#395755','#e8d5ab',4,3], ['#403f49','#d3bc86',2,1],
+ ['#70452f','#ebd6af',7,4], ['#263e47','#dbc398',6,0,true],
+ ['#495543','#e5dbbf',5,2], ['#384452','#eddec3',6,1,true],
+ ['#344a4e','#d2bd93',0,3], ['#31353d','#f1e3c8',2,4],
+ ['#803e36','#e1cca4',7,0,true],
+ ['#735638','#e3cd9f',3,2], ['#594533','#d4bf8f',5,1,true],
+ ['#574d3d','#dec999',3,4], ['#6d533d','#ecddba',5,3,true],
+ ['#63342e','#decaa9',7,2], ['#553f38','#dfcfb4',2,1,true]
+].map(([dye,linen,foot,coat,pale])=>({
+ cloth:pale?[linen,dye]:[dye,linen],foot,
+ house:[dye,'#282726',pale?linen:dye,coat]
+}));
+const supportOf=id=>supportDress[id-ROSTER.length];
 // Small emblems on curtains and garments. Field standards have their own
 // designs in standards.js. The colours here are pictorial, not dye samples.
 const silks=[
  ['#e0ddd0','#242831'],['#953a31','#e3cfb4'],['#d8d1ba','#302d2b'],
  ['#30323b','#e4e1cf'],['#352e2b','#ded7bc'],['#e1dbc6','#292623'],
  ['#80342e','#ded3b8'],['#536f79','#e1dbca'],['#435e70','#e5decc'],
- ['#dfdcd1','#292829'],['#b69d68','#322823']
+ ['#dfdcd1','#292829'],['#b69d68','#322823'],...supportDress.map(dress=>dress.cloth)
 ];
 function mon(c,id,x,y,r,fg,bg){
  c.save();c.translate(x,y);c.scale(r,r);c.fillStyle=fg;c.strokeStyle=fg;c.lineWidth=.14;
@@ -58,6 +77,23 @@ function mon(c,id,x,y,r,fg,bg){
    break;
   case 7:bannerDevice(c,7,.9,fg,bg);break;
   default:{
+   if(supportOf(id)){
+    // Four simple, mirror-safe motifs also fit the captain's small badge.
+    switch(id%4){
+     case 0:
+      for(let j=-1;j<=1;j++)line(c,fg,.25,-.83,j*.59+.12,0,j*.59-.19,.83,j*.59+.12);
+      break;
+     case 1:
+      ring();circle(0,-.37,.24);circle(-.36,.26,.24);circle(.36,.26,.24);break;
+     case 2:
+      for(const [x,y] of [[0,-.5],[-.46,.35],[.46,.35]])
+       poly(c,fg,x-.43,y,x,y-.46,x+.43,y,x,y+.46);
+      break;
+     case 3:
+      ring();for(let i=-1;i<=1;i++)line(c,fg,.22,i*.4,-.55,i*.4,.55);break;
+    }
+    break
+   }
    const rows=id===8?['大','吉']:['大一','大万','大吉'];
    c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';
    c.font='bold 14px Sen,serif';c.scale(.051,.045);

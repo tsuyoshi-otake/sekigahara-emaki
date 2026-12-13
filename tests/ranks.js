@@ -9,7 +9,9 @@
  assert.deepEqual(displayPosition(actor,.5),{x:55,y:78});
  assert.equal(displayPosition(actor,1),actor);
  assert.deepEqual(displayPosition({x:60,y:76},.5),{x:60,y:76});
- assert.equal(s.agents.length,1640);
+ assert.equal(s.units.length,b.units.length);
+ assert.equal(s.agents.length,b.units.reduce((n,u)=>n+u.troops.list.length,0));
+ assert(s.agents.length>=1600,'lost the full-field crowd');
  for(const group of s.units){
   const roles=new Set(group.map(a=>a.role));
   assert.deepEqual(roles,new Set([...Troops.roles,'lord','flag','runner','drum']));
@@ -34,7 +36,12 @@
  // Settled ranks keep their footing, both before and after a march.
  for(const terrain of maps){
   const test=new Battle(E,1,0,terrain),scene=new Procession(test),ii=test.units[1];
-  for(const u of test.units)u.order='guard';
+  // Suppress hostile pressure for this stationary drill. Adjacent
+  // battle lines can otherwise respond to incoming volleys while guarding.
+  for(const u of test.units){
+   u.order='guard';
+   if(u.side===W)u.inactive=true;
+  }
   const tick=()=>{test.tick(dt);scene.update(dt)};
   function stationary(actors){
    const initial=actors.map(a=>({a,x:a.x,y:a.y,walk:a.walk}));
@@ -48,7 +55,7 @@
   }
   stationary(scene.agents.filter(a=>a.role!=='runner'));
   const riders=scene.units[ii.id].filter(a=>a.rider),start={x:riders[0].x,y:riders[0].y};
-  assert(test.order(ii,'move',{x:990,y:330}));
+  assert(test.order(ii,'move',{x:ii.x-90,y:ii.y}));
   for(let i=0;i<300&&ii.order==='move';i++)tick();
   assert(ii.order==='guard'&&dist(riders[0],start)>40);
   for(let i=0;i<60;i++)tick(); // Let the rear ranks catch up.
@@ -63,9 +70,9 @@
   const bow=unit.find(a=>a.role==='bow'),gun=unit.find(a=>a.role==='gun');
   Object.assign(u,{x:960,y:360,contact:true,engaged:enemy.id});
   Object.assign(enemy,{x:960,y:280});
-  for(const a of [bow,gun])Object.assign(a,{x:960,y:399,dy:0,depth:-45});
+  for(const a of [bow,gun])Object.assign(a,{x:960,y:399,dy:0,depth:a===bow?-45:-23});
   const archer=scene.destination(bow,dt),musketeer=scene.destination(gun,dt);
-  assert(archer.y>musketeer.y&&musketeer.y>u.y+50);
+  assert(archer.y<=u.y+u.width&&archer.y>musketeer.y&&musketeer.y>u.y);
   assert.equal(archer.x,u.x);
   const flank=scene.units[enemy.id].find(a=>a.melee);
   Object.assign(flank,{x:915,y:399});scene.matchFighters();
@@ -75,44 +82,57 @@
   assert.deepEqual(scene.destination(bow,dt),{x:1005,y:360});
  }
 
+ // Only the involved columns and the two stationary headquarters are
+ // present on this drill field. The other formations must not occupy a
+ // scripted start, reserved waypoint, or exit in the path being tested.
+ function drill(terrain,...ids){
+  const test=new Battle(E,1,0,terrain);
+  for(const u of test.units){
+   u.order='guard';
+   if(u.leader)u.inactive=true;
+   else if(!ids.includes(u.id))u.hp=0;
+  }
+  return test
+ }
+ function noOverlap(a,b){
+  assert(Front.gapX(a,b)>=5-1e-6||Front.gapY(a,b)>=4-1e-6,'columns crossed');
+ }
+
  // Two allied columns must be able to exchange sides via the same landmark.
  const road={x:746,y:447};
  for(const y of [443,447,451]){
-  const swap=new Battle(E,1,0,Farmland);
-  for(const u of swap.units)u.order='guard';
+  const swap=drill(Farmland,1,2);
   const left=swap.units[2],right=swap.units[1];
-  Object.assign(left,{x:660,y});Object.assign(right,{x:840,y});
-  for(const [unit,x] of [[left,840],[right,660]]){
+  Object.assign(left,{x:560,y});Object.assign(right,{x:930,y});
+  for(const [unit,x] of [[left,930],[right,560]]){
    assert(swap.order(unit,'move',road));
    assert(swap.order(unit,'move',{x,y}));
    assert.deepEqual(unit.via,road);
   }
-  for(let j=0;j<1800&&(left.order==='move'||right.order==='move');j++)swap.tick(dt);
-  assert(left.x>830&&right.x<670);
+  for(let j=0;j<1800&&(left.order==='move'||right.order==='move');j++){swap.tick(dt);noOverlap(left,right)}
+  assert(left.x>926&&right.x<564);
   assert([left,right].every(u=>u.order==='guard'&&u.signal==='guard'&&!u.via));
  }
 
  // Four companies approach the same road point from different directions.
  {
-  const test=new Battle(E,1,0,Farmland);
-  for(const u of test.units)u.order='guard';
+  const test=drill(Farmland,1,2,3,4);
   const paths=[[980,428,567,326],[581,163,908,267],[744,590,746,195],[461,315,1035,352]];
   paths.forEach(([x,y,gx,gy],i)=>{
    const u=test.units[i+1];Object.assign(u,{x,y});
    test.order(u,'move',road);test.order(u,'move',{x:gx,y:gy});
    assert.deepEqual(u.via,road);
   });
-  for(let i=0;i<1800;i++)test.tick(dt);
+  for(let step=0;step<1800;step++){
+   test.tick(dt);
+   for(let i=1;i<=4;i++)for(let j=i+1;j<=4;j++)noOverlap(test.units[i],test.units[j]);
+  }
   assert(test.units.slice(1,5).every(u=>u.hp&&!u.via),'cross traffic gridlock');
  }
 
  // Road and brook waypoints use the selected spot, not the centre of a tile.
  for(const waypoint of [{x:703,y:454},{x:236,y:532}]){
-  const march=new Battle(E,1,0,Farmland),u=march.units[1],goal={x:815,y:190};
-  for(const v of march.units){
-   v.order='guard';
-   if(v.side===W)v.x=75;
-  }
+  const march=drill(Farmland,1),u=march.units[1],goal={x:815,y:190};
   // A second order on the plain replaces the previous destination,
   // even if another live match would use it as a waypoint.
   const open=new Battle(),unit=open.units[1];
@@ -145,10 +165,9 @@
  // Adjacent opponents across a fence may exchange a volley but cannot
  // enter melee. Each impact is applied once, and reordering cancels wind-up.
  function across(){
-  const test=new Battle(E,1,0,Farmland);
+  const test=drill(Farmland,1,6);
   const a=test.units[1],v=test.units[6];
-  for(const u of test.units)u.order='guard';
-  Object.assign(a,{x:375,y:310});Object.assign(v,{x:375,y:381});
+  Object.assign(a,{x:375,y:318});Object.assign(v,{x:375,y:379});
   a.readyAt={bow:0,gun:10};
   assert(!test.terrain.clear(a,v)&&test.terrain.visible(a,v));return {test,a,v};
  }
@@ -169,9 +188,9 @@
  }
  // The former centre line must allow contact even away from the road.
  for(const terrain of maps){
-  const test=new Battle(E,1,0,terrain),a=test.units[1],v=test.units[6];
-  for(const u of test.units)u.order='guard';
-  Object.assign(a,{x:775,y:179});Object.assign(v,{x:704,y:179});
+  const test=drill(terrain,1,6),a=test.units[1],v=test.units[6];
+  Object.assign(a,{x:750+a.depth+4,y:179});Object.assign(v,{x:750-v.depth-4,y:179});
+  noOverlap(a,v);
   test.tick(dt);
   assert(a.contact&&v.contact);
   assert.equal(test.firstContact.time,test.t);
@@ -191,7 +210,7 @@
   // the start of a held foot frame even across changes of upper-body pose.
   const held=[];
   let mountedSignals=0,walkingAttacks=0;
-  let fallen=0,fled=0,midFalls=0,midFlights=0;
+  let fallen=0,fled=0,withdrawn=0,midFalls=0,midFlights=0;
   const seenShots=new Set();
 
   for(let step=0;step<7300&&b.winner===null;step++){
@@ -202,7 +221,7 @@
     // Inspect actual positions at release, independently of the rank index.
     if(Math.abs(shot.start-s.t)<1e-6){
      for(const enemy of s.agents){
-      if(!enemy.melee||enemy.flight||enemy.u.side!==-shot.a.u.side)continue;
+      if(!enemy.melee||enemy.flight||enemy.u.inactive||enemy.u.side!==-shot.a.u.side)continue;
       if((enemy.x-shot.x)**2+(enemy.y-shot.y)**2<41**2)
        assert(!b.terrain.clear(enemy,shot),'rear rank fired under immediate pressure');
      }
@@ -221,7 +240,7 @@
    for(const a of s.agents){
     if(!a.life)continue;
     if(a.flight&&a.run===dt){
-     if(a.fall)fallen++;else fled++;
+     if(a.fall)fallen++;else if(a.u.hp)fled++;else withdrawn++;
      if(step>=1800&&step<2700){
       if(a.fall)midFalls++;else midFlights++;
      }
@@ -229,6 +248,10 @@
     assert(b.terrain.passable(a),'sprite on barrier '+a.key);
     assert(b.terrain.clearOfTrees(a,a.rider),'sprite on trunk '+a.key);
     const m=Motion.pose(a,s.t);
+    if(a.fighting){
+     assert.equal(a.row,0,'reserve left its post');
+     assert(a.u.contacts.includes(a.foe.u.id),'attacked beyond the company contact');
+    }
     if(a.struckAt===s.t)assert.equal(m.state,'attack','impact during recoil');
     assert(Number.isInteger(m.frame)&&m.frame>=0&&m.frame<m.frames);
     if(a.lord&&m.state==='signal'){
@@ -249,7 +272,10 @@
    }
   }
   assert.notEqual(b.winner,null);assert.deepEqual(snapshot(b),snapshot(control));
-  assert(seenShots.size>0&&fallen>3*fled&&fled>0,'balance of falls and withdrawals');
+  // Morale can send the whole surviving company off the field at once.
+  // Keep the 3:1 threshold for losses *within* a company that is fighting.
+  assert(seenShots.size>0&&fallen>3*fled&&withdrawn>0,'individual losses and company withdrawals');
+  assert.equal(fallen+fled+withdrawn+s.remaining.reduce((a,b)=>a+b,0),s.agents.length);
   assert(midFalls>=midFlights&&midFalls>0,'excessive withdrawals 60–90s');
   const settled=new Set(s.fallen);
   assert.equal(settled.size,s.fallen.length);
@@ -273,5 +299,5 @@
  checkAnimation(b,s);
  const fields=new Battle(E,1,0,Farmland);
  checkAnimation(fields,new Procession(fields));
- console.log('Formations: both maps, 1640 actors, waypoint traffic, volley timing, camera independence, 50 clips and all 288 frames passed');
+ console.log('Formations: both maps, '+s.agents.length+' actors, waypoint traffic, volley timing, camera independence, 50 clips and all 288 frames passed');
 })();

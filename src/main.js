@@ -4,6 +4,7 @@ let noteUntil=0,hintUntil=0,held=null,last=0,accum=0,lastUI=0,autostart=false,di
 const dlg=$('modal'),commands=[['move','flag','進軍','敵部隊か移動先を指定'],['guard','guard','守備','その場を守り、受ける損害を軽減'],['buff','fan','鼓舞','士気を回復し、18秒間、戦力を強化'],['auto','helm','委任','この部隊を武将の判断に任せる']];
 $('orders').innerHTML=commands.map(([k,i,text,tip])=>'<button data-action="'+k+'" title="'+tip+'" id="cmd-'+k+'">'+icon(i)+'<span>'+text+'</span></button>').join('');
 const chooseUnit=()=>sim.units[selected];
+const sectorNames=['北','中央','南'];
 
 function notify(txt,ms=2300){
  $('notice').textContent=txt;$('notice').classList.add('show');noteUntil=performance.now()+ms
@@ -13,7 +14,7 @@ function processEvents(){
   let u=sim.units[e.id];
   if(e.kind==='end')continue;
   if(e.kind==='battle')continue;
-  if(e.kind==='rout')floatAt(u,'敗走','#ffc5aa');
+  if(e.kind==='rout'||e.kind==='news'&&u?.endedAt!=null)floatAt(u,u.outcome,'#ffc5aa');
   if(e.kind==='buff')floatAt(u,'鼓舞');
   if(e.kind!=='arrive')cue(e.kind);
   notify(e.msg,e.kind==='join'?3700:2200);
@@ -71,10 +72,10 @@ function togglePlay(){
 }
 function select(id,locate=false){
  dirty=true;
- let u=sim.units[id];if(!u.hp||u.side!==sim.side)return;
+ let u=sim.units[id];if(!u.hp||u.inactive||u.side!==sim.side)return;
  selected=id;pointing=false;
  $('bust').firstElementChild.style.cssText=portrait(id);
- $('info').className=faction(u.side);text('name',ROSTER[id][0]);
+ $('info').className=faction(u.side);text('name',BATTLE_ROSTER[id][0]);
  if(locate&&scale>1)centerOn(u);
  guide();refreshHUD()
 }
@@ -87,11 +88,20 @@ function refreshHUD(){
  let status={auto:'委任中',attack:'攻撃',move:'進軍中',guard:'守備中'}[u.order];
  if(u.order==='attack'&&u.goal)status=u.goal.name+'隊へ攻撃';
  if(u.contact)status=sim.units[u.engaged].name+'隊と交戦';
+ if(u.order==='auto'&&!u.contact){
+  if(sim.breakout&&u.id===9)status='南東へ離脱中';
+  else if(sim.breakout&&u.id===1&&u.assigned===9)status='島津隊を追撃';
+  else if(sim.t<u.departAt)status='待機中';
+  else if(u.moving&&u.leader&&!u.flanking)status='本陣を移動中';
+  else if(u.moving&&u.assigned>=0)status=sim.units[u.assigned].name+'隊へ'+(u.flanking?'側撃':'進軍')
+ }
+ if(u.retreating)status='後退中';
  if(u.buff>0)status+='  ·  鼓舞 '+Math.ceil(u.buff)+'秒';
  if(pointing)status='命令先を選択';
  const ground=sim.terrain.kind(u);
  const title=ground==='plain'?rankShare(u.troops,u.troops.main):groundNames[ground].split('・')[0];
- text('order',title+'　'+status);
+ if(!u.hp)status=u.outcome;
+ text('order',sectorNames[u.sector]+'　'+title+'　'+status);
  $('order').title=groundNames[ground]+'　'+Troops.roles.map(r=>Troops.names[r]+' '+Math.round(u.troops.mix[r]*100)+'%').join('　');
  for(const b of $('orders').children){
   let k=b.dataset.action;let active=pointing?k==='move':k===u.order||k==='move'&&u.order==='attack'||k==='buff'&&u.buff>0;
@@ -115,6 +125,7 @@ function sendOrder(key,target){
 }
 function clickUnit(id){
  let u=sim.units[id];if(!u.hp||phase==='ended')return;
+ if(u.inactive){notify(u.name+'隊は南宮山に留まり、参戦しません。');return}
  if(u.side===0){openPanel('pact');return}
  if(u.side===sim.side){select(id);cue('click')}
  else sendOrder('attack',u)
@@ -128,7 +139,23 @@ function rosterMix(troops){
  return ranked.slice(0,2).map(role=>rankShare(troops,role)).join('・');
 }
 function listUnits(s){
- return sim.units.filter(u=>u.side===s).map(u=>'<button class="menuEntry roster '+faction(s)+'" data-action="roster" data-id="'+u.id+'" '+(!u.hp?'disabled':'')+'><span class="portrait" style="'+portrait(u.id)+'"></span><span>'+u.name+(u.leader?'　大将':'')+'<br><small>'+rosterMix(u.troops)+'</small></span><span>'+(u.hp?fmt(u.hp)+' 人<br>士気 '+Math.round(u.morale):'敗走')+'</span></button>').join('')
+ const armyUnits=sim.units.filter(u=>u.side===s);
+ function entry(u){
+  const available=u.hp>0&&!u.inactive;
+  const state=!available||phase==='ended'?u.outcome:u.retreating?'後退中':u.contact?'交戦中':u.moving?'進軍中':'待機中';
+  return `<button class="menuEntry roster ${faction(s)}" data-action="roster" data-id="${u.id}" ${available?'':'disabled'}>
+    <span class="portrait" aria-hidden="true" style="${portrait(u.id)}"></span>
+    <span>${u.name}${u.leader?'　大将':''}<br><small>${rosterMix(u.troops)}</small></span>
+    <span>${available?fmt(u.hp)+' 人<br>士気 '+Math.round(u.morale)+'　':u.endedAt?clock(u.endedAt)+'　':''}${state}</span>
+   </button>`
+ }
+ return [...sectorNames,'南宮山'].map((name,index)=>{
+  const group=armyUnits.filter(u=>(u.inactive?3:u.sector)===index);
+  if(!group.length)return '';
+  const total=index===3?'総兵力に含まず':fmt(group.reduce((n,u)=>n+Math.round(u.hp),0))+' 人';
+  return `<h3 class="sectorHeading">${name}<small>${total}</small></h3>`+
+   group.map(entry).join('')
+ }).join('')
 }
 function menuButton(key,label,i=''){return '<button class="menuEntry" data-action="'+key+'">'+(i?icon(i):'')+label+'</button>'}
 function major(key,label){return '<button class="primary" data-action="'+key+'">'+label+'</button>'}
@@ -138,7 +165,18 @@ function openPanel(key,portraitId=0){
  let html='',title='';dlg.classList.toggle('gallery',key==='gallery');
  if(key==='help'){
   title='遊び方';
-  html='<h3>一　合戦に勝つには</h3><p>敵の大将を敗走させれば勝利。16時まで決着がつかなければ、残存兵力の多い軍が勝ちます。開戦前は下の陣営名から陣営・戦場・難易度を選べます。</p><h3>二　武将に命令する</h3><p>味方の兵や部隊名を選び、敵を押すと攻撃、地面を押すと移動します。開戦前や一時停止中にも指示できます。最初は全部隊が委任で動きます。</p><p><b>進軍</b>　敵か目的地を指定。到着後は守備。<br><b>守備</b>　現在地に留まり、受ける損害を軽減。<br><b>鼓舞</b>　士気を24回復し、18秒間戦力を強化。再使用は58秒後。<br><b>委任</b>　選択した武将の判断で部隊を動かします。</p><h3>三　勝機をつかむ</h3><p>大将の近くでは味方が強くなります。兵力か士気が尽きた部隊は敗走します。小早川秀秋は正午に優勢な軍へ加勢します。小早川隊の部隊名から密約を結ぶこともできます。</p><h3>四　兵種と地形</h3><p>各隊の槍足軽・刀武者・騎馬武者・弓足軽・鉄砲足軽の割合は異なります。弓と鉄砲は射程に入ると自動で攻撃し、進軍の移動中は休止します。弓が当たると移動が鈍り、鉄砲の一斉射後は自隊の移動が少し遅くなります。</p><p>「原野」では一面の平地を自由に移動できます。「田畑と街道」では、幅の広い街道で速く進み、水田・小川・坂では足が遅くなります。林では視界が狭まり、岩と柵は自動で迂回します。「進軍」を押して街道か小川を選び、続けて敵か行き先を指定すると、先に選んだ場所を経由します。</p><h3>五　動く屏風を楽しむ</h3><p>「軍議」から「兵種と武将の図鑑」を開き、兵の動作と武将の号令をコマ送りで鑑賞できます。「武将の肖像」では絵の全体と出典を確認できます。</p><p>「群像図」「金屏風」で画風を切り替えられます。「旗・絵巻」を押すと、旗印を史料や伝承に基づく考証版に切り替えられます。表題や観戦画面の「負傷」と軍議の「負傷描写」で、なし・出血のみ・詳細（出血と部位の切断）を切り替えられます。金屏風の観戦では、左上の「金雲」で雲を消せます。「部隊名」を消しても兵を直接選べます。「絵巻で観戦」または V キーで観戦します。金屏風は戦場全体を映し、群像図は戦況を自動追尾します。Esc キーで指揮に戻ります。</p><p class="minor">戦場はピンチ操作やホイール、＋で拡大し、ドラッグで移動。上部の兵力で部隊一覧を、左下で戦況を確認できます。スペースで開戦・一時停止、数字の1〜5で味方を選択、Q・W・E・Rで順に進軍・守備・鼓舞・委任、Escで指定を取り消します。</p><p class="minor">音量は「軍議」で調整できます。M キーで消音・解除。F キーで描画速度を表示します。<br>兵数・布陣・地形・参戦条件はゲーム用に調整しています。</p>'+major('close','戦場に戻る')
+  html=`<h3>一　合戦に勝つには</h3><p>敵大将を敗走させるか、その部隊を壊滅させれば勝利。16時まで決着がつかなければ、残存兵力の多い軍が勝ちます。開戦前は下の陣営名から陣営・戦場・難易度を選べます。</p>
+   <h3>二　武将に命令する</h3><p>味方の兵や部隊名を選び、敵を押すと攻撃、地面を押すと移動します。開戦前や一時停止中にも指示できます。各隊は委任で始まります。上の兵力を押すと、担当戦区ごとに部隊の状態を確認できます。合戦後は「戦績」で両軍の部隊ごとの結末を見られます。</p>
+   <p><b>進軍</b>　敵か目的地を指定。到着後は守備。<br><b>守備</b>　現在地に留まり、受ける損害を軽減。<br><b>鼓舞</b>　士気を24回復し、18秒間戦力を強化。再使用は58秒後。<br><b>委任</b>　選択した武将の判断で部隊を動かします。</p>
+   <h3>三　勝機をつかむ</h3><p>委任中は北・中央・南に分かれて戦います。前列が敵を受け止め、空いたところに後列が入ります。相手が崩れた隊は隣の戦区へ回り込みます。</p>
+   <p>損害が重なると士気が下がり、部隊は後退します。側面を突かれたり、近くの味方が敗走したりすると、まだ兵が残っていても隊が崩れます。士気が低い味方には「鼓舞」を使いましょう。</p>
+   <h3>四　委任中の戦況</h3><p><b>8時</b>　井伊・松平両隊が福島隊の脇から先陣を切ります。島津隊は攻められるまで静観します。<br><b>11時</b>　徳川家康が本陣を前に進めます。<br><b>正午</b>　松尾山の小早川隊と脇坂・朽木・小川・赤座の各隊が東軍に加わります。正午までに小早川隊を押すと、自軍に引き入れる密約を結べます。<br><b>終盤</b>　西軍が崩れると、島津隊は南東へ離脱を図り、井伊隊が追います。南宮山の毛利・吉川両隊は最後まで参戦せず、兵力の集計からも外れます。</p>
+   <h3>五　兵種と地形</h3><p>各隊の槍足軽・刀武者・騎馬武者・弓足軽・鉄砲足軽の割合は異なります。弓と鉄砲は射程に入ると自動で攻撃し、進軍の移動中は休止します。弓が当たると移動が鈍り、鉄砲の一斉射後は自隊の移動が少し遅くなります。</p>
+   <p>「原野」では一面の平地を自由に移動できます。「田畑と街道」では、幅の広い街道で速く進み、水田・小川・坂では足が遅くなります。林では視界が狭まり、岩と柵は自動で迂回します。「進軍」を押して街道か小川を選び、続けて敵か行き先を指定すると、先に選んだ場所を経由します。</p>
+   <h3>六　動く屏風を楽しむ</h3><p>「軍議」から「兵種と武将の図鑑」を開き、兵の動作と武将の号令をコマ送りで鑑賞できます。「武将の肖像」では11人の絵の全体と出典を確認できます。肖像のない武将には名字の印を表示します。</p>
+   <p>「群像図」「金屏風」で画風を切り替えられます。「旗・絵巻」を押すと、旗印を史料や伝承に基づく考証版に切り替えられます。表題や観戦画面の「負傷」と軍議の「負傷描写」で、なし・出血のみ・詳細（出血と部位の切断）を切り替えられます。金屏風の観戦では、左上の「金雲」で雲を消せます。「部隊名」を消しても兵を直接選べます。「絵巻で観戦」または V キーで観戦します。金屏風は戦場全体を映し、群像図は戦況を自動追尾します。Esc キーで指揮に戻ります。</p>
+   <p class="minor">戦場はピンチ操作やホイール、＋で拡大し、ドラッグで移動。上部の兵力で部隊一覧を、左下で戦況を確認できます。スペースで開戦・一時停止、数字の1〜5で自軍の主な5隊を選択、Q・W・E・Rで順に進軍・守備・鼓舞・委任、Escで指定を取り消します。</p>
+   <p class="minor">音量は「軍議」で調整できます。M キーで消音・解除。F キーで描画速度を表示します。<br>兵数・布陣・地形・参戦条件はゲーム用に調整しています。</p>`+major('close','戦場に戻る')
  }else if(key==='menu'){
   title='軍議';
   html='<p class="center">'+army(sim.side)+'　'+sim.me.name+'　／　難易度　'+['初級','標準','上級'][sim.difficulty]+'</p>'+volumeForm()+menuButton('sides',phase==='ready'?'陣営・難易度を選ぶ':'新しい合戦を始める','swap')+menuButton('army','自軍の部隊一覧','helm')+menuButton('history','戦況記録','log')+menuButton('help','遊び方','book')+menuButton('sprites','兵種と武将の図鑑','helm')+menuButton('flags',flagLabel())+menuButton('injury','')+menuButton('portraits','武将の肖像','book')+menuButton('gallery','元の屏風絵を鑑賞','fit')+menuButton('credits','音の出典','sound')+menuButton('backTitle','表題に戻る','play')+(document.fullscreenEnabled?menuButton('fullscreen',document.fullscreenElement?'全画面を解除':'全画面表示','fit'):'')+major('close','戦場に戻る')
@@ -150,14 +188,16 @@ function openPanel(key,portraitId=0){
  }else if(key==='pact'){
   title='小早川秀秋';
   const unable=sim.me.hp<=2000;
-  html='<div class="portrait resultPic" style="'+portrait(10)+'"></div><p class="center">松尾山　／　兵力 8,000</p>';
-  if(sim.pact)html+='<p>密約は成立しました。正午になると小早川隊が'+army(sim.side)+'に合流します。</p>';
-  else html+='<p>正午に、残存兵力が多い軍へ加勢します。同数なら東軍に付きます。</p><p>今、'+sim.me.name+'隊から2,000人を使者の護衛に割けば、兵力差にかかわらず自軍に迎え入れられます。護衛は戦場に戻りません。</p>'+(unable?'<p>大将の兵力が不足しています。</p>':major('pact','密約を結ぶ　−2,000人'));
+  html=`<div class="portrait resultPic" style="${portrait(10)}"></div>
+   <p class="center">松尾山　小早川隊　${fmt(sim.units[10].hp)} 人<br>脇坂・朽木・小川・赤座を含めて計 ${fmt(sim.total(0))} 人</p>`;
+  if(sim.pact)html+='<p>密約が成立しました。正午に5隊が'+army(sim.side)+'に合流し、各隊の士気が15上がります。</p>';
+  else html+='<p>'+(sim.side===W?'正午に5隊が東軍に加わります。密約を結べば、5隊を西軍に引き入れられます。':'密約を結ばなくても、正午に5隊が東軍に加わります。')+'</p><p>密約を結ぶと、参戦時に5隊の士気がそれぞれ15上がります。使者を守るため、'+sim.me.name+'隊から2,000人が戦場を離れます。</p>'+(unable?'<p>大将の兵力が不足しています。</p>':major('pact','密約を結ぶ　−2,000人'));
   html+=menuButton('close',sim.pact?'戦場に戻る':'今は見送る')
  }else if(key==='army'||key==='armyE'||key==='armyW'){
   const s=key==='army'?sim.side:key==='armyE'?E:W;
-  title=army(s)+'の布陣';html='<p class="center">総兵力　'+fmt(sim.total(s))+' 人</p>'+listUnits(s);
-  if(s!==sim.side&&phase==='ready')html+=major(s===W?'pickW':'pickE',army(s)+'を指揮する');
+  title=army(s)+(phase==='ended'?'の戦績':'の布陣');html='<p class="center">総兵力　'+fmt(sim.total(s))+' 人</p>'+listUnits(s);
+  if(phase==='ended')html+=menuButton('result','戦績に戻る');
+  else if(s!==sim.side&&phase==='ready')html+=major(s===W?'pickW':'pickE',army(s)+'を指揮する');
   else html+='<p class="minor">'+(s===sim.side?'武将名を押すと、その部隊を選択します。':'武将名を押すと、敵の位置を確認できます。')+'</p>';
  }else if(key==='sides'){
   title='陣営を選択';pendingSide=sim.side;pendingDiff=sim.difficulty;pendingTerrain=sim.terrain;
@@ -172,7 +212,16 @@ function openPanel(key,portraitId=0){
   html=sim.log.map(e=>'<div class="log"><b>'+e.time+'</b><span>'+e.msg+'</span></div>').join('')+major('close','戦場に戻る')
  }else if(key==='result'){
   title=sim.winner===0?'引き分け':spectator?army(sim.winner)+'勝利':sim.side===sim.winner?'勝利':'敗北';
-  html='<div class="portrait resultPic" style="'+portrait(general(sim.winner||sim.side))+'"></div><p class="center">'+clock(sim.t)+'　'+sim.reason+'<br>'+(sim.winner!==0?army(sim.winner)+'が関ヶ原を制しました。':'')+'</p><div class="log"><b>西軍</b> 残存兵力　'+fmt(sim.total(W))+' 人</div><div class="log"><b>東軍</b> 残存兵力　'+fmt(sim.total(E))+' 人</div>'+major('resetSame','もう一度遊ぶ')+menuButton('sides','陣営・戦場・難易度を変更')+menuButton('history','戦況を振り返る');
+  const broken=sim.units.filter(u=>u.outcome==='敗走'||u.outcome==='壊滅');
+  const firstTime=Math.min(...broken.map(u=>u.endedAt));
+  html=`<div class="portrait resultPic" style="${portrait(general(sim.winner||sim.side))}"></div>
+   <p class="center">${clock(sim.t)}　${sim.reason}${sim.winner?'<br>'+army(sim.winner)+'が関ヶ原を制しました。':''}</p>`;
+  for(const u of broken)if(u.endedAt===firstTime){
+   html+=`<div class="log"><b>${clock(firstTime)}</b> ${sectorNames[sectorAt(u.y)]}で${u.name}隊が最初に${u.outcome}</div>`
+  }
+  html+='<div class="options">'+[W,E].map(s=>menuButton(s===W?'armyW':'armyE',
+   '<span>'+army(s)+'の戦績<br>残存 '+fmt(sim.total(s))+' 人</span>')).join('')+'</div>'+
+   major('resetSame','もう一度遊ぶ')+menuButton('sides','陣営・戦場・難易度を変更')+menuButton('history','戦況を振り返る');
  }else if(key==='sprites'){
   title='兵種と武将の図鑑';html=SpriteGallery.html()+major('close','戦場に戻る')
  }else if(key==='portraits'){
@@ -318,7 +367,9 @@ field.addEventListener('pointermove',e=>{
    label=groundNames[ground]
   }else{
    const u=sim.units[pick];
-   label=u.side===0?(sim.pact?'正午に自軍へ加勢':'小早川秀秋と交渉　八千人'):(u.side===sim.side?'選択':'攻撃')+'　'+u.name+'隊　'+fmt(u.hp)+'人　士気 '+Math.round(u.morale)+'　'+rosterMix(u.troops);
+   if(u.inactive)label='南宮山　'+u.name+'隊　不参戦';
+   else if(!u.side)label=u.name+'隊　'+fmt(u.hp)+'人　'+(sim.pact?'正午に自軍へ加勢':'小早川秀秋と交渉');
+   else label=(u.side===sim.side?'選択':'攻撃')+'　'+sectorNames[u.sector]+'　'+u.name+'隊　'+fmt(u.hp)+'人　士気 '+Math.round(u.morale)+'　'+rosterMix(u.troops);
   }
   if(tip.textContent!==label||tip.style.display!=='block'||tip.stageWidth!==fw){
    tip.textContent=label;tip.style.display='block';tip.stageWidth=fw;
@@ -484,7 +535,9 @@ function loop(now){
    if(sim.events.length)processEvents();
    if(sim.winner!==null){
     phase='ended';setMode('play');draw(now*.001);switchPhase();cue(spectator||sim.winner===sim.side?'win':'lose');openPanel('result')
-   }else if(!chooseUnit().hp){select(sim.me.id,true);notify('選択した部隊が敗走。大将に戻りました。')}
+   }else if(!chooseUnit().hp){
+    const u=chooseUnit();select(sim.me.id,true);notify(u.name+'隊が'+u.outcome+'。大将に戻りました。')
+   }
    if(phase==='running'&&audioCtx&&audioEnabled&&seLevel)orchestra.tick(dt,company,currentCamera(),previousTime);
    if(now-lastUI>110){refreshHUD();guide();lastUI=now}
   }

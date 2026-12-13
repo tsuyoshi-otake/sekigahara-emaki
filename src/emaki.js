@@ -168,28 +168,32 @@ function watchCamera(scene,time,w,h,pixel){
  return v
 }
 function watchEvent(b){
+ const recent=t=>t<=b.t&&b.t-t<3;
  const join=b.units[10],contact=b.firstContact;
- if(b.t-join.joinAt<5)return {unit:join,head:join.name,sub:army(join.side)+'に参戦',zoom:2.65};
- if(contact&&b.t-contact.time<3.8){
+ if(recent(join.joinAt))return {unit:join,head:join.name,sub:army(join.side)+'に参戦',zoom:2.65};
+ if(contact&&recent(contact.time)){
   const unit=b.units[contact.id];
   return {unit,head:unit.name,sub:'先陣が激突',zoom:3.15}
  }
+ // These notices do not interrupt a camera move in the close-up view.
+ if(recent(b.advanceAt))return {head:b.units[0].name,sub:'本陣を前へ'};
+ if(recent(b.breakoutAt))return {head:b.units[9].name,sub:'島津の退き口'};
  return null
 }
 function emakiCamera(scene,time,w,h,title=false){
  const shots=[
  [0,752,298,1.09,741,289,1.35,'慶長五年','九月十五日'],
- [4.8,1018,233,2.28,776,245,3.04,'井伊直政','先陣を駆ける'],
- [10,745,228,3.85,685,200,3.16,'',''],
- [15.4,455,418,1.98,845,446,2.65,'関ヶ原','両軍激突'],
- [20.5,1230,264,2.68,1295,280,2.79,'徳川家康','東軍を指揮'],
- [25.5,172,264,2.63,209,272,2.85,'石田三成','西軍を率いる'],
- [30.5,736,504,2.3,718,427,2.85,'',''],
+ [4.8,940,324,2.28,759,324,3.04,'井伊直政','先陣を駆ける',1],
+ [10,542,107,3.85,609,117,3.16,'','',6],
+ [15.4,455,418,1.98,845,446,2.65,'関ヶ原','両軍激突',7],
+ [20.5,1240,238,2.68,1300,261,2.79,'徳川家康','東軍を指揮',0],
+ [25.5,172,88,2.63,230,105,2.85,'石田三成','西軍を率いる',5],
+ [30.5,500,482,2.3,565,491,2.85,'','',8],
  [35.2,661,288,1.62,750,324,1.02,'天下分け目','関ヶ原'],
  [41,0,0,1,0,0,1,'','']];
  const t=time%41;
  let i=0;while(i<shots.length-2&&t>=shots[i+1][0])i++;
- let [start,x,y,z,xx,yy,zz,head,sub]=shots[i],dur=shots[i+1][0]-start;
+ let [start,x,y,z,xx,yy,zz,head,sub,focusId]=shots[i],dur=shots[i+1][0]-start;
  let f=(t-start)/dur,e=easing(f)*.54+f*.46;
  let tx=lerp(x,xx,e),ty=lerp(y,yy,e),zoom=lerp(z,zz,e);
  if(title){
@@ -198,18 +202,22 @@ function emakiCamera(scene,time,w,h,title=false){
  }else{
   const b=scene.b,units=b.units,join=units[10],now=b.t,event=watchEvent(b);
   const cycle=Math.floor(time/41),dynamic=cycle>0||scene.resumeShot,key=cycle*8+i;
-  if(event){
+  if(event?.zoom){
    tx=event.unit.x;ty=event.unit.y-25;zoom=event.zoom;head=event.head;sub=event.sub;
   }else if(i===0||i===7){
    if(dynamic){head='関ヶ原';sub=['辰の刻','巳の刻','午の刻','未の刻','申の刻'][Math.floor((now+30)/60)]}
-  }else if(dynamic||((i<=3||i===6)&&now>4)){
+  }else{
    // Keep the same subject for a cut, even if it briefly leaves contact.
    const lens=scene.lens?.key===key?scene.lens:(scene.lens={key});
    if(!lens.focus?.hp){
-    const live=units.filter(u=>u.hp&&u.side),front=live.filter(u=>u.contact);
-    const pool=front.length?front:live,opening=units[i<=2?6:7];
-    if(dynamic)lens.focus=(i===4?units[0]:i===5?units[5]:i===6&&join.side&&join.hp?join:pool[(i+cycle*3)%pool.length])||units[0];
-    else lens.focus=opening.hp&&opening.contact?opening:front.find(u=>u.side===W)||opening;
+    // Follow Ii's opening and alternate the northern, central and southern
+    // fronts on subsequent cuts. A rout may leave a sector without a fight.
+    const live=units.filter(inField),front=live.filter(u=>u.contact);
+    const opening=units[focusId],local=front.filter(u=>sectorAt(u.y)===opening.sector);
+    const pool=local.length?local:front.length?front:live;
+    const subject=!dynamic||opening.leader?opening:
+     b.breakout&&i===1?units[9]:i===6&&join.side?join:null;
+    lens.focus=subject?.hp?subject:pool[(i+cycle*3)%pool.length]||units[0];
     lens.foe=null;lens.caption=''
    }
    const u=lens.focus,enemy=u.contact&&units[u.engaged],hold=.28;
@@ -225,7 +233,7 @@ function emakiCamera(scene,time,w,h,title=false){
     if(lens.pending!==status){lens.pending=status;lens.since=time}
     if(!lens.caption||time-lens.since>=hold)lens.caption=status;
     sub=army(u.side)+lens.caption
-   }else if(foe){tx=lerp(tx,x,.65);ty=lerp(ty,y-24,.64)}
+   }else{tx=lerp(tx,x,.78);ty=lerp(ty,y-24,.78)}
    // Sound and drawing can request the same frame. A zero delta must not
    // advance the pan twice. New cuts start directly on their own subject.
    const dt=time-lens.time;
@@ -235,6 +243,7 @@ function emakiCamera(scene,time,w,h,title=false){
    }
    lens.x=tx;lens.y=ty;lens.time=time
   }
+  if(event&&!event.zoom){head=event.head;sub=event.sub}
  }
  if(w/h<1.5){zoom*=Math.min(2.7,1.7/(w/h))}
  const frame=landscapeFrame,scale=Math.max(w*zoom/frame.w,h/frame.h);
@@ -261,8 +270,8 @@ function drawBearerStandard(c,art,a,pixel,face,step,lean,y,flatten=1){
  const cloth=art.banner(u.id,step,variant,pixel,face<0);
  c.save();c.translate(3,y);c.rotate(lean);c.scale(scale*flatten,scale);
  drawCel(c,cloth,-32,-84,51,90);
- if(u.id===10&&u.side){
-  // Add a small ally streamer, never replace Kobayakawa's crest.
+ if(u.side&&matsuo.includes(u.id)){
+  // Add an ally streamer while keeping each Matsuo company's field sign.
   const color=u.side===E?'#364f61':'#8b392d';
   poly(c,color,-1,-69,16,-66,12,-62,16,-57,-1,-59);
   mon(c,general(u.side),6,-63,3.7,cream,color)
@@ -288,19 +297,14 @@ function drawFallBase(c,art,a,m,pixel,face,dir){
  }
 }
 class Panorama{
- constructor(kit){this.bearings=new WeakMap();this.art=kit;this.layers=new Layers(kit);this.fallen=new FallenLayer();this.retainers=[];this.press=[];this.hitboxes=[];
+ constructor(kit){this.bearings=new WeakMap();this.art=kit;this.layers=new Layers(kit);this.fallen=new FallenLayer();this.hitboxes=[];
   const r=seeded(91916);
-  // A rear guard and each lord's curtain enclosures. The runners use separate paths.
-  for(let [id,x,y,z] of [[5,145,297,1],[0,1351,300,1],[9,282,76,.64],[3,1189,82,.65],[10,756,568,.64]]){
-   this.press.push({x,y,id,z});
-   for(let j=0;j<15;j++)this.retainers.push({x:x+(j%8-3.55)*26*z+(r()-.5)*13,y:y+z*(r()*14+Math.floor(j/8)*19+10),
-    id,z:z*.67,seed:r()*7,flag:j===0||j===7,side:id<5?1:-1})
-  }
-  for(let j=0;j<38;j++){
-   let right=j>=19,x=right?1230+(j-19)*13:38+j*14;
-   this.retainers.push({x,y:476+sn(j*.29)*12+r()*16,id:right?4:8,side:right?1:-1,z:.64+r()*.1,seed:r()*8,flag:j%6===0})
-  }
-  this.fieldGuards=this.retainers.filter(a=>Farmland.passable(a)&&Farmland.clearOfTrees(a,!a.flag&&a.seed<.64));
+  // Only the curtains stay at the original positions. Every guard on the
+  // screen belongs to a formation and leaves with it when its orders change.
+  this.press=[[5,1],[0,1],[10,.61],[26,.8],[27,.56]].map(([id,z])=>{
+   const [,side,,x,y,,,,,width]=BATTLE_ROSTER[id];
+   return {id,z,x:x+(side||W)*18*z,y:y-width+7*z}
+  });
   this.leaves=Array.from({length:60},()=>[r(),r(),r(),r()])
  }
  draw(c,v,s,t,pixel=false,select=-1,adrift=true,alpha=1){
@@ -320,11 +324,6 @@ class Panorama{
     if(!visible(p,182*k))continue;
     const panel=art.curtain(camp.id,pixel);
     deck.push({p,kind:'curtain',scenery:ctx=>ctx.drawImage(panel,p.x-132*k,p.y-145*k,265*k,152*k)})
-   }
-   for(let a of s.b.terrain===Farmland?this.fieldGuards:this.retainers){
-    const p=point(a);
-    if(!visible(p,unit*85))continue;
-    deck.push({p,k:unit*a.z*figureRatio,guard:a})
    }
   }
   for(let a of s.agents){
@@ -357,20 +356,8 @@ class Panorama{
   c.globalAlpha=1;
   if((v.overview||v.caption)&&!pixel&&art.mist)queueMist(deck,v,art.img,adrift?tm:0);
   deck.sort((a,b)=>a.p.y-b.p.y);this.hitboxes=[];
-  for(let {p,k,a,guard,scenery} of deck){
+  for(let {p,k,a,scenery} of deck){
    if(scenery){scenery(c);continue}
-   if(guard){
-    let {id,side,seed,flag}=guard;
-    c.save();c.translate(p.x,p.y);c.scale(-side*k,k);
-    if(flag)drawCel(c,art.banner(id,Math.floor(t*3+seed)%10,0,pixel,side>0),-23,-75,44,78);
-    const role=flag?'flag':seed<.64?'horse':seed<4?'spear':'bow';
-    const rider=role==='horse',frames=rider?6:4;
-    const anim={state:'idle',variant:flag?0:Math.floor(seed)%3,frames,frame:Math.floor(t*2+seed)%frames};
-    const draw=rider?drawRider:drawInfantry;
-    if(rider)drawMountShadow(c,2);
-    draw(c,art,{role,u:guard,i:Math.floor(seed)},anim,pixel);
-    c.restore();continue
-   }
    const u=a.u,dir=actorBearing(v,a,s.t,this.bearings),face=directionFace(dir);
    if(!a.flight)this.hitboxes.push([a.u.id,p.x,p.y,k,a.rider?27:10,a.bearer?74:a.rider?47:24]);
    c.save();c.translate(p.x,p.y);c.scale(k*face,k);

@@ -13,6 +13,7 @@ const Infantry = (() => {
   ['#503731','#302421','#8c6950','#d6c6a5','#b59c73']
  ];
  const colors = [0,1,5,6,2,7,6,4,7,6,3];
+ const clothFor=id=>colors[id]??supportOf(id).foot;
  const ink='#362d27',skin='#d5b28e',shadow='#99684e',thread='#bda47a',iron='#2f2f2e';
  // A common company colour under three cuts of clothing. Reuse these cels
  // across ranks rather than creating a new set of frames for each actor.
@@ -494,7 +495,7 @@ const Infantry = (() => {
  };
  const fallen=[80,58,36];
  function draw(c,art,a,anim,pixel){
-  const id=colors[a.u.id],role=a.role,z=art.detail||2;
+  const id=clothFor(a.u.id),role=a.role,z=art.detail||2;
   const [width,height,ox]=anim.state==='fall'?fallen:boxes[role],oy=height-5;
   const cut=(a.i??0)%3,part=detached(a,anim);
   const key='foot:'+ [role,id,cut+part,anim.state,anim.variant,anim.frame,anim.frames,z].join(':')+Motion.footKey(anim);
@@ -511,7 +512,7 @@ const Infantry = (() => {
   const distance=role==='bow'?3:20;
   return {x:(px+distance*dx)*stature,y:(py+distance*dy)*stature,angle}
  }
- const palette=a=>outfits[colors[a.u.id]][(a.i??0)%3];
+ const palette=a=>outfits[clothFor(a.u.id)][(a.i??0)%3];
  return {draw,origin,palette,pose,prop,gear,lamellae,quiver,detached,loose}
 })();
 const drawInfantry=Infantry.draw, infantryEffectOrigin=Infantry.origin;

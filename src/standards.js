@@ -116,12 +116,12 @@ function classicPattern(c,id,variant,breadth,fg,bg,pt,reverse,wave){
 function paintedBanner(art,id,step,variant,pixel,mirror=false){
  const z=art.detail||2;
  // A mirrored carrier still shows readable lettering and the same crest.
- const historic=!!art.historicFlags;
+ const support=supportOf(id),historic=!!art.historicFlags&&!support;
  const reverse=mirror&&(historic?[5,6,7,8,10].includes(id):id===5&&!variant);
  return art.figure((historic?'b':'B')+[id,step,variant,z,+reverse],51*z,90*z,pixel,c=>{
   c.scale(z,z);c.translate(32,88);
-  let [bg,fg,edge]=(historic?bannerCloth:classicCloth)[id];
-  if(!historic&&id!==7&&id!==9){
+  let [bg,fg,edge]=support?support.cloth:(historic?bannerCloth:classicCloth)[id];
+  if(!support&&!historic&&id!==7&&id!==9){
    if(variant===1)[bg,fg]=[fg,bg];
    if(variant===2){bg=cream;fg=id<5?steel:wine}
   }
@@ -140,7 +140,9 @@ function paintedBanner(art,id,step,variant,pixel,mirror=false){
   for(let i=hem;i<79;i+=2){
    const a=pt(0,i),b=pt(1,i),d=pt(1,i+2.3),e=pt(0,i+2.3);
    const fraction=(i+1-hem)/height;
-   const stripe=historic
+   const stripe=support
+    ?(fraction<.12||(id%2===0&&fraction>.18&&fraction<.26))
+    :historic
     ?(id===3?Math.abs(fraction-.5)<1/6:id===4&&fraction<.25)
     :(id===2&&i<48&&Math.floor(i/7)%2)||(id===4&&i<44)||(variant===1&&id!==9&&id!==4&&i>38&&i<56);
    poly(c,stripe?fg:bg,...a,...b,...d,...e);
@@ -157,7 +159,8 @@ function paintedBanner(art,id,step,variant,pixel,mirror=false){
   function place(h,paint){
    c.save();c.translate(...pt(.5,h));if(reverse)c.scale(-1,1);paint();c.restore()
   }
-  if(!historic)classicPattern(c,id,variant,breadth,fg,bg,pt,reverse,wave);
+  if(support)place(79-breadth*.74,()=>mon(c,id,0,0,breadth*.4,fg,bg));
+  else if(!historic)classicPattern(c,id,variant,breadth,fg,bg,pt,reverse,wave);
   else if(id===5||id===6||id===8){
    const rows=id===8?['大','吉']:['大一','大万','大吉'];
    const size=Math.min(breadth*(id===8?.78:.43),height/rows.length*.85);

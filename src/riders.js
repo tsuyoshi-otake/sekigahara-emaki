@@ -358,7 +358,8 @@ const riderInk=(()=>{
    x=[7+7*m.rise,6+8*m.rise,7+5*m.rise,6-18*turn][v];
    y=[-9,-14+6*arc,-11+6*arc,-10][v];
   }else if(signal&&hero){
-   x+=(signalPoints[id][0]-x)*signal;y+=(signalPoints[id][1]-y)*signal
+   const [sx,sy]=signalPoints[id]||[10,-13];
+   x+=(sx-x)*signal;y+=(sy-y)*signal
   }else if(hero&&!m.look){x=8.9;y=-7.6+m.beat*.82}
   if(m.rally){x+=4*m.rally;y-=9*m.rally}
   const ex=(x-2)*.5-2.1,ey=(y-8)*.5+3.2;
@@ -372,7 +373,7 @@ const riderInk=(()=>{
   }else if(id===5){
    poly(c,ivory,0,-3,6,-4,7,2,0,3);line(c,shade,.2,0,-3,6,-4,7,2,0,3);
    line(c,red,.45,2.9,-3.2,3.8,2.2);line(c,'#895d40',.19,4.5,-3.2,5,-.66);
-  }else if(id===0||id===7||id===10||id===8)fan(c,.15+m.signal*.5);
+  }else if(id===0||id===7||id===10||id===8||hero&&supportOf(id))fan(c,.15+m.signal*.5);
   else if(id===6&&signal){
    stroke(c,skin,1.7,0,0,-.2,-2.6);
    stroke(c,skin,.79,.3,-1.28,1.6,-2.02);line(c,shade,.22,-.4,-3.13,-.14,-1.36)
@@ -473,6 +474,7 @@ const riderInk=(()=>{
   }
  }
  function badge(c,id,h,x,y,r){
+  if(supportOf(id))return mon(c,id,x,y,r,supportOf(id).cloth[1],h[2]);
   if(id!==10)return mon(c,id,x,y,r,[2,5,8,9].includes(id)?K:pale,h[2]);
   // Crossed black sickles set into the scarlet coat attributed to Hideaki.
   c.save();c.translate(x,y);c.scale(r*.39,r*.39);
@@ -498,16 +500,18 @@ const riderInk=(()=>{
  }
  function inCamp(a,state){
   const {u}=a;
-  // A captain may still be catching up after the unit stops. Once settled,
-  // keep the camp seat through both the signal and the rally that follows it.
+  // A short halt behind an allied formation isn't an arrival. Wait for the
+  // order to finish and the captain to settle before bringing back the seat.
   return (a.lord||a.role==='lord')&&(u.id===0||u.id===5)&&!u.moving&&!u.contact&&!a.flight&&a.standing!==false&&
+   u.order!=='move'&&u.order!=='attack'&&
    (state==='idle'||state==='signal'||state==='rally'||state==='brace'||state==='stop')&&
-   Math.abs(u.y-330)<45&&Math.abs(u.x-(u.id===0?1320:180))<75;
+   Math.abs(u.y-BATTLE_ROSTER[u.id][4])<45&&Math.abs(u.x-BATTLE_ROSTER[u.id][3])<75;
  }
  function outfit(a,state){
   const {u}=a,hero=a.lord||a.role==='lord',home=inCamp(a,state);
   const kit=u.id,id=hero?u.id:(a.i%2||kit===1?-1:-2);
-  const h=hero&&kit===10?scarlet:houses[kit],coat=hero?h[3]:((a.i||0)+kit*3)%coats.length;
+  const h=hero&&kit===10?scarlet:houses[kit]??supportOf(kit).house;
+  const coat=hero?h[3]:((a.i||0)+kit*3)%coats.length;
   return {home,hero,kit,id,h,coat,f:coats[coat]}
  }
  return {K,ivory,pale,gold,red,iron,silver,skin,shade,brush,stroke,disc,wash,braid,

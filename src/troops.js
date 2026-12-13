@@ -1,4 +1,4 @@
-// Relative composition of the five fighting ranks, in ROSTER order.
+// Relative composition of the five fighting ranks, in BATTLE_ROSTER order.
 // Split the visible strength deterministically; aides and the lord are counted separately.
 const Troops=(()=>{
  const roles=['spear','sword','horse','bow','gun'];
@@ -8,10 +8,14 @@ const Troops=(()=>{
  const weights=[
   [9,2,1,4,4], [7,2,6,2,3], [9,4,2,3,2], [7,2,2,5,4], [8,2,5,3,2],
   [9,2,1,3,5], [11,2,1,3,3], [9,3,2,4,2], [9,2,1,4,4], [7,2,2,3,6],
-  [8,2,3,4,3]
+  [8,2,3,4,3],
+  [8,2,2,4,4], [9,3,2,3,3], [10,2,2,3,3], [8,2,4,3,3], [8,2,1,4,5],
+  [9,2,2,4,3], [10,2,1,4,3], [9,2,1,3,5], [8,3,3,3,3], [9,2,3,3,3],
+  [10,2,2,3,3], [9,3,2,3,3], [9,2,2,4,3], [8,2,3,4,3], [10,2,2,3,3],
+  [9,2,1,4,4], [10,2,2,3,3]
  ];
  function company(id,capacity){
-  const size=5*(19+Math.ceil(capacity/625)),list=['lord','flag','runner','drum'];
+  const size=Math.min(126,21+Math.round(capacity/94)),list=['lord','flag','runner','drum'];
   const mix=Object.fromEntries(roles.map((r,i)=>[r,weights[id][i]/20]));
   const assigned=Object.fromEntries(roles.map(r=>[r,0]));
   // Interleave subgroups so casualties don't remove one entire class first.
@@ -97,22 +101,7 @@ function createMarch(terrain){
   }
   if(dist(u,next)<.01)u.path.shift();
  }
- function separate(live,dt){
-  for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){
-   const u=live[i],v=live[j],d=dist(u,v),friendly=u.side===v.side;
-   const limit=friendly?96:72;
-   if(d>=limit||!terrain.clear(u,v))continue;
-   const dx=d?(v.x-u.x)/d:0,dy=d?(v.y-u.y)/d:1;
-   const anchor=a=>a.order==='guard'?5+4*a.troops.mix.spear:1;
-   const share=anchor(v)/(anchor(u)+anchor(v));
-   // Allow allied companies to pass each other on a shared waypoint.
-   const passing=friendly&&(u.order==='move'||v.order==='move'||u.via||v.via);
-   const force=(limit-d)*Math.min(.46,dt*(passing?.12:3.4));
-   displace(u,-force*dx*share,-force*dy*share);
-   displace(v,force*dx*(1-share),force*dy*(1-share));
-  }
- }
- return {plan,cancel,step,separate,waypoint};
+ return {plan,cancel,step,waypoint};
 }
 
 // Volleys are combat events owned by the simulation. Animation only observes them.
