@@ -9,9 +9,10 @@
 </head>
 <body>
 <img id="art" hidden alt="" src="assets/byobu.webp">
-<img id="asset-ashigaru" hidden alt="" src="assets/ashigaru.webp">
-<img id="asset-horses" hidden alt="" src="assets/horses.webp">
 <img id="asset-field" hidden alt="" src="assets/field.webp">
+<img id="asset-mistnorth" hidden alt="" src="assets/mistnorth.webp">
+<img id="asset-mistbanks" hidden alt="" src="assets/mistbanks.webp">
+<img id="asset-mistfront" hidden alt="" src="assets/mistfront.webp">
 <img id="asset-silk" hidden alt="" src="assets/silk.webp">
 
 <svg aria-hidden="true" id="defs" xmlns="http://www.w3.org/2000/svg" width="0" height="0"><defs>
@@ -50,21 +51,26 @@
   <symbol id="battle" viewBox="0 0 32 32"><path d="m3 3 5 2 16 17-2 2L5 8Zm17 22 5-5m-2 3 6 6M13 18l-5 6-2-2 5-6M17 11l7-6 5-2-2 5-8 6M5 20l6 6m-3-3-6 6"/></symbol>
   <symbol id="star" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1 17 6 12 11 7 6ZM6 7l5 5-5 5-5-5Zm12 0 5 5-5 5-5-5ZM12 13l5 5-5 5-5-5Z"/></symbol>
 </defs></svg>
+<div id="viewport">
 <div id="game" class="film opening">
  <header class="lacquer">
   <div class="brand"><h1>関ヶ原合戦</h1><span class="seal">慶長<br>五年</span><div>慶長五年　九月十五日</div></div>
   <div class="score">
-   <button class="total west" id="west" data-action="armyW" title="西軍の部隊一覧"><svg class="mon"><use href="#ishida"/></svg><span>西軍</span><strong id="westSum">32,000</strong><i></i></button>
+   <button class="total west" id="west" data-action="armyW" title="西軍の部隊一覧"><svg class="mon"><use href="#ishida"/></svg><span>西軍</span><strong id="westSum">—</strong><i></i></button>
    <div class="clock"><small id="hourName">辰の刻</small><svg class="icon"><use href="#sun"/></svg><b id="time">08:00</b></div>
-   <button class="total east" id="east" data-action="armyE" title="東軍の部隊一覧"><svg class="mon"><use href="#aoi"/></svg><span>東軍</span><strong id="eastSum">32,000</strong><i></i></button>
+   <button class="total east" id="east" data-action="armyE" title="東軍の部隊一覧"><svg class="mon"><use href="#aoi"/></svg><span>東軍</span><strong id="eastSum">—</strong><i></i></button>
   </div>
   <nav class="tools"><button id="audioBtn" data-action="sound" aria-label="音の切り替え" title="音の切り替え" aria-pressed="true"><svg class="icon"><use href="#sound"/></svg></button><button data-action="help" aria-label="遊び方" title="遊び方"><span>指南</span></button><button data-action="menu" aria-label="メニュー" title="メニュー"><span>軍議</span></button></nav>
  </header>
  <main id="field" aria-label="合戦場">
   
+  <span id="fps" hidden></span>
   <canvas id="stage" aria-label="動く関ヶ原合戦図屏風"></canvas>
   <div id="filmBar" class="mapBtn">
-    <button data-action="art" class="artButton" title="画風を切り替える">群像図</button>
+    <button data-action="art" class="artButton" title="群像図に切り替える">金屏風</button>
+    <button data-action="flags" title="旗印を考証版に切り替える">旗・絵巻</button>
+    <button data-action="injury" disabled>負傷・詳細</button>
+    <button data-action="mist" id="mist" aria-pressed="false" title="金雲の表示を切り替える">金雲</button>
     <button data-action="sound" class="audioToggle" aria-label="音の切り替え"><svg class="icon"><use href="#sound"/></svg></button>
   </div>
   <div id="opening">
@@ -87,9 +93,9 @@
   <div id="notice" role="status" aria-live="polite"></div>
   <div id="inspect"></div>
   <button class="mapBtn" id="historyBtn" data-action="history"><svg class="icon"><use href="#log"/></svg>戦況記録</button>
-  <button class="mapBtn" id="watchLive" data-action="watch" title="戦況を自動追尾"><svg class="icon"><use href="#fan"/></svg>絵巻で観戦</button>
+  <button class="mapBtn" id="watchLive" data-action="watch" title="戦場全体を観戦"><svg class="icon"><use href="#fan"/></svg>絵巻で観戦</button>
   <div id="hint"><svg class="icon"><use href="#star"/></svg><span></span><svg class="icon"><use href="#star"/></svg></div>
-  <div class="mapBtn" id="tags"><button data-action="art" title="画風を切り替える" class="artButton">群像図</button><button data-action="names" id="nameToggle" aria-pressed="true" title="部隊名を表示・非表示">部隊名</button></div><div class="mapBtn" id="zoom"><button data-action="minus" title="縮小" aria-label="縮小"><svg class="icon"><use href="#minus"/></svg></button><button data-action="fit" title="全体表示" aria-label="全体表示"><svg class="icon"><use href="#fit"/></svg></button><button data-action="plus" title="拡大" aria-label="拡大"><svg class="icon"><use href="#plus"/></svg></button></div>
+  <div class="mapBtn" id="tags"><button data-action="art" title="群像図に切り替える" class="artButton">金屏風</button><button data-action="names" id="nameToggle" aria-pressed="true" title="部隊名を表示・非表示">部隊名</button></div><div class="mapBtn" id="zoom"><button data-action="minus" title="縮小" aria-label="縮小"><svg class="icon"><use href="#minus"/></svg></button><button data-action="fit" title="全体表示" aria-label="全体表示"><svg class="icon"><use href="#fit"/></svg></button><button data-action="plus" title="拡大" aria-label="拡大"><svg class="icon"><use href="#plus"/></svg></button></div>
  </main>
  <footer class="lacquer">
   <div id="info">
@@ -111,14 +117,46 @@
  </footer>
 </div>
 <dialog id="modal" aria-labelledby="modalTitle"><div class="lacquer" id="paper"><button id="close" class="mapBtn" data-action="close" title="閉じる" aria-label="閉じる"><svg class="icon"><use href="#x"/></svg></button><h2 id="modalTitle"></h2><div id="contents"></div></div></dialog>
+</div>
 <script>const battleAudio=[];</script>
 <script src="assets/sound-1.js"></script>
 <script src="assets/sound-2.js"></script>
 <script src="assets/sound-3.js"></script>
 <script src="assets/sound-4.js"></script>
 <script src="src/engine.js"></script>
+<script src="src/deployment.js"></script>
+<script src="src/detour.js"></script>
+<script src="src/maneuver.js"></script>
+<script src="src/front.js"></script>
+<script src="src/terrain.js"></script>
+<script src="src/troops.js"></script>
+<script src="src/motion.js"></script>
+<script src="src/formation.js"></script>
+<script src="src/procession.js"></script>
+<script src="src/infantry.js"></script>
+<script src="src/foot-view.js"></script>
+<script src="src/wounds.js"></script>
+<script src="src/impacts.js"></script>
+<script src="src/riders.js"></script>
+<script src="src/mounted-view.js"></script>
+<script src="src/facing.js"></script>
+<script src="src/farmland.js"></script>
+<script src="src/landscape.js"></script>
+<script src="src/paper.js"></script>
+<script src="src/borders.js"></script>
+<script src="src/mist.js"></script>
+<script src="src/layers.js"></script>
+<script src="src/bounds.js"></script>
+<script src="src/cels.js"></script>
+<script src="src/attire.js"></script>
+<script src="src/standards.js"></script>
+<script src="src/fallen.js"></script>
+<script src="src/smoke.js"></script>
 <script src="src/emaki.js"></script>
+<script src="src/portraits.js"></script>
+<script src="src/gallery.js"></script>
 <script src="src/draw.js"></script>
+<script src="src/report.js"></script>
 <script src="src/theatre.js"></script>
 <script src="src/score.js"></script>
 <script src="src/audio.js"></script>

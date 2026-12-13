@@ -10,6 +10,17 @@ function soundStart(){
    const limiter=a.createDynamicsCompressor();
    limiter.threshold.value=-10;limiter.ratio.value=4;limiter.attack.value=.004;limiter.release.value=.18;
    bus.connect(limiter);limiter.connect(a.destination);
+   // Populate one buffer per idle period, after the first user gesture.
+   // Browsers without idle callbacks synthesize on first use instead.
+   if(window.requestIdleCallback){
+    const pending=['report1','report2','report0'];
+    const prepare=()=>{
+     if(a.state==='closed')return;
+     ReportSound.buffer(a,pending.shift());
+     if(pending.length)window.requestIdleCallback(prepare)
+    };
+    window.requestIdleCallback(prepare)
+   }
    const data=scoreStart(a);
    fxReady=a.decodeAudioData(data.buffer).then(buf=>effects=buf).catch(err=>{console.error('効果音の読込失敗',err);notify('効果音を読み込めませんでした')})
   }
@@ -19,15 +30,19 @@ function soundStart(){
 let sceneId=0;
 function sample(name,gain,pan=0,rate=1,delay=0,cut=16000,force=false){
  if(!audioEnabled||!audioCtx||document.hidden||!seLevel)return;
- if(!effects){
+ const report=name.startsWith('report');
+ // A release must sound immediately, even while the music and bundled
+ // samples are still decoding. Leave space for simultaneous volleys.
+ if(!report&&!effects){
   const stage=sceneId;
   if(fxReady)fxReady.then(()=>{if(stage===sceneId&&effects)sample(name,gain,pan,rate,delay,cut,force)});
   return
  }
- if(voices.size>27)return;
+ if(voices.size>=(report?28:24))return;
  const a=audioCtx,t=a.currentTime+delay,src=a.createBufferSource(),amp=a.createGain(),eq=a.createBiquadFilter();
- const [at,len]=cueMap[name];
- src.buffer=effects;src.playbackRate.value=rate;
+ src.buffer=report?ReportSound.buffer(a,name):effects;
+ const [at,len]=report?[0,src.buffer.duration]:cueMap[name];
+ src.playbackRate.value=rate;
  amp.gain.value=gain;eq.type='lowpass';eq.frequency.value=Math.min(a.sampleRate*.47,cut);eq.Q.value=-3;
  src.connect(eq);eq.connect(amp);
  if(a.createStereoPanner){const point=a.createStereoPanner();point.pan.value=pan;amp.connect(point);point.connect(bus)}
