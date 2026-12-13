@@ -80,6 +80,7 @@ const {drawRider,drawMountedView}=(()=>{
   c.translate(-1,m.saddle);rider(c,m,h,hero)
  }
  function drawRider(c,art,a,anim,pixel){
+  if(a.fall&&a.role==='horse'&&anim.state==='fall')return unseat(c,art,a,anim,pixel,2);
   const {state,variant,frame,frames}=anim;
   const {home,hero,kit,id,h,coat,f}=outfit(a,state);
   const z=art.detail||2,key='rider/'+[kit,id,coat,home,state,variant,frame,frames,z].join('/')+Motion.footKey(anim);
@@ -119,7 +120,7 @@ const {drawRider,drawMountedView}=(()=>{
  function tail(c,m,f){
   const x=-13*m.diag,y=-3-3*m.depth;
   const sweep=(m.swish?5*m.beat-3:1.4*m.beat)-2-m.diag*(6+m.wind*5);
-  const drop=15-m.wind*6;
+  const drop=15-m.wind*6-(m.buckle?6*m.fall:0);
   c.save();c.translate(x,y);
   brush(c,f[3],[-2,-2,-3,6,sweep-1,drop-5,sweep-2,drop,
    sweep+3,drop-3,4,9,1.6,-1,1,-3,-1,-3,-2,-2]);
@@ -130,7 +131,7 @@ const {drawRider,drawMountedView}=(()=>{
  function neck(c,m,f){
   const {diag,depth}=m;
   const x=12*diag,y=-2+3*depth;
-  const hx=(18+1.7*m.wind-2*m.turn)*diag+m.beat*.68+m.look*.9;
+  const hx=(18+1.7*m.wind-2*m.turn)*diag+m.beat*.68+m.look*.9+(m.buckle?m.fall*8:0);
   const hy=-13.4+5.5*depth+m.sway-4*m.rear;
   brush(c,wash(c,x-5,y,hx+4,hy,f[1],f[0],f[2]),[x-6,y,
    x-4,y-8,hx-6,hy-3,hx,hy-3,hx+6,hy-3,x+6,y-3,x+5,y+3,
@@ -140,7 +141,7 @@ const {drawRider,drawMountedView}=(()=>{
    brush(c,f[3],[px+2,py,px-1,py-3,px-4-m.wind,py+2,px-6*diag-m.wind,py+3,
     px-1,py+1,px+1,py+1,px+2,py],K,.19)
   }
-  c.save();c.translate(hx,hy);c.rotate(m.beat*.04);
+  c.save();c.translate(hx,hy);c.rotate(m.beat*.04-(m.buckle?.64*m.fall:0));
   for(const d of [-1,1]){
    const tip=d*(3.24+m.ears*1.83);
    brush(c,f[0],[d*2,-1,tip,-2,tip*1.24,-5,tip,-6.27+m.ears,
@@ -247,11 +248,72 @@ const {drawRider,drawMountedView}=(()=>{
   c.rotate(m.beat*.05-.23*m.look);crown(c,m,h);
   c.restore()
  }
+ // The knees take the weight first. As the quarters settle the hooves
+ // leave their original contacts, tuck under the belly and touch down.
+ function foldedLeg(c,m,f,front,flank){
+  const sign=front?1:-1,near=flank<0;
+  const q=easing((m.q-(front?0:.5))/.5),lift=sin(PI*q);
+  const x=sign*11*m.diag+4.45*flank*Math.abs(m.depth);
+  const y=2.8*sign*m.depth;
+  const ground=m.height+y-.45-(near?0:1.1);
+  const tx=x+lerp(sign*m.diag+flank*2.2*m.stance,-sign*(5+flank)*m.diag,q);
+  const ty=ground-2.4*lift;
+  const fx=tx-1.2*m.diag,fy=ty-2.85;
+  const kx=x+sign*(front?7.2:6.3)*q*m.diag+flank*(1.1+3*q*Math.abs(m.depth));
+  const ky=lerp(y,ground-1.25,.5+.49*q);
+  const col=near?f[0]:f[1],r=front?2.5:3.35;
+  brush(c,col,[x-r,y,x-r,y+4,kx-1.5,ky-2,kx-1,ky,
+   kx-.8,ky+1.1,kx+.94,ky+1,kx+1,ky,kx+2,ky-3,x+r,y+5,x+r,y,
+   x+r,y-2,x-r,y-2,x-r,y]);
+  lowerLeg(c,f,near,front,kx,ky,fx,fy,tx,ty,.42*lift,m.diag,q===0||q===1)
+ }
+ function unseat(c,art,a,anim,pixel,angle){
+  const {kit,id,h,coat,f}=outfit(a,anim.state),z=art.detail||2;
+  const key='unseat/'+[kit,id,coat,anim.frame,anim.frames,angle,z].join('/');
+  const tile=art.figure(key,82*z,68*z,pixel,g=>{
+   g.scale(z,z);g.translate(41,58);g.lineCap='round';g.lineJoin='round';
+   const m=pose(anim,id),side=angle===2;
+   m.diag=side?1:angle%2?.707:0;
+   m.depth=side?0:(angle>2?1:-1)*(m.diag?.707:1);
+   m.buckle=true;m.stance=coat%2?1:-1;
+   m.fall=easing(m.q/.91);m.lean=0;m.saddle=-5.6;
+   m.height=lerp(side?23.7:23.1,10,m.fall);
+   m.sway=(side?9.6:10-5.5*m.depth)*m.fall;
+   g.save();
+   if(side){
+    g.translate(0,-m.height);
+    for(const flank of [1,-1])for(const front of [false,true])foldedLeg(g,m,f,front,flank);
+    g.rotate(.13*sin(PI*m.fall));horse(g,m,f,h)
+   }else mount(g,m,h,f,false);
+   g.restore();
+   // The rider rolls clear of the saddle a beat after the forelegs give.
+   // Keep his coat and helmet, with both boots free of the stirrups.
+   const drop=easing((m.q-.12)/.88),roll=easing(m.q),kick=sin(PI*drop);
+   g.save();g.translate(-m.diag-9*roll,lerp(-29,-4.3,drop)-1.2*kick);
+   for(const s of [-1,1]){
+    const knee=lerp(5*m.diag+s*3,7+s,roll),bend=lerp(4,-2+3*s,roll)-3*kick;
+    const x=lerp(2*m.diag+s*4,14-s*2,roll),y=lerp(10,1+s*2,drop)-4*kick;
+    stroke(g,iron,2.6,0,0,knee,bend,x,y);
+    stroke(g,h[0],4.4,0,0,knee,bend);
+    line(g,pale,.45,knee,bend,x,y);
+    stroke(g,iron,1.88,x,y,x+3,y-roll);
+    knot(g,knee,bend,.8)
+   }
+   g.rotate(-1.5*roll);
+   braid(g,-4.6,-2.8,9.2,4.7,h[0]);
+   if(side)rider(g,m,h,false,true);
+   else torso(g,m,h,false);
+   g.restore();
+   if(m.depth>0&&m.q<.5){g.translate(0,-m.height);neck(g,m,f)}
+  });
+  drawCel(c,tile,-41,-58,82,68)
+ }
  function mount(c,m,h,f,hero){
   const {diag,depth}=m,back=depth<0;
-  c.translate(0,-23.1-m.lift-4*m.rear+9*m.fall);
+  c.translate(0,m.buckle?-m.height:-23.1-m.lift-4*m.rear+9*m.fall);
   if(!back)tail(c,m,f);
-  for(const front of [back,!back])for(const d of [1,-1])hoof(c,m,f,front,d);
+  const foot=m.buckle?foldedLeg:hoof;
+  for(const front of [back,!back])for(const d of [1,-1])foot(c,m,f,front,d);
   if(back)neck(c,m,f);
   const span=8.25+diag*9;
   oval(c,K,0,0,span+.38,9.23);
@@ -265,6 +327,11 @@ const {drawRider,drawMountedView}=(()=>{
   stroke(c,red,.72,-gear,-1,0,2,gear,-1);
   for(const d of [-1,1]){
    const x=d*(6+2*diag);
+   if(m.buckle){
+    stroke(c,h[1],.86,x*.76,-5,x,4);
+    line(c,pale,.54,x-1.6,3,x-1.6,5,x+1.6,5,x+1.6,3,x,2,x-1.6,3);
+    continue
+   }
    poly(c,h[1],x-2,-5,x+2,-5,x+3,6,x-2.5,7);
    stroke(c,h[0],2.8,x*.76,-5,x+diag*3,-2,x,5);
    line(c,pale,.54,x-1.64,3,x-1.64,6,x+2,6,x+2,3);
@@ -272,8 +339,10 @@ const {drawRider,drawMountedView}=(()=>{
    if(hero)knot(c,d*gear*.8,-.32,.82)
   }
   if(back)tail(c,m,f);
-  c.save();c.translate(-diag,-5.6+m.beat*m.wind);torso(c,m,h,hero);c.restore();
-  if(!back)neck(c,m,f)
+  if(!m.buckle){
+   c.save();c.translate(-diag,-5.6+m.beat*m.wind);torso(c,m,h,hero);c.restore()
+  }
+  if(!back&&(!m.buckle||m.q>=.5))neck(c,m,f)
  }
  function bearer(c,m,h,d,step){
   const x=d*(5+19*m.diag),y=d*m.depth*4;
@@ -337,6 +406,7 @@ const {drawRider,drawMountedView}=(()=>{
  };
  function drawMountedView(c,art,a,anim,pixel,dir){
   if(dir===2||dir===6)return drawRider(c,art,a,anim,pixel);
+  if(a.fall&&a.role==='horse'&&anim.state==='fall')return unseat(c,art,a,anim,pixel,Math.min(dir,8-dir));
   const {state,variant,frame,frames}=anim;
   const {home,hero,kit,id,h,coat,f}=outfit(a,state);
   const z=art.detail||2,angle=Math.min(dir,8-dir);

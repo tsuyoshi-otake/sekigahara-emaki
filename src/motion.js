@@ -54,6 +54,10 @@ const Motion=(()=>{
   }
   if(a.flight&&a.lord&&u.id===9&&a.run<1.1)return use('signal',0,a.run/1.1);
   if(a.flight)return a.gait?use(a.horse&&a.gait===1?'walk':'run',0,a.walk%1):use('idle',0,0);
+  // Preserve the hand-off to the projectile, but don't suppress an entire
+  // recoil during the rest of the firing or signalling animation.
+  if(a.shock>0&&(!a.volley||a.volley.cancelled||t-a.volley.start>=.4))
+   return use('react',a.reaction,1-a.shock);
   const ago=t-u.signalAt;
   if(a.lord&&ago<1.35)return use('signal',0,ago/1.35);
   if(a.role==='drum'&&u.buff>0&&ago<2)return use('signal',0,ago*2%1);
@@ -61,7 +65,6 @@ const Motion=(()=>{
    return use('signal',0,a.bearer?ago/.95:(t-a.bowAt)/.75);
   if(a.volley&&!a.volley.cancelled&&t-a.volley.start<.80)
    return use('attack',a.variantIndex,(t-a.volley.start+.00001)/.8);
-  if(a.shock>0)return use('react',a.reaction,1-a.shock);
   if(a.fighting)return use('attack',a.key+Math.floor(a.charge),a.charge%1);
   if(a.volley?.fired&&t-a.volley.start<1.15)return use('retreat',0,(t-a.volley.start-.8)/.35);
   if(a.gait)return use(a.gait===2?'run':'walk',0,a.walk%1);

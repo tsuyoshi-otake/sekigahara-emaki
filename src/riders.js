@@ -245,7 +245,7 @@ const riderInk=(()=>{
   for(let i=0;i<4;i++)oval(c,pale,1+i*1.11,-.46+i*1.39,.21,.21);
   c.restore();
   const bx=hx+5.28*cos(r)-5.1*sin(r),by=hy+5.28*sin(r)+5.1*cos(r);
-  const lx=7.29*cos(m.lean)+5*sin(m.lean)-1,ly=7.29*sin(m.lean)-5*cos(m.lean)+m.saddle;
+  const lx=7.29*cos(m.lean)+5*sin(m.lean)-1,ly=7.29*sin(m.lean)-5*cos(m.lean)+m.saddle+(m.buckle?7*m.fall:0);
   brush(c,null,[lx,ly,lx+4,ly+7,bx-5,by+4,bx,by],K,.82);
   brush(c,null,[lx,ly,lx+4,ly+7,bx-5,by+4,bx,by],red,.44);
   line(c,red,.81,-16,-2,-8,.4,10,1,16,-.2);

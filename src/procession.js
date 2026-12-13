@@ -143,35 +143,67 @@ class Procession{
   if(this.t-a.bowAt<.75)return a;
   return a.dispatch;
  }
- volleys(a){
-  if(a.ranged){
-   const v=a.u.volleys.find(v=>v.role===a.role&&!v.cancelled);
-   if(!v){a.volley=null;a.mark=null;a.release=null;return}
-   if(a.volley!==v){a.volley=v;a.variantIndex++;a.fired=false;a.release=null}
-   if(!a.fired){
-    const target=v.aim||this.b.units[v.target];
-    a.mark=this.b.terrain.snap({x:target.x+sn(a.seed)*17,y:target.y+cs(a.seed)*22},true);
-    if(!v.fired)return;
-    a.fired=true;a.release={x:a.x,y:a.y};
-    this.shots.push({a,role:a.role,variant:a.variantIndex%3,start:v.launch,impact:v.impact,
-     ...a.release,face:a.face,end:a.mark,event:v});
-   }
+ // A formation's centre may be empty. Distribute a volley among visible
+ // soldiers, then freeze each endpoint at release so arrows never home in.
+ aim(a,v){
+  const rank=this.units[v.target].filter(b=>!b.flight&&!b.lord);
+  if(!rank.length)return this.b.units[v.target];
+  const start=(a.key+a.variantIndex)%rank.length;
+  const peers=this.units[a.u.id];
+  for(let i=0;i<rank.length;i++){
+   const b=rank[(start+i)%rank.length];
+   if(!peers.some(p=>p.volley===v&&p.aimedAt===b))return b
   }
+  return rank[start]
+ }
+ volleys(a){
+  if(!a.ranged)return;
+  const v=a.u.volleys.find(v=>v.role===a.role&&!v.cancelled);
+  if(!v){a.volley=null;a.mark=null;a.aimedAt=null;a.release=null;return}
+  if(a.volley!==v){
+   a.volley=v;a.variantIndex++;a.fired=false;a.release=null;
+   a.aimedAt=this.aim(a,v)
+  }
+  if(a.fired)return;
+  if(a.aimedAt.flight)a.aimedAt=this.aim(a,v);
+  a.mark=a.aimedAt;
+  if(!v.fired)return;
+  a.fired=true;a.release={x:a.x,y:a.y};
+  a.mark={x:a.mark.x,y:a.mark.y};
+  this.shots.push({a,role:a.role,variant:a.variantIndex%3,start:v.launch,impact:v.impact,
+   ...a.release,face:a.face,end:a.mark,event:v});
  }
  impacts(group){
-  // An impact belongs to the unit in the simulation. Give its visual reaction
-  // to the closest retainer at the actual end of each successful trajectory.
+  // Score is per company. A visible miss must not make a distant soldier
+  // flinch, and only one reaction can be shown per soldier on this tick.
   for(const shot of this.shots){
-   if(!shot.event.hit||shot.event.target!==group[0].u.id||shot.reacted)continue;
-   shot.reacted=true;
-   let nearest=null,best=Infinity;
+   if(!shot.event.hit||shot.event.target!==group[0].u.id||shot.resolved)continue;
+   shot.resolved=true;
+   let nearest=null,best=18**2;
    for(const a of group){
-    if(a.flight||a.lord)continue;
+    if(a.flight||a.lord||a.hitAt===this.t)continue;
     const d=(a.x-shot.end.x)**2+(a.y-shot.end.y)**2;
     if(d<best){best=d;nearest=a}
    }
-   if(nearest&&nearest.shock<1){nearest.shock=1;nearest.reaction++}
+   if(!nearest)continue;
+   shot.struck=nearest;
+   nearest.shock=1;nearest.reaction++;nearest.hitAt=this.t
   }
+ }
+ // Rank visible blows ahead of proximity. Only inspect nearby enemies
+ // when a loss actually occurs, never for every soldier on every frame.
+ blow(a){
+  if(a.hitAt===this.t)return 6;
+  if(a.shock>0)return 4+a.shock;
+  if(a.fighting&&a.foe&&!a.foe.flight)return 3;
+  if(!a.u.contact)return 0;
+  let score=0;
+  for(const b of this.agents){
+   if(!b.melee||b.flight||!b.u.side||b.u.side===a.u.side)continue;
+   const d=(a.x-b.x)**2+(a.y-b.y)**2;
+   if(d<56**2&&this.b.terrain.clear(a,b))score=Math.max(score,2-d/56**2)
+  }
+  return score
  }
  retire(u){
   const group=this.units[u.id];
@@ -186,6 +218,11 @@ class Procession{
    if(a.ranged)reserve[a.role]++;
    if(a.melee)reserve.front++;
   }
+  // During a rout only the last directly struck soldier can fall.
+  // The commander and the rest of the survivors withdraw together.
+  let finalBlow=!keep;
+  const transferred=u===this.b.me&&this.b.pact&&!this.pactSeen;
+  if(transferred)this.pactSeen=true;
   while(this.remaining[u.id]>keep){
    // Keep the commander as the unit anchor until a rout. Prefer the soldier
    // struck in the current exchange over an arbitrary member of the rear rank.
@@ -194,7 +231,7 @@ class Procession{
     if(a.flight||a.lord&&keep)continue;
     if(a.ranged&&keep>=3&&reserve[a.role]===1)continue;
     if(a.melee&&keep>=4&&reserve.front===1)continue;
-    const score=a.shock>0?2+a.shock:a.fighting&&a.foe&&!a.foe.flight?1:0;
+    const score=this.blow(a);
     if(score>=best){best=score;victim=a}
    }
    const a=victim;
@@ -202,11 +239,14 @@ class Procession{
    if(a.ranged)reserve[a.role]--;
    if(a.melee)reserve.front--;
    a.flight=true;a.foe=null;a.volley=null;a.fighting=false;
-   // A depleted unit flees. A transfer or a distant, unhit retainer leaving
-   // the formation must not look like a soldier collapsing without a blow.
-   if(!keep||!u.damage||!best||a.rider||a.bearer)continue;
+   if(transferred||!u.damage||!best||a.lord)continue;
+   if(!keep&&(!finalBlow||best<4))continue;
+   finalBlow=false;
    a.fall=true;a.vx=a.vy=a.pace=a.stride=a.gait=0;
-   if(!a.shock){a.shock=1;a.reaction++}
+   if(!a.shock){
+    a.shock=1;a.reaction++;
+    this.hits.push({time:this.t,x:a.x,y:a.y,seed:a.key,dustOnly:true})
+   }
   }
  }
  destination(a,dt){
@@ -234,7 +274,11 @@ class Procession{
     a.fighting=true;
     const before=a.charge;
     a.charge+=dt*(.58+a.cadence*.28);
-    if(Math.floor(before-.4)!==Math.floor(a.charge-.4)&&foe.u.damage>0){
+    // Do not deal a second visual blow after this fighter has recoiled,
+    // or put a fighter into recoil on the very frame of their own strike.
+    if(!a.shock&&foe.struckAt!==this.t&&foe.shock<.9&&foe.u.damage>0&&
+       Math.floor(before-.4)!==Math.floor(a.charge-.4)){
+     a.struckAt=this.t;
      foe.shock=1;foe.reaction++;
      this.hits.push({time:this.t,x:(a.x+foe.x)*.5,y:(a.y+foe.y)*.5-10,seed:a.key});
     }
@@ -345,7 +389,7 @@ class Procession{
    if(!a.life)continue;
    const {u}=a;
    a.prevX=a.x;a.prevY=a.y;a.prevFace=a.face;
-   if(a.flight){a.run+=dt;a.life=clamp(1-(a.run-(a.fall?3:4))*.5,0,1)}
+   if(a.flight){a.run+=dt;a.life=clamp(1-(a.run-(a.fall?7:2.5))*.5,0,1)}
    if(a.fall)continue;
    a.shock=Math.max(0,a.shock-dt*2.8);
    if(!a.flight)this.volleys(a);

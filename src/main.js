@@ -256,7 +256,8 @@ document.addEventListener('click',e=>{
  else if(b.classList.contains('unit')&&e.detail===0)clickUnit(+b.dataset.id);
 });
 function pos(e){
- let r=field.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}
+ const r=field.getBoundingClientRect();
+ return sideways?{x:e.clientY-r.top,y:r.right-e.clientX}:{x:e.clientX-r.left,y:e.clientY-r.top}
 }
 const pointers=new Map();
 let pinch=null;
@@ -342,7 +343,18 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&phase==='running'&&screenMode!=='title'){phase='paused';switchPhase()}
  last=performance.now()
 });
-window.addEventListener('resize',()=>{if(company){resizeStage(screenMode==='play'?view:null);guide()}});
+function clearGesture(){
+ pointers.clear();held=null;pinch=null
+}
+function fitViewport(){
+ clearGesture();
+ if(company){resizeStage(screenMode==='play'?view:null);guide()}
+}
+window.addEventListener('resize',fitViewport);
+// Insets and browser bars can settle after the orientation resize event.
+if(window.ResizeObserver)new ResizeObserver(()=>{
+ if(fw!==field.clientWidth||fh!==field.clientHeight)fitViewport()
+}).observe(field);
 
 let unlocked=false,wakeTap=false,barIdle=0;
 function showBar(){
@@ -362,7 +374,7 @@ function setMode(mode){
  screenMode=mode;
  gameEl.className=mode==='play'?'':mode==='watch'?'film':'film opening';
  $('inspect').style.display='none';$('notice').classList.remove('show');
- pointers.clear();held=null;pinch=null;showBar();resizeStage(restore);updateSound()
+ clearGesture();showBar();resizeStage(restore);updateSound()
 }
 function paintMode(){
  $('mist').hidden=pixel;

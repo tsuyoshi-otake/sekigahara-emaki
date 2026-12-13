@@ -256,6 +256,37 @@ function figureScale(v,a,p,t){
  const seated=a.lord&&(a.u.id===0||a.u.id===5)&&riderInk.inCamp(a,Motion.pose(a,t).state);
  return v.unit*(seated?1.04:a.size)*depthScale((p.y-v.stage.oy)/v.stage.ph)
 }
+function drawBearerStandard(c,art,a,pixel,face,step,lean,y,flatten=1){
+ const {u,variant=0}=a,scale=[1,.86,.82][variant];
+ const cloth=art.banner(u.id,step,variant,pixel,face<0);
+ c.save();c.translate(3,y);c.rotate(lean);c.scale(scale*flatten,scale);
+ drawCel(c,cloth,-32,-84,51,90);
+ if(u.id===10&&u.side){
+  // Add a small ally streamer, never replace Kobayakawa's crest.
+  const color=u.side===E?'#364f61':'#8b392d';
+  poly(c,color,-1,-69,16,-66,12,-62,16,-57,-1,-59);
+  mon(c,general(u.side),6,-63,3.7,cream,color)
+ }
+ c.restore()
+}
+// Follow the foot cel through recoil, kneeling and contact. A dropped
+// standard settles behind the body and no longer responds to wind or orders.
+function drawFallBase(c,art,a,m,pixel,face,dir){
+ const t=m.state==='fall'?m.frame/(m.frames-1):0;
+ const down=easing((t-.18)/.82);
+ if(a.role==='horse'){
+  drawMountShadow(c,dir);
+  if(down)oval(c,'#412c1b24',-9*down,1.5*down,20*down,3.7*down);
+  return
+ }
+ const x=-3*down,y=-3.2*down,w=8+9*down,h=1.6+1.8*down;
+ oval(c,'#563e2615',x,y,w+1.6,h+.65);
+ oval(c,'#412c1b24',x,y,w,h);
+ if(a.role==='flag'){
+  const lean=lerp(-.09,-1.52,down);
+  drawBearerStandard(c,art,a,pixel,face,Math.round(4*t),lean,-2-2*down,1-.62*down*down)
+ }
+}
 class Panorama{
  constructor(kit){this.bearings=new WeakMap();this.art=kit;this.layers=new Layers(kit);this.retainers=[];this.press=[];this.hitboxes=[];
   const r=seeded(91916);
@@ -342,27 +373,18 @@ class Panorama{
    c.save();c.translate(p.x,p.y);c.scale(k*face,k);
    if(a.life!==1)c.globalAlpha=a.life;
    const anim=Motion.pose(a,s.t||t);
-   if(a.horse&&!riderInk.inCamp(a,anim.state))drawMountShadow(c,dir);
-   else if(!a.fall){
+   if(a.fall)drawFallBase(c,art,a,anim,pixel,face,dir);
+   else if(a.horse&&!riderInk.inCamp(a,anim.state))drawMountShadow(c,dir);
+   else{
     const w=a.rider?21:8;
     poly(c,'#49372726',-w-3,-.8,-w*.6,-2,w*.7,-1,w+2,.3,w*.4,1.8,0,1,-w,2)
    }
-   if(a.bearer){
-    const cloth=art.banner(u.id,Math.floor(tm*5+a.seed)%10,a.variant,pixel,face<0);
+   if(a.bearer&&!a.fall){
     const lift=anim.state==='signal'?(u.id===5?9:4)*sn(anim.frame*Math.PI/8):0;
     const delay=u.id===1?[.44,0,.22][a.variant]:0;
     const wave=u.id===1?sn(Math.PI*clamp((tm-u.signalAt-delay)/.85,0,1)):0;
     const lean=(a.flight?-.65:lerp(-.02,-.16,clamp(a.stride/32,0,1)))-(1-u.morale/100)*.34-wave*.34;
-    c.save();c.translate(3,-2-lift);c.rotate(lean+.035*sn(tm*2+a.seed));
-    const scale=[1,.86,.82][a.variant];
-    c.scale(scale,scale);drawCel(c,cloth,-32,-84,51,90);
-    if(u.id===10&&u.side){
-     // Add a small ally streamer, never replace Kobayakawa's crest.
-     const color=u.side===E?'#364f61':'#8b392d';
-     poly(c,color,-1,-69,16,-66,12,-62,16,-57,-1,-59);
-     mon(c,general(u.side),6,-63,3.7,cream,color);
-    }
-    c.restore()
+    drawBearerStandard(c,art,a,pixel,face,Math.floor(tm*5+a.seed)%10,lean+.035*sn(tm*2+a.seed),-2-lift)
    }
    if(a.lord&&u.id===8&&s.b.terrain.kind(a)==='hill')c.rotate(clamp(a.vy/280,-.1,.1));
    drawFacing(c,art,a,anim,pixel,dir);
@@ -374,7 +396,7 @@ class Panorama{
    if(!visible(p,60*unit))continue;
    c.save();c.globalAlpha=.56*(1-f);
    c.drawImage(art.dust[item.seed%6],p.x-(23+14*f)*unit,p.y-(7+16*f)*unit,(42+28*f)*unit,22*unit);
-   if(f<.36)for(let j=0;j<4;j++){
+   if(!item.dustOnly&&f<.36)for(let j=0;j<4;j++){
     let angle=j*2.4+item.seed,r=unit*(1+28*f);
     c.fillStyle=j%2?'#fff7cc':'#c68d57';
     c.fillRect(p.x+r*cs(angle),p.y+sn(angle)*r,unit*2.1,unit*1.46)
@@ -426,7 +448,7 @@ function drawVolleys(c,v,s,animated,art,tm){
    }
   }
   c.restore();
-  if(shot.event.hit&&tm>=shot.impact&&tm-shot.impact<.22){
+  if(shot.struck&&tm>=shot.impact&&tm-shot.impact<.22){
    const f=(tm-shot.impact)/.22;
    c.save();c.globalAlpha=1-f;
    for(let j=-1;j<=1;j++)line(c,cream,1.25*k,dest.x,dest.y-8*k,dest.x+j*12*k*f,dest.y-k*(10+f*13));

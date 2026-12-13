@@ -6,7 +6,8 @@ let fw,fh,dpr,scale=1,ox=0,oy=0,rotated=false,us=1,tall=false,compact=false;
 let labels=[],anchors=[],fx=[],dirty=true,tokenLayer=$('tokens');
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let view,art,painter,company,screenMode='title',pixel=false,cinemaStart=0,filmClock=0,namesVisible=true;
-const gameEl=$('game');
+const gameEl=$('game'),viewportEl=$('viewport');
+let sideways=false;
 const makeCanvas=(w,h)=>{let f=document.createElement('canvas');f.width=w;f.height=h;return f};
 const blurProxy=makeCanvas(24,24);
 let blurGrad;
@@ -27,7 +28,10 @@ function resizeStage(restore){
  blurProxy.width=Math.ceil(fw/7);blurProxy.height=Math.ceil(fh/7);
  blurGrad=blurProxy.getContext('2d').createLinearGradient(0,0,0,blurProxy.height);
  for(const [y,a] of [[0,.86],[.1,.56],[.32,0],[.72,0],[.92,.57],[1,.9]])blurGrad.addColorStop(y,'rgba(0,0,0,'+a+')');
- rotated=portraitField(fw,fh);compact=fw<611;tall=innerHeight>570||innerWidth<innerHeight;
+ // The phone viewport can turn as a whole, independently of map projection.
+ sideways=getComputedStyle(viewportEl).getPropertyValue('--turn').trim()==='90deg';
+ rotated=portraitField(fw,fh);compact=fw<611;
+ tall=viewportEl.clientHeight>570||viewportEl.clientWidth<viewportEl.clientHeight;
  us=rotated?clamp(fw/39,11,15.5):clamp(Math.min(fw/90,fh/30),11,19);
  field.style.setProperty('--unitFont',us+'px');
  for(const l of labels){

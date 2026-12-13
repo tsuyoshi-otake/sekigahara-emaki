@@ -85,13 +85,13 @@ const SpriteGallery=(()=>{
  .sg-clips.sg-move{grid-template-columns:1fr 1fr}
  .sg-move button{justify-content:center}
  .sg-move small{display:none}
- @media(max-width:735px){
+ @container viewport (max-width:735px){
   .sg{gap:12px;font-size:14px}
   .sg .sg-directions button{font-size:14px;gap:2px}
   .sg-directions svg{width:16px;height:16px}
   .sg-clips button{padding:0 8px;min-height:38px}
  }
- @media(max-width:580px) and (min-height:510px),(max-width:490px){
+ @container viewport ((max-width:580px) and (min-height:510px)) or (max-width:490px){
   .sg{grid-template-columns:minmax(0,1fr)}
   .sg-clips{grid-template-columns:1fr 1fr}
   .sg-clips button{justify-content:center;padding:0 2px}
@@ -99,12 +99,12 @@ const SpriteGallery=(()=>{
   #modal:has(.sg) #modalTitle{letter-spacing:.08em;font-size:20px}
   #modal:has(.sg) #modalTitle:before,#modal:has(.sg) #modalTitle:after{display:none}
  }
- @media(orientation:landscape) and (max-height:570px){
+ @container viewport (orientation:landscape) and (max-height:570px){
   .sg{gap:12px;font-size:14px}
   .sg button,.sg select{min-height:32px}
   .sg .sg-person{font-size:16px}
   .sg-stage,.sg-clips{margin-block:6px}
-  .sg-stage{width:min(100%,48dvh);margin-inline:auto}
+  .sg-stage{width:min(100%,48cqh);margin-inline:auto}
   .sg-playback{gap:6px}
   .sg-directions{margin-top:6px}
   .sg .sg-directions button{min-height:34px}
@@ -164,13 +164,12 @@ const SpriteGallery=(()=>{
   const face=directionFace(dir);
   c.translate(440,414);
   c.scale(scale*face,scale);
-  if(a.horse&&!riderInk.inCamp(a,m.state))drawMountShadow(c,dir);
+  if(!a.lord&&m.state==='fall')drawFallBase(c,art,a,m,pixel,face,dir);
+  else if(a.horse&&!riderInk.inCamp(a,m.state))drawMountShadow(c,dir);
   else oval(c,'#58391545',0,.7,rider?26:11,rider?3:1.7);
-  if(role==='flag'){
+  if(role==='flag'&&m.state!=='fall'){
    const lift=m.state==='signal'?Math.sin(Math.PI*m.frame/m.frames):0;
-   const dip=m.state==='fall'?.92*m.frame/(m.frames-1):0;
-   c.save();c.translate(3,-1-4*lift);c.rotate(-.17+.17*lift-dip);
-   drawCel(c,art.banner(a.u.id,m.frame,0,pixel,face<0),-32,-84,51,90);c.restore()
+   drawBearerStandard(c,art,a,pixel,face,m.frame,-.17+.17*lift,-1-4*lift)
   }
   drawFacing(c,art,a,m,pixel,dir);
   if(m.state==='attack'&&m.frame>=3&&(role==='gun'||role==='bow')){
@@ -197,6 +196,7 @@ const SpriteGallery=(()=>{
   const notes=find('.sg-insignia'),flag=notes.querySelector('canvas');
   let dir=2,actor,pane='attack',clips,current,playing=!reduced,raf=0,last=0;
   function render(){
+   actor.fall=!actor.lord&&current.state==='fall';
    paint(ctx,art,actor,current,pixel,dir);
    view.setAttribute('aria-label',entries[+person.value][1]+'　'+current.label+'　'+directionName[dir]+'向き');
    range.value=current.frame+1;

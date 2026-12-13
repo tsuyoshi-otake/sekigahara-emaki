@@ -17,7 +17,9 @@ for(const file of used){
  const image=fs.readFileSync(path.join(__dirname,'..',file));
  assert.equal(image.toString('ascii',8,12),'WEBP',file);
 }
-if(process.argv.includes('--balance')){
+if(process.argv.includes('--attrition')){
+ Function('require',source+'\n'+read('tests/attrition.js'))(require);
+}else if(process.argv.includes('--balance')){
  Function('require',source+'\n'+read('tests/balance.js'))(require);
 }else if(process.argv.includes('--render')){
  const {createCanvas,loadImage}=require('@napi-rs/canvas');

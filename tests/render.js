@@ -108,9 +108,52 @@ for(const pixel of [true,false]){
   const idle={state:'idle',variant:0,frame:0,frames:a.rider?6:4};
   const views=new Set(directionName.map((_,dir)=>render(a,idle,dir)));
   assert.equal(views.size,8,a.u.name+' '+a.role+' directions');
+  if(a.rider)continue;
+  for(let dir=0;dir<8;dir++){
+   const fall=new Set();
+   for(let frame=0;frame<8;frame++)fall.add(render(a,{state:'fall',frame,variant:0,frames:8},dir));
+   assert.equal(fall.size,8,a.role+' fall '+directionName[dir])
+  }
+ }
+ // Isolate a fallen bearer in the actual scene renderer. No cloth should
+ // remain overhead, swivel to the other side or flutter on later ticks.
+ {
+  const tile=createCanvas(440,256),ctx=tile.getContext('2d');
+  const v={w:440,h:256,unit:2,stage:{oy:0,ph:256},point:p=>p};
+  const test=new Panorama(new Workshop(images,createCanvas));
+  test.press=[];test.retainers=[];test.layers.ground=()=>[];
+  const actor={...cast.find(a=>a.bearer),x:220,y:204,size:1,flight:true,fall:true,run:2};
+  const state={b,agents:[actor],shots:[],hits:[]};
+  function draw(t){
+   ctx.clearRect(0,0,v.w,v.h);
+   state.t=t;test.draw(ctx,v,state,t,pixel,-1,false);
+   return hash(tile)
+  }
+  for(let dir=0;dir<8;dir++){
+   test.bearings.set(actor,{dir,rotated:v.rotated});
+   const still=draw(2),x=directionFace(dir)>0?0:300;
+   assert(!ctx.getImageData(0,0,440,158).data.some(Boolean),'upright after fall');
+   assert(ctx.getImageData(x,180,140,46).data.some(Boolean),'missing grounded standard '+directionName[dir]);
+   assert.equal(draw(2.73),still,'flutter after fall '+directionName[dir])
+  }
  }
  const horse=cast.find(a=>a.role==='horse');
  for(let dir=0;dir<8;dir++){
+  // Ordinary riders leave the saddle. The last cel has no upright
+  // silhouette, and neither half of the pair can drift on a repeat draw.
+  const struck={...horse,fall:true,flight:true},fall=new Set();
+  const pose={state:'fall',variant:0,frame:0,frames:8};
+  for(;pose.frame<8;pose.frame++){
+   fall.add(render(struck,pose,dir));
+   assert(c.getImageData(38,139,148,18).data.some(Boolean),'floating horse '+directionName[dir]);
+  }
+  assert.equal(fall.size,8,'mounted fall '+directionName[dir]);
+  assert(!c.getImageData(0,0,224,87).data.some(Boolean),'rider still upright '+directionName[dir]);
+  pose.frame=7;
+  const down=hash(canvas);
+  assert.equal(render(struck,pose,dir),down);
+  assert.notEqual(render(horse,pose,dir),down);
+  assert.equal(render(scene.units[1][0],pose,dir),render({...scene.units[1][0],fall:true},pose,dir));
   const planted=new Set();
   for(let variant=0;variant<5;variant++)for(let frame=0;frame<6;frame++){
    render(horse,{state:'idle',variant,frame,frames:6},dir);

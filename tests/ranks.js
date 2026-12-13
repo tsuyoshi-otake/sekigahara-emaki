@@ -191,15 +191,33 @@
   // the start of a held foot frame even across changes of upper-body pose.
   const held=[];
   let mountedSignals=0,walkingAttacks=0;
+  let fallen=0,fled=0,midFalls=0,midFlights=0;
+  const seenShots=new Set();
 
   for(let step=0;step<7300&&b.winner===null;step++){
    b.tick(dt);s.update(dt);control.tick(dt);
    if(step%100===0)assert.deepEqual(snapshot(b),snapshot(control),'visuals changed the battle');
+   const struck=new Set();
+   for(const shot of s.shots){
+    if(!shot.struck||seenShots.has(shot))continue;
+    seenShots.add(shot);
+    assert(!struck.has(shot.struck),'duplicate impact on the same soldier');
+    struck.add(shot.struck);
+    assert(shot.event.hit&&Math.abs(s.t-shot.impact)<=dt);
+    assert(dist(shot.end,shot.struck)<21,'reaction far from impact');
+   }
    for(const a of s.agents){
     if(!a.life)continue;
+    if(a.flight&&a.run===dt){
+     if(a.fall)fallen++;else fled++;
+     if(step>=1800&&step<2700){
+      if(a.fall)midFalls++;else midFlights++;
+     }
+    }
     assert(b.terrain.passable(a),'sprite on barrier '+a.key);
     assert(b.terrain.clearOfTrees(a,a.rider),'sprite on trunk '+a.key);
     const m=Motion.pose(a,s.t);
+    if(a.struckAt===s.t)assert.equal(m.state,'attack','impact during recoil');
     assert(Number.isInteger(m.frame)&&m.frame>=0&&m.frame<m.frames);
     if(a.lord&&m.state==='signal'){
      signals.add(a.u.id);
@@ -219,6 +237,8 @@
    }
   }
   assert.notEqual(b.winner,null);assert.deepEqual(snapshot(b),snapshot(control));
+  assert(seenShots.size>0&&fallen>3*fled&&fled>0,'balance of falls and withdrawals');
+  assert(midFalls>=midFlights&&midFalls>0,'excessive withdrawals 60–90s');
   assert.equal(b.winner,control.winner);assert.equal(b.log.filter(e=>e.kind==='join').length,1);
   assert(b.firstContact&&b.firstContact.time>0&&b.firstContact.time<b.units[10].joinAt);
   // A different route can end a battle before a rare reaction is played.

@@ -17,7 +17,9 @@
   assert.equal(Motion.pose(victim,s.t).state,'react');
   unit.damage=0;
   const frames=new Set();
-  for(let i=0;i<155;i++){
+  for(let i=0;i<275;i++){
+   if(i===155)assert.equal(victim.life,1);
+   if(i===239)assert(Math.abs(victim.life-.5)<1e-6);
    const m=Motion.pose(victim,s.t);
    if(m.state==='fall')frames.add(m.frame);
    if(i>=30)assert.equal(m.frame,7);
@@ -26,6 +28,33 @@
   }
   assert.equal(frames.size,8);
   assert.equal(victim.life,0);
+ }
+ // All non-command roles can be struck. No splash reaction across an
+ // empty space and no duplicate recoil at the same point on the same tick.
+ for(const role of ['flag','horse','gun','runner','drum','sword','spear']){
+  const b=new Battle(),s=new Procession(b),u=b.units[6],group=s.units[u.id];
+  const victim=group.find(a=>a.role===role);
+  const {x,y}=victim;
+  const shot=(x,y)=>({event:{hit:true,target:u.id},end:{x,y},impact:dt});
+  s.shots.push(shot(x,y),shot(x,y),shot(x+450,y));
+  u.rangedHitAt=b.t=dt;u.hp=strength(u,group.length-1);u.damage=100;
+  s.update(dt);
+  assert.equal(s.shots[0].struck,victim);
+  assert(!s.shots[1].struck&&!s.shots[2].struck);
+  assert.equal(victim.reaction,1);
+  assert(victim.fall,role+' immune to falls');
+  assert.deepEqual([victim.x,victim.y],[x,y]);
+ }
+ {
+  // The final blow may coincide with a rout. Only the struck soldier falls.
+  const b=new Battle(),s=new Procession(b),u=b.units[6],group=s.units[u.id];
+  const victim=group.find(a=>a.role==='bow');
+  u.rangedHitAt=b.t=dt;u.hp=0;u.damage=100;
+  s.shots.push({event:{hit:true,target:u.id},end:{x:victim.x,y:victim.y},impact:dt});
+  s.update(dt);
+  assert(victim.fall&&group.every(a=>a.flight));
+  assert.equal(group.filter(a=>a.fall).length,1);
+  assert(!group[0].fall)
  }
  {
   const b=new Battle(),s=new Procession(b),unit=b.me,group=s.units[unit.id];

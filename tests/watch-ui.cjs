@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 async function run(){
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
  try{
-  const page=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:390,height:844},deviceScaleFactor:2});
+  const page=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:844,height:390},deviceScaleFactor:2});
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   page.setDefaultTimeout(10000);
@@ -25,6 +25,14 @@ async function run(){
    });
    return sameScale&&fits&&v.overview&&v.pw===fw&&v.ph===fh&&v.ox===0&&v.oy===0&&v.rotated===(fh>fw)
   }),'Gold screen must show the entire battlefield');
+  const phoneLayout=async locked=>{
+   await page.waitForFunction(locked=>sideways===locked&&fw===844&&fh===390,locked);
+   assert(await page.evaluate(()=>{
+    const v=currentCamera(),a=v.point({x:0,y:0}),b=v.point({x:MAXX,y:0});
+    return !v.rotated&&a.x<b.x&&a.y===b.y
+   }),'Both armies must stay left/right on a phone');
+   await checkOverview();
+  };
   const getView=()=>page.evaluate(()=>({scale,ox,oy,focus:unproject(fw/2,fh/2)}));
   const wake=async selector=>{
    await page.waitForFunction(()=>getComputedStyle($('watchBar')).opacity==='0');
@@ -51,7 +59,7 @@ async function run(){
   assert(await isPlain(),'Title must show the original map');
   await start();
   assert(await isPlain(),'Spectating from title must start on the original map');
-  await checkOverview();
+  await phoneLayout(false);
   const flags='#filmBar [data-action=flags]';
   assert.equal(await page.textContent(flags),'旗・絵巻');
   await page.tap(flags);
@@ -83,9 +91,12 @@ async function run(){
   await page.tap('#start');
   assert.equal(await page.textContent('#modalTitle'),label);
 
+  // Locked portrait has the same logical dimensions as a landscape phone.
+  await page.setViewportSize({width:390,height:844});
   await page.reload();
   await page.waitForFunction(()=>typeof company!=='undefined'&&company&&phase==='running');
   await start();
+  await phoneLayout(true);
   const seed=await page.evaluate(()=>sim.seed);
   assert(Number.isInteger(seed));
   await page.tap('#joinNow');
@@ -95,6 +106,17 @@ async function run(){
    assert(await page.evaluate(()=>$('paper').scrollWidth<=$('paper').clientWidth+1));
    await page.tap('#close');
   }
+  // Tap empty ground through the inverse of the clockwise UI turn.
+  await page.tap('#nameToggle');
+  await page.tap('#cmd-move');
+  const spot=await page.evaluate(()=>{
+   const r=field.getBoundingClientRect(),p=projected({x:85,y:120});
+   return [r.right-p.y,r.top+p.x]
+  });
+  await page.touchscreen.tap(...spot);
+  assert(await page.evaluate(()=>chooseUnit().order==='move'&&dist(chooseUnit().goal,{x:85,y:120})<4));
+  await page.tap('#cmd-auto');
+  await page.tap('#nameToggle');
   await page.tap('#zoom [data-action=plus]');
   await page.tap('#zoom [data-action=plus]');
   await page.mouse.move(163,410);
@@ -119,7 +141,7 @@ async function run(){
   // renderers. The running, auto-hidden bars are exercised by wake() above.
   await page.keyboard.press('Space');
   assert.equal(await page.evaluate(()=>phase),'paused');
-  await checkOverview();
+  await phoneLayout(false);
   await page.tap('#joinNow');
   assert.equal(await page.evaluate(()=>sim.seed),seed,'switching views restarted the opening');
   const after=await getView();
@@ -185,11 +207,18 @@ async function run(){
   const scaled=await getView();
   for(const [width,height] of [[970,905],[1280,600],[390,844]]){
    await page.setViewportSize({width,height});
-   await page.waitForFunction(width=>fw===width&&fw===field.clientWidth&&fh===field.clientHeight,width);
+   await page.waitForFunction(w=>fw===w&&fw===field.clientWidth&&fh===field.clientHeight,width===390?height:width);
    const resized=await getView();
    assert.equal(resized.scale,scaled.scale);
    assert(Math.hypot(resized.focus.x-scaled.focus.x,resized.focus.y-scaled.focus.y)<.001);
   }
+  // A finger held through a turn must not submit a destination on release.
+  await page.mouse.move(175,385);await page.mouse.down();
+  assert(await page.evaluate(()=>!!held&&pointers.size===1));
+  await page.setViewportSize({width:844,height:390});
+  await page.waitForFunction(()=>!sideways);
+  assert(await page.evaluate(()=>!held&&!pinch&&!pointers.size));
+  await page.mouse.up();
   assert.deepEqual(errors,[]);
   console.log('watch UI OK');
  }finally{await browser.close()}
