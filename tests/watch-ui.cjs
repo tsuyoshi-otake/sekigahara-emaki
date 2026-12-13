@@ -73,6 +73,12 @@ async function run(){
   const seed=await page.evaluate(()=>sim.seed);
   assert(Number.isInteger(seed));
   await page.tap('#joinNow');
+  for(const [side,id,mix] of [['east',1,'槍35%・騎馬30%'],['west',9,'槍35%・鉄砲30%']]){
+   await page.tap('#'+side);
+   assert.equal(await page.textContent('.roster[data-id="'+id+'"] small'),mix);
+   assert(await page.evaluate(()=>$('paper').scrollWidth<=$('paper').clientWidth+1));
+   await page.tap('#close');
+  }
   await page.tap('#zoom [data-action=plus]');
   await page.tap('#zoom [data-action=plus]');
   await page.mouse.move(163,410);

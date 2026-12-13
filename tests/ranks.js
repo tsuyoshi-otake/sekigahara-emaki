@@ -12,9 +12,19 @@
  for(const group of s.units){
   const roles=new Set(group.map(a=>a.role));
   assert.deepEqual(roles,new Set([...Troops.roles,'lord','flag','runner','drum']));
+  const {troops,name}=group[0].u;
+  const count=r=>group.filter(a=>a.role===r).length;
+  const total=Troops.roles.reduce((n,r)=>n+troops.mix[r],0);
+  assert(Math.abs(total-1)<1e-9);
+  for(const role of Troops.roles){
+   if(role==='spear')continue;
+   assert(troops.mix.spear>troops.mix[role],name+' combat mix');
+   assert(count('spear')>count(role),name+' visible ranks');
+  }
  }
- assert.equal(b.units[1].troops.main,'horse');
- assert.equal(b.units[6].troops.main,'spear');
+ assert.deepEqual(b.units.filter(u=>u.troops.mounted).map(u=>u.id),[1,4]);
+ assert.equal(b.units[9].troops.mix.gun,.30);
+ assert.equal(b.units[6].troops.mix.spear,.55);
  assert.equal(b.order(b.me,'move',{x:NaN,y:90}),false);
  assert.equal(b.order(b.foe,'guard'),false);
  assert.equal(b.order(b.me,'attack',b.units[10]),false);

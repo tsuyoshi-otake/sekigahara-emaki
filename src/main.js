@@ -89,7 +89,7 @@ function refreshHUD(){
  if(u.buff>0)status+='  ·  鼓舞 '+Math.ceil(u.buff)+'秒';
  if(pointing)status='命令先を選択';
  const ground=Terrain.kind(u);
- const title=ground==='plain'?Troops.names[u.troops.main]:groundNames[ground].split('・')[0];
+ const title=ground==='plain'?rankShare(u.troops,u.troops.main):groundNames[ground].split('・')[0];
  text('order',title+'　'+status);
  $('order').title=groundNames[ground]+'　'+Troops.roles.map(r=>Troops.names[r]+' '+Math.round(u.troops.mix[r]*100)+'%').join('　');
  for(const b of $('orders').children){
@@ -118,8 +118,16 @@ function clickUnit(id){
  if(u.side===sim.side){select(id);cue('click')}
  else sendOrder('attack',u)
 }
+const rankLabels={spear:'槍',sword:'刀',horse:'騎馬',bow:'弓',gun:'鉄砲'};
+function rankShare(troops,role){
+ return rankLabels[role]+Math.round(troops.mix[role]*100)+'%';
+}
+function rosterMix(troops){
+ const ranked=Troops.roles.slice().sort((a,b)=>troops.mix[b]-troops.mix[a]);
+ return ranked.slice(0,2).map(role=>rankShare(troops,role)).join('・');
+}
 function listUnits(s){
- return sim.units.filter(u=>u.side===s).map(u=>'<button class="menuEntry roster '+faction(s)+'" data-action="roster" data-id="'+u.id+'" '+(!u.hp?'disabled':'')+'><span class="portrait" style="'+portrait(u.id)+'"></span><span>'+u.name+(u.leader?'　大将':'')+'<br><small>'+Troops.names[u.troops.main]+'中心</small></span><span>'+(u.hp?fmt(u.hp)+' 人<br>士気 '+Math.round(u.morale):'敗走')+'</span></button>').join('')
+ return sim.units.filter(u=>u.side===s).map(u=>'<button class="menuEntry roster '+faction(s)+'" data-action="roster" data-id="'+u.id+'" '+(!u.hp?'disabled':'')+'><span class="portrait" style="'+portrait(u.id)+'"></span><span>'+u.name+(u.leader?'　大将':'')+'<br><small>'+rosterMix(u.troops)+'</small></span><span>'+(u.hp?fmt(u.hp)+' 人<br>士気 '+Math.round(u.morale):'敗走')+'</span></button>').join('')
 }
 function menuButton(key,label,i=''){return '<button class="menuEntry" data-action="'+key+'">'+(i?icon(i):'')+label+'</button>'}
 function major(key,label){return '<button class="primary" data-action="'+key+'">'+label+'</button>'}
@@ -273,7 +281,7 @@ field.addEventListener('pointermove',e=>{
    label=groundNames[ground]
   }else{
    const u=sim.units[pick];
-   label=u.side===0?(sim.pact?'正午に自軍へ加勢':'小早川秀秋と交渉　八千人'):(u.side===sim.side?'選択':'攻撃')+'　'+u.name+'隊　'+fmt(u.hp)+'人　士気 '+Math.round(u.morale)+'　'+Troops.names[u.troops.main]+'中心';
+   label=u.side===0?(sim.pact?'正午に自軍へ加勢':'小早川秀秋と交渉　八千人'):(u.side===sim.side?'選択':'攻撃')+'　'+u.name+'隊　'+fmt(u.hp)+'人　士気 '+Math.round(u.morale)+'　'+rosterMix(u.troops);
   }
   if(tip.textContent!==label||tip.style.display!=='block'||tip.stageWidth!==fw){
    tip.textContent=label;tip.style.display='block';tip.stageWidth=fw;

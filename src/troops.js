@@ -3,9 +3,12 @@
 const Troops=(()=>{
  const roles=['spear','sword','horse','bow','gun'];
  const names={spear:'槍足軽',sword:'刀武者',horse:'騎馬武者',bow:'弓足軽',gun:'鉄砲足軽'};
+ // Twenty shares per company, in role order. All have a spear plurality,
+ // with more cavalry under Ii and Honda and more guns under Shimazu.
  const weights=[
-  [7,3,2,4,4], [4,3,8,2,3], [6,6,3,3,2], [5,3,3,5,4], [6,3,6,3,2],
-  [7,3,2,3,5], [9,3,2,3,3], [6,5,3,4,2], [6,4,2,4,4], [4,4,3,3,6], [6,3,4,4,3]
+  [9,2,1,4,4], [7,2,6,2,3], [9,4,2,3,2], [7,2,2,5,4], [8,2,5,3,2],
+  [9,2,1,3,5], [11,2,1,3,3], [9,3,2,4,2], [9,2,1,4,4], [7,2,2,3,6],
+  [8,2,3,4,3]
  ];
  function company(id,capacity){
   const size=19+Math.ceil(capacity/625),list=['lord','flag','runner','drum'];

@@ -42,7 +42,7 @@ header{padding:0 clamp(18px,2.4vw,54px);border-bottom:2px solid var(--gold);box-
 #hint{bottom:17px;color:#fff6df;font-family:var(--serif);font-size:clamp(13px,1vw,18px);padding:7px 30px;gap:10px;background:linear-gradient(90deg,transparent,#191611df 9%,#191611e6 91%,transparent);letter-spacing:.03em;font-weight:500}
 #hint .icon{width:14px;color:#deb76d}
 #notice{opacity:0;top:52px;background:#201b14ed;color:#fff0ce;border:1px solid #dabb77;box-shadow:0 2px 12px #2b140967;padding:8px 20px;transition:opacity .2s;font-size:clamp(14px,1.1vw,22px)}
-#notice.show{opacity:1}#inspect{display:none;position:absolute;z-index:6;background:#161510f5;border:1px solid #deb972;box-shadow:0 3px 9px #13090266;font-size:14px;color:#ffedc3;white-space:nowrap;pointer-events:none;padding:7px 12px}
+#notice.show{opacity:1}#inspect{display:none;position:absolute;z-index:6;width:max-content;max-width:calc(100% - 8px);background:#161510f5;border:1px solid #deb972;box-shadow:0 3px 9px #13090266;font-size:14px;color:#ffedc3;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;pointer-events:none;padding:7px 12px}
 .mapBtn{background:#15130fed;box-shadow:0 2px 5px #24170980,inset 0 0 0 2px #20180f;border:1px solid #e4c78b;color:#f9e8c3;border-radius:2px;z-index:4}.mapBtn .icon{width:20px;height:20px}
 #historyBtn,#zoom{position:absolute;bottom:17px;display:flex;height:38px}
 #historyBtn{left:1.6%;gap:7px;font-size:14px;letter-spacing:.08em;padding:0 13px}

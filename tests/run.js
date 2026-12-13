@@ -17,7 +17,9 @@ for(const file of used){
  const image=fs.readFileSync(path.join(__dirname,'..',file));
  assert.equal(image.toString('ascii',8,12),'WEBP',file);
 }
-if(process.argv.includes('--render')){
+if(process.argv.includes('--balance')){
+ Function('require',source+'\n'+read('tests/balance.js'))(require);
+}else if(process.argv.includes('--render')){
  const {createCanvas,loadImage}=require('@napi-rs/canvas');
  const keys=['silk','field'];
  Promise.all(keys.map(k=>loadImage(path.join(__dirname,'../assets',k+'.webp')))).then(images=>{
