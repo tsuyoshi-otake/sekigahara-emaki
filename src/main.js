@@ -137,7 +137,7 @@ function openPanel(key,portraitId=0){
  let html='',title='';dlg.classList.toggle('gallery',key==='gallery');
  if(key==='help'){
   title='遊び方';
-  html='<h3>一　合戦に勝つには</h3><p>敵の大将を敗走させれば勝利。16時まで決着がつかなければ、残存兵力の多い軍が勝ちます。開戦前は下の陣営名から東軍・西軍を選べます。</p><h3>二　武将に命令する</h3><p>味方の兵や部隊名を選び、敵を押すと攻撃、地面を押すと移動します。開戦前や一時停止中にも指示できます。最初は全部隊が委任で動きます。</p><p><b>進軍</b>　敵か目的地を指定。到着後は守備。<br><b>守備</b>　現在地に留まり、受ける損害を軽減。<br><b>鼓舞</b>　士気を24回復し、18秒間戦力を強化。再使用は58秒後。<br><b>委任</b>　選択した武将の判断で部隊を動かします。</p><h3>三　勝機をつかむ</h3><p>大将の近くでは味方が強くなります。兵力か士気が尽きた部隊は敗走します。小早川秀秋は正午に優勢な軍へ加勢します。小早川隊の部隊名から密約を結ぶこともできます。</p><h3>四　兵種と地形</h3><p>各隊の槍足軽・刀武者・騎馬武者・弓足軽・鉄砲足軽の割合は異なります。弓と鉄砲は射程に入ると自動で攻撃し、進軍の移動中は休止します。弓が当たると移動が鈍り、鉄砲の一斉射後は自隊の移動が少し遅くなります。</p><p>川は橋と浅瀬で渡れます。橋は縦列、浅瀬と坂は減速。林は視界を狭め、騎馬は平地で速く進みます。岩と柵は自動で迂回します。橋か浅瀬を選び、続けて行き先を指定するとそこを経由します。</p><h3>五　動く屏風を楽しむ</h3><p>「軍議」から「兵種と武将の図鑑」を開き、兵の動作と武将の号令をコマ送りで鑑賞できます。「武将の肖像」では絵の全体と出典を確認できます。</p><p>「群像図」「金屏風」で画風を切り替えられます。「旗・絵巻」を押すと、旗印を史料や伝承に基づく考証版に切り替えられます。金屏風の観戦では、左上の「金雲」で雲を消せます。「部隊名」を消しても兵を直接選べます。「絵巻で観戦」または V キーで、進行中の戦場を自動追尾します。Esc キーで指揮に戻ります。</p><p class="minor">戦場はピンチ操作やホイール、＋で拡大し、ドラッグで移動。上部の兵力で部隊一覧を、左下で戦況を確認できます。スペースで開戦・一時停止、数字の1〜5で味方を選択、Q・W・E・Rで順に進軍・守備・鼓舞・委任、Escで指定を取り消します。</p><p class="minor">音量は「軍議」で調整できます。M キーで消音・解除。F キーで描画速度を表示します。<br>兵数・布陣・参戦条件はゲーム用に調整しています。</p>'+major('close','戦場に戻る')
+  html='<h3>一　合戦に勝つには</h3><p>敵の大将を敗走させれば勝利。16時まで決着がつかなければ、残存兵力の多い軍が勝ちます。開戦前は下の陣営名から東軍・西軍を選べます。</p><h3>二　武将に命令する</h3><p>味方の兵や部隊名を選び、敵を押すと攻撃、地面を押すと移動します。開戦前や一時停止中にも指示できます。最初は全部隊が委任で動きます。</p><p><b>進軍</b>　敵か目的地を指定。到着後は守備。<br><b>守備</b>　現在地に留まり、受ける損害を軽減。<br><b>鼓舞</b>　士気を24回復し、18秒間戦力を強化。再使用は58秒後。<br><b>委任</b>　選択した武将の判断で部隊を動かします。</p><h3>三　勝機をつかむ</h3><p>大将の近くでは味方が強くなります。兵力か士気が尽きた部隊は敗走します。小早川秀秋は正午に優勢な軍へ加勢します。小早川隊の部隊名から密約を結ぶこともできます。</p><h3>四　兵種と地形</h3><p>各隊の槍足軽・刀武者・騎馬武者・弓足軽・鉄砲足軽の割合は異なります。弓と鉄砲は射程に入ると自動で攻撃し、進軍の移動中は休止します。弓が当たると移動が鈍り、鉄砲の一斉射後は自隊の移動が少し遅くなります。</p><p>川は橋と浅瀬で渡れます。橋は縦列、浅瀬と坂は減速。林は視界を狭め、騎馬は平地で速く進みます。岩と柵は自動で迂回します。橋か浅瀬を選び、続けて行き先を指定するとそこを経由します。</p><h3>五　動く屏風を楽しむ</h3><p>「軍議」から「兵種と武将の図鑑」を開き、兵の動作と武将の号令をコマ送りで鑑賞できます。「武将の肖像」では絵の全体と出典を確認できます。</p><p>「群像図」「金屏風」で画風を切り替えられます。「旗・絵巻」を押すと、旗印を史料や伝承に基づく考証版に切り替えられます。金屏風の観戦では、左上の「金雲」で雲を消せます。「部隊名」を消しても兵を直接選べます。「絵巻で観戦」または V キーで観戦します。金屏風は戦場全体を映し、群像図は戦況を自動追尾します。Esc キーで指揮に戻ります。</p><p class="minor">戦場はピンチ操作やホイール、＋で拡大し、ドラッグで移動。上部の兵力で部隊一覧を、左下で戦況を確認できます。スペースで開戦・一時停止、数字の1〜5で味方を選択、Q・W・E・Rで順に進軍・守備・鼓舞・委任、Escで指定を取り消します。</p><p class="minor">音量は「軍議」で調整できます。M キーで消音・解除。F キーで描画速度を表示します。<br>兵数・布陣・参戦条件はゲーム用に調整しています。</p>'+major('close','戦場に戻る')
  }else if(key==='menu'){
   title='軍議';
   html='<p class="center">'+army(sim.side)+'　'+sim.me.name+'　／　難易度　'+['初級','標準','上級'][sim.difficulty]+'</p>'+volumeForm()+menuButton('sides',phase==='ready'?'陣営・難易度を選ぶ':'新しい合戦を始める','swap')+menuButton('army','自軍の部隊一覧','helm')+menuButton('history','戦況記録','log')+menuButton('help','遊び方','book')+menuButton('sprites','兵種と武将の図鑑','helm')+menuButton('flags',flagLabel())+menuButton('portraits','武将の肖像','book')+menuButton('gallery','元の屏風絵を鑑賞','fit')+menuButton('credits','音の出典','sound')+menuButton('backTitle','表題に戻る','play')+(document.fullscreenEnabled?menuButton('fullscreen',document.fullscreenElement?'全画面を解除':'全画面表示','fit'):'')+major('close','戦場に戻る')
@@ -355,6 +355,7 @@ function setMode(mode){
 }
 function paintMode(){
  $('mist').hidden=pixel;
+ $('watchLive').title=pixel?'戦況を自動追尾':'戦場全体を観戦';
  for(const b of document.querySelectorAll('.artButton')){b.textContent=pixel?'群像図':'金屏風';b.title=pixel?'金屏風に切り替える':'群像図に切り替える'}
  draw(performance.now()/1000)
 }
@@ -430,7 +431,7 @@ function loop(now){
    if(sim.winner!==null){
     phase='ended';setMode('play');draw(now*.001);switchPhase();cue(spectator||sim.winner===sim.side?'win':'lose');openPanel('result')
    }else if(!chooseUnit().hp){select(sim.me.id,true);notify('選択した部隊が敗走。大将に戻りました。')}
-   if(phase==='running'&&audioCtx&&audioEnabled&&seLevel)orchestra.tick(dt,company,screenMode==='watch'?emakiCamera(company,filmClock,fw,fh):view);
+   if(phase==='running'&&audioCtx&&audioEnabled&&seLevel)orchestra.tick(dt,company,currentCamera());
    if(now-lastUI>110){refreshHUD();guide();lastUI=now}
   }
  }

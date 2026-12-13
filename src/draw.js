@@ -27,7 +27,7 @@ function resizeStage(restore){
  blurProxy.width=Math.ceil(fw/7);blurProxy.height=Math.ceil(fh/7);
  blurGrad=blurProxy.getContext('2d').createLinearGradient(0,0,0,blurProxy.height);
  for(const [y,a] of [[0,.86],[.1,.56],[.32,0],[.72,0],[.92,.57],[1,.9]])blurGrad.addColorStop(y,'rgba(0,0,0,'+a+')');
- rotated=fh>fw*.94;compact=fw<611;tall=innerHeight>570||innerWidth<innerHeight;
+ rotated=portraitField(fw,fh);compact=fw<611;tall=innerHeight>570||innerWidth<innerHeight;
  us=rotated?clamp(fw/39,11,15.5):clamp(Math.min(fw/90,fh/30),11,19);
  field.style.setProperty('--unitFont',us+'px');
  for(const l of labels){
@@ -147,15 +147,23 @@ function tiltShift(){
  a.globalCompositeOperation='destination-in';a.fillStyle=blurGrad;a.fillRect(0,0,w,h);
  ctx.drawImage(blurProxy,0,0,fw,fh)
 }
+function currentCamera(){
+ if(screenMode==='play')return view;
+ if(screenMode==='title')return emakiCamera(company,filmClock,fw,fh,true);
+ return watchCamera(company,filmClock,fw,fh,pixel)
+}
 function draw(t,alpha=1){
  if(!painter||!company||!fw||!fh)return;
  dirty=false;
- const film=screenMode!=='play',title=screenMode==='title';
- let camera=film?emakiCamera(company,filmClock,fw,fh,title):view;
+ const film=screenMode!=='play',camera=currentCamera();
  const animTime=phase==='ready'&&!reduced?t:sim.t;
  painter.draw(ctx,camera,company,animTime,pixel,film?-1:selected,!reduced,alpha);
- if(film)tiltShift();
- painter.finish(ctx,fw,fh,screenMode==='watch',camera.caption);
+ if(film&&!camera.overview)tiltShift();
+ painter.finish(ctx,fw,fh,screenMode==='watch'&&!camera.overview,camera.caption);
+ if(camera.overview){
+  const event=watchEvent(sim);
+  if(event)painter.layers.report(ctx,fw,fh,event)
+ }
  // Floating orders belong only to the command view. Leaving them queued
  // keeps the renderer active even when the film is paused.
  if(film){fx.length=0;return}

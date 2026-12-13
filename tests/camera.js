@@ -16,17 +16,44 @@
   assert.equal(label(7.07),'西軍布陣');
   assert.equal(label(7.4),'西軍交戦中');
  }
+ // Watch an existing battle across orientation changes and switch styles at
+ // each event. All four corners must stay within the gold screen.
+ {
+  const b=new Battle(E,1),scene={b,resumeShot:true};
+  for(const [w,h] of [[1380,776],[390,844],[844,390]]){
+   const fixed=watchCamera(scene,0,w,h,false);
+   assert.equal(fixed.rotated,h>w);
+   for(const x of [0,MAXX])for(const y of [0,MAXY]){
+    const p=fixed.point({x,y});
+    assert(p.x>=0&&p.x<=w&&p.y>=0&&p.y<=h);
+   }
+   b.t=12;b.firstCrossing={time:11,id:1,kind:'bridge'};
+   assert.equal(watchEvent(b).head,b.units[1].name);
+   assert(watchCamera(scene,12,w,h,true).pw>w);
+   assert.equal(watchCamera(scene,12,w,h,false),fixed);
+   b.t=121;Object.assign(b.units[10],{side:E,joinAt:120});
+   assert.equal(watchEvent(b).sub,'東軍に参戦');
+   assert(watchCamera(scene,121,w,h,true).pw>w);
+   assert.equal(watchCamera(scene,121,w,h,false),fixed);
+   b.t=126;assert.equal(watchEvent(b),null);
+   b.units[10].joinAt=-10;
+  }
+ }
  for(const fps of [30,60])for(const speed of [1,2,4]){
   const b=new Battle(E,1),scene={b,resumeShot:speed!==1};
+  const wide=watchCamera(scene,0,1280,720,false);
   let tick=0,previous=null,peak=0,captionChanges=0,samples=0;
   for(let frame=0;b.winner===null;frame++){
    const time=frame/fps;
    while(tick<Math.floor(frame*speed*30/fps)&&b.winner===null){
     b.tick(1/30);tick++;
    }
-   const v=emakiCamera(scene,time,1280,720);
+   const fixed=watchCamera(scene,time,1280,720,false);
+   assert.equal(fixed,wide,'Gold screen projection changed at '+time);
+   assert(fixed.ox===0&&fixed.oy===0&&fixed.pw===1280&&fixed.ph===720);
+   const v=watchCamera(scene,time,1280,720,true);
    // Sound and rendering may read the same camera at the same timestamp.
-   const repeat=emakiCamera(scene,time,1280,720);
+   const repeat=watchCamera(scene,time,1280,720,true);
    assert.equal(repeat.ox,v.ox);assert.equal(repeat.oy,v.oy);
    assert.equal(repeat.caption.sub,v.caption.sub);
    const cap=v.caption;

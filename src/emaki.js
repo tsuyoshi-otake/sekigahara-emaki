@@ -131,6 +131,7 @@ class Workshop{
   })
  }
 }
+const portraitField=(w,h)=>h>w*.94;
 function paintView(w,h,z,ox,oy,rotated=false){
  const pw=w*z,ph=h*z;
  const factor=rotated?Math.min(w/690,h/1120):Math.min(w/1500,h/640);
@@ -138,6 +139,26 @@ function paintView(w,h,z,ox,oy,rotated=false){
   point:(p)=>rotated?{x:ox+pw*(.06+.88*p.y/650),y:oy+ph*(.067+.86*p.x/1500)}:{x:ox+pw*p.x/1500,y:oy+ph*(.123+.823*p.y/650)},
   inverse:(x,y)=>rotated?{x:((y-oy)/ph-.067)*1500/.86,y:((x-ox)/pw-.06)*650/.88}:{x:(x-ox)*1500/pw,y:((y-oy)/ph-.123)*650/.823}
  }
+}
+// The gold screen stays at full extent. Keep its projection independent of
+// command zoom and reuse it so the ground layer can be cached between frames.
+function watchCamera(scene,time,w,h,pixel){
+ if(pixel)return emakiCamera(scene,time,w,h);
+ let v=scene.overview;
+ if(!v||v.w!==w||v.h!==h){
+  v=paintView(w,h,1,0,0,portraitField(w,h));
+  v.overview=true;scene.overview=v
+ }
+ return v
+}
+function watchEvent(b){
+ const join=b.units[10],crossing=b.firstCrossing;
+ if(b.t-join.joinAt<5)return {unit:join,head:join.name,sub:army(join.side)+'に参戦',zoom:2.65};
+ if(crossing&&b.t-crossing.time<3.8){
+  const unit=b.units[crossing.id];
+  return {unit,head:unit.name,sub:crossing.kind==='bridge'?'橋に迫る':'浅瀬を渡る',zoom:3.15}
+ }
+ return null
 }
 function emakiCamera(scene,time,w,h,title=false){
  const shots=[
@@ -159,13 +180,10 @@ function emakiCamera(scene,time,w,h,title=false){
   tx=733+sn(time*.19)*64;ty=318+sn(time*.25)*58;
   zoom=1.32+.24*(.5+.5*sn(time*.18-.9));head='';sub='';
  }else{
-  const b=scene.b,units=b.units,crossing=b.firstCrossing,join=units[10],now=b.t;
+  const b=scene.b,units=b.units,join=units[10],now=b.t,event=watchEvent(b);
   const cycle=Math.floor(time/41),dynamic=cycle>0||scene.resumeShot,key=cycle*8+i;
-  if(now-join.joinAt<5){
-   tx=join.x;ty=join.y-25;zoom=2.65;head='小早川秀秋';sub=army(join.side)+'に参戦';
-  }else if(crossing&&now-crossing.time<3.8){
-   const unit=units[crossing.id];
-   tx=unit.x;ty=unit.y-25;zoom=3.15;head=unit.name;sub=crossing.kind==='bridge'?'橋に迫る':'浅瀬を渡る';
+  if(event){
+   tx=event.unit.x;ty=event.unit.y-25;zoom=event.zoom;head=event.head;sub=event.sub;
   }else if(i===0||i===7){
    if(dynamic){head='関ヶ原';sub=['辰の刻','巳の刻','午の刻','未の刻','申の刻'][Math.floor((now+30)/60)]}
   }else if(dynamic||((i<=3||i===6)&&now>4)){
@@ -287,7 +305,7 @@ class Panorama{
    c.drawImage(art.dust[a.key%6],p.x-ww*.5-a.face*q*27*k,p.y-(10+q*13)*k,ww,ww*.44)
   }
   c.globalAlpha=1;
-  if(v.caption&&!pixel&&art.mist)queueMist(deck,v,art.img,adrift?tm:0);
+  if((v.overview||v.caption)&&!pixel&&art.mist)queueMist(deck,v,art.img,adrift?tm:0);
   deck.sort((a,b)=>a.p.y-b.p.y);this.hitboxes=[];
   for(let {p,k,a,guard,scenery} of deck){
    if(scenery){scenery(c);continue}

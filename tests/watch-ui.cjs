@@ -16,6 +16,10 @@ async function run(){
   await page.goto(pathToFileURL(path.resolve(file)).href);
   await page.waitForFunction(()=>typeof company!=='undefined'&&company&&phase==='running');
   const start=()=>page.tap('#opening [data-action=watch]');
+  const checkOverview=async()=>assert(await page.evaluate(()=>{
+   const v=currentCamera();
+   return v.overview&&v.pw===fw&&v.ph===fh&&v.ox===0&&v.oy===0&&v.rotated===(fh>fw)
+  }),'Gold screen must show the entire battlefield');
   const getView=()=>page.evaluate(()=>({scale,ox,oy,focus:unproject(fw/2,fh/2)}));
   const wake=async selector=>{
    await page.waitForFunction(()=>getComputedStyle($('watchBar')).opacity==='0');
@@ -39,6 +43,7 @@ async function run(){
    return winner;
   };
   await start();
+  await checkOverview();
   const flags='#filmBar [data-action=flags]';
   assert.equal(await page.textContent(flags),'旗・絵巻');
   await page.tap(flags);
@@ -50,8 +55,10 @@ async function run(){
   assert.equal(await page.evaluate(()=>art.mist),false);
   await page.tap('#filmBar [data-action=art]');
   assert.equal(await page.isHidden('#mist'),true);
+  assert(await page.evaluate(()=>currentCamera().pw>fw),'群像図 should still follow the action');
   await page.tap('#filmBar [data-action=art]');
   assert.equal(await page.getAttribute('#mist','aria-pressed'),'false');
+  await checkOverview();
   await page.tap('#mist');
   assert.equal(await page.evaluate(()=>art.mist),true);
   const home='#watchBar [data-action=title]';
@@ -90,6 +97,7 @@ async function run(){
   await page.tap('#cmd-buff');
   await page.keyboard.press('v');
   await page.tap('#watchPause');
+  await checkOverview();
   await page.keyboard.press('f');
   await page.waitForFunction(()=>$('fps').textContent==='0 FPS');
   assert.deepEqual(await page.evaluate(()=>[phase,screenMode,fx.length]),['paused','watch',0]);
@@ -102,6 +110,7 @@ async function run(){
   // renderers. The running, auto-hidden bars are exercised by wake() above.
   await page.keyboard.press('Space');
   assert.equal(await page.evaluate(()=>phase),'paused');
+  await checkOverview();
   await page.tap('#joinNow');
   assert.equal(await page.evaluate(()=>sim.seed),seed,'switching views restarted the opening');
   const after=await getView();

@@ -16,16 +16,20 @@ function queueMist(batches,v,images,t){
  const sky=[images.mistnorth,images.mistbanks,images.mistfront];
  const {w,h}=v;
  // Keep close-ups of a commander readable as the camera zooms in.
- const intensity=clamp(1.45-.36*v.unit,0,1);
+ const intensity=v.overview?1:clamp(1.45-.36*v.unit,0,1);
  if(!intensity)return;
+ // Portrait redistributes the ranks vertically. Keep the long wisps near
+ // the edges and leave the middle of the field open.
  const sx=v.pw/1500,sy=v.ph/716;
  for(const [id,x,y,width,height,depth,drift,alpha,flip] of mistBands){
+  if(v.rotated&&depth>0&&depth<999)continue;
   const fx=v.ox+sx*(x+Math.sin(t*.118+depth*.005)*drift);
-  const fy=v.oy+sy*y;
-  if(fx+sx*width*.5<0||fx-sx*width*.5>w||fy+sy*height*.5<0||fy-sy*height*.5>h)continue;
+  const cloudH=height*Math.min(sy,sx*1.35);
+  const fy=v.oy+(v.rotated?(depth===0?y*sx:v.ph+(y-716)*sx):sy*y);
+  if(fx+sx*width*.5<0||fx-sx*width*.5>w||fy+cloudH*.5<0||fy-cloudH*.5>h)continue;
   batches.push({p:{y:v.oy+sy*depth},kind:'kasumi',scenery:c=>{
    c.save();c.globalAlpha=intensity*alpha;c.translate(fx,fy);c.scale(flip,1);
-   c.drawImage(sky[id],-width*sx*.5,-height*sy*.5,width*sx,height*sy);c.restore()
+   c.drawImage(sky[id],-width*sx*.5,-cloudH*.5,width*sx,cloudH);c.restore()
   }})
  }
 }

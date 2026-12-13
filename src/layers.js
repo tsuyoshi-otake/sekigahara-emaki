@@ -41,6 +41,19 @@ class Layers {
   }
   c.drawImage(this.wash.image,0,0,w,h)
  }
+ // Keep the camps legible in the wide shot. Only the crossing and the
+ // alliance get a short horizontal inscription in the lower margin.
+ report(c,w,h,event){
+  const size=clamp(Math.min(h*.032,w*.042),14,32);
+  const x=w/2,y=h-size*1.35;
+  c.save();c.textAlign='center';c.textBaseline='middle';
+  c.font='400 '+size+'px Yuji, Sen, serif';
+  c.shadowColor='#f7e0ac';c.shadowBlur=size*.25;
+  c.lineJoin='round';c.lineWidth=size*.12;c.strokeStyle='#efd9a8dc';
+  const label=event.head+'　'+event.sub;
+  c.strokeText(label,x,y);c.fillStyle='#321f15';c.fillText(label,x,y);
+  c.restore()
+ }
  captions(c,w,h,band,cap,font){
   const size=Math.min(h*.112,w*.09),ratio=c.canvas.width/w;
   const key=[cap.head,cap.sub,size,ratio,font].join('/');
