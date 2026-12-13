@@ -1,7 +1,10 @@
 // Run after engine.js and terrain.js. No DOM or canvas needed.
 ;(()=>{
  const assert=require('node:assert/strict');
- const p=(x,y)=>({x,y}),T=Terrain;
+ const p=(x,y)=>({x,y}),original=new Battle(),fields=new Battle(E,1,0,Farmland);
+ const plain=original.terrain,T=fields.terrain;
+ assert.equal(plain,OpenPlain);
+ assert.equal(T,Farmland);
  const examples={
   plain:p(750,214),road:p(746,447),stream:p(234,532),paddy:p(708,317),
   forest:p(453,225),hill:p(750,548),fence:p(375,344),rock:p(1000,548)
@@ -12,6 +15,19 @@
   assert.equal(T.passable(point),free);
   assert.equal(T.speed(point)>0,free);
   assert(T.passable(T.snap(point)));
+  // Sites that only exist on the farmland map must have no hidden effects.
+  assert.equal(plain.kind(point),'plain');
+  assert(plain.passable(point)&&plain.visible(examples.plain,point));
+  assert(!original.march.waypoint(point));
+  assert.equal(fields.march.waypoint(point),kind==='road'||kind==='stream');
+  for(const mounted of [false,true]){
+   assert.equal(plain.speed(point,mounted),T.speed(examples.plain,mounted));
+   assert.deepEqual(plain.route(examples.plain,point,mounted),[point]);
+  }
+ }
+ for(const tree of T.trees){
+  assert(plain.clearOfTrees(tree,true));
+  assert.deepEqual(plain.placeActor(tree,true),tree);
  }
  // There is no continuous barrier down the centre. The original crossing
  // locations and the intervening ground must all allow passage.
@@ -37,8 +53,10 @@
  }
  assert(T.speed(examples.plain,true)>T.speed(examples.plain));
  for(const area of ['paddy','forest','hill'])assert(T.speed(examples[area],true)<T.speed(examples[area]));
- assert.deepEqual(T.snap(p(-10,777)),p(72,595));
- assert.deepEqual(T.snap(p(1600,0),true),p(1480,56));
+ for(const map of [plain,T]){
+  assert.deepEqual(map.snap(p(-10,777)),p(72,595));
+  assert.deepEqual(map.snap(p(1600,0),true),p(1480,56));
+ }
  // Even tiny corrections across an obstacle edge must agree with passable().
  const outside=p(375,338-1e-10),edge=p(375,338);
  assert(T.passable(outside)&&!T.passable(edge));
@@ -69,7 +87,7 @@
   const route=check(p(480,399),p(1004,399),mounted);
   assert(route.some(q=>T.kind(q)==='road'),'faster highway shortcut was ignored');
  }
- const spawns=ROSTER.map(row=>p(row[3],row[4]));
+ const spawns=fields.units.map(({x,y})=>p(x,y));
  for(const a of spawns){
   assert(T.passable(a));
   for(const b of spawns)for(const mounted of [false,true])check(a,b,mounted);
@@ -81,7 +99,12 @@
  const sample=()=>p(random()*1500,random()*650);
  for(let i=0;i<300;i++){
   const mounted=i%2===0,target=sample();
-  check(T.snap(sample()),target,mounted);
+  const from=sample();
+  check(T.snap(from),target,mounted);
+  const start=plain.snap(from),end=plain.snap(target);
+  assert(plain.clear(start,end)&&plain.visible(start,end));
+  assert.deepEqual(plain.route(start,target,mounted),[end]);
+  assert.deepEqual(plain.step(start,end,mounted),end);
   const actor=T.snap(sample(),true),goal=T.snap(target,true);
   for(let t=0;t<800&&dist(actor,goal)>.01;t++){
    const q=T.step(actor,goal,mounted);
@@ -91,5 +114,5 @@
   }
   assert(dist(actor,goal)<.01,'actor failed to reach '+JSON.stringify(goal));
  }
- console.log('Terrain: starting positions, open centre, waypoint terrain, forest sight, travel times and 300 seeded journeys passed');
+ console.log('Terrain: open plain, farmland, waypoints, forest sight, travel times and 300 seeded journeys on each map passed');
 })();

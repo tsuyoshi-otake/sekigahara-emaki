@@ -4,8 +4,7 @@ const directionFace=dir=>dir>4?-1:1;
 const directionName=['上','右上','右','右下','下','左下','左','左上'];
 function screenBearing(v,dx,dy,previous){
  if(!dx&&!dy)return previous??2;
- const x=v.rotated?v.pw*.88*dy/650:v.pw*dx/1500;
- const y=v.rotated?v.ph*.86*dx/1500:v.ph*.823*dy/650;
+ const x=v.rotated?dy:dx,y=v.rotated?dx:dy;
  const sector=Math.atan2(x,-y)*4/Math.PI;
  // Stay in the same sector near a boundary to avoid flickering as units crowd.
  if(previous!=null&&Math.abs((sector-previous+20)%8-4)<.62)return previous;

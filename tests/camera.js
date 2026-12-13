@@ -16,13 +16,29 @@
   assert.equal(label(7.07),'西軍布陣');
   assert.equal(label(7.4),'西軍交戦中');
  }
+ // Equal lengths on the map stay equal in both directions. A click on a
+ // projected waypoint must still pick it after panning, zooming or rotating.
+ function checkProjection(v){
+  const center=v.point({x:750,y:325});
+  const dx=dist(center,v.point({x:850,y:325}));
+  const dy=dist(center,v.point({x:750,y:425}));
+  assert(dx>0&&Math.abs(dx-dy)<1e-7,'Distorted map at '+v.w+'×'+v.h);
+  for(const p of [{x:746,y:447},{x:234,y:532},{x:1400,y:98}]){
+   const screen=v.point(p);
+   assert(dist(v.inverse(screen.x,screen.y),p)<1e-7);
+  }
+ }
  // Watch an existing battle across orientation changes and switch styles at
  // each event. All four corners must stay within the gold screen.
  {
   const b=new Battle(E,1),scene={b,resumeShot:true};
-  for(const [w,h] of [[1380,776],[390,844],[844,390]]){
+  for(const [w,h] of [[1380,776],[390,844],[844,390],[800,800],[2560,720]]){
    const fixed=watchCamera(scene,0,w,h,false);
-   assert.equal(fixed.rotated,h>w);
+   if(w!==h)assert.equal(fixed.rotated,h>w);
+   checkProjection(fixed);
+   checkProjection(paintView(w,h,2.1,-w*.45,-h*.52,fixed.rotated));
+   checkProjection(emakiCamera(scene,0,w,h,true));
+   checkProjection(watchCamera(scene,0,w,h,true));
    for(const x of [0,MAXX])for(const y of [0,MAXY]){
     const p=fixed.point({x,y});
     assert(p.x>=0&&p.x<=w&&p.y>=0&&p.y<=h);

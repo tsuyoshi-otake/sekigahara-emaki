@@ -150,13 +150,13 @@ function paintFarmland(c,pixel,rotated,{wash,grass,reeds,rock,stroke}){
    else grass(px,py,.3+r())
   }
  }
- for(const [id,field] of Terrain.features.filter(f=>f.kind==='paddy').entries())plot(field,id);
+ for(const [id,field] of Farmland.features.filter(f=>f.kind==='paddy').entries())plot(field,id);
  for(const path of [
   [[396,390],[462,350],[528,321],[560,276],[583,221],[632,161],[704,141],[772,131],[861,86]],
   [[1037,424],[1030,359],[974,321],[951,272],[963,190],[1005,129],[1053,104]],
   [[556,441],[595,487],[610,538]],[[1224,400],[1194,440],[1230,488]]
  ])lane(path.map(([x,y])=>({x,y})),5.8,false);
- lane(Terrain.road,22,true);creek(Terrain.stream);
+ lane(Farmland.road,22,true);creek(Farmland.stream);
  reeds(368,105,97,-24,.49);reeds(706,67,43,-9,.63);
  reeds(590,95,59,56,.68);reeds(823,94,45,-5,.54);
  reeds(618,371,49,-14,.55);reeds(894,312,38,-8,.67);

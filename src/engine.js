@@ -4,7 +4,7 @@ const clans=['西軍','中立','東軍'],army=s=>clans[s+1],nameOf=id=>ROSTER[id
 const ROSTER=[
 // Name, initial side, men, x, y, speed, power, spirit
  ['徳川 家康',E,10500,1320,330,15,1.0,92],
- ['井伊 直政',E,5500,895,214,25,1.19,94],
+ ['井伊 直政',E,5500,890,214,25,1.19,94],
  ['福島 正則',E,6500,960,428,22,1.07,88],
  ['黒田 長政',E,6000,1150,128,21,1.04,86],
  ['本多 忠勝',E,3500,1210,514,24,1.21,98],
@@ -22,12 +22,16 @@ function clock(t){
 function general(s){return s===E?0:5}
 function seeded(n){return ()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)}
 class Battle{
- constructor(side=E,difficulty=1,seed=0){
+ constructor(side=E,difficulty=1,seed=0,terrain=OpenPlain){
+  this.terrain=terrain;
+  this.march=createMarch(terrain);
   this.seed=seed>>>0;
   this.side=side;this.difficulty=difficulty;this.t=0;this.log=[];this.events=[];this.winner=null;this.reason='';this.pact=false;this.wave=0;
   this.units=ROSTER.map(([name,s,men,x,y,speed,power,morale],id)=>({id,name:name.replace(' ',''),side:s,cap:men,hp:men,x,y,speed,power,morale,
    leader:id===0||id===5,order:'auto',goal:null,cool:0,buff:0,moving:false,contact:false,facing:-s||1,engaged:-1,damage:0,
    troops:Troops.company(id,men),path:[],destination:null,dx:-s||1,dy:0,via:null,joinAt:-10}));
+  // On the road map, keep the original spacing between the two vanguards.
+  if(terrain===Farmland)this.units[1].x=895;
   this.firstContact=null;
   // Each side fields 21,500 up front. Only the supporting companies
   // stagger their departure. A new order can override this opening delay.
@@ -51,13 +55,13 @@ class Battle{
   if(type==='move'&&(!goal||!Number.isFinite(goal.x)||!Number.isFinite(goal.y)))return false;
   if(!['attack','move','guard','auto'].includes(type))return false;
   u.signalAt=this.t;u.signal=type;
-  const via=u.order==='move'&&(type==='move'||type==='attack')&&March.waypoint(u.goal);
+  const via=u.order==='move'&&(type==='move'||type==='attack')&&this.march.waypoint(u.goal);
   u.via=via?{x:u.goal.x,y:u.goal.y}:null;
-  u.order=type;u.goal=type==='move'?Terrain.snap(goal):goal;
-  March.cancel(u);
+  u.order=type;u.goal=type==='move'?this.terrain.snap(goal):goal;
+  this.march.cancel(u);
   if(type==='move'||type==='attack'){
-   March.plan(u,u.via||u.goal,this.t);
-   u.afterVia=u.via?Terrain.route(u.via,u.goal,u.troops.mounted):[];
+   this.march.plan(u,u.via||u.goal,this.t);
+   u.afterVia=u.via?this.terrain.route(u.via,u.goal,u.troops.mounted):[];
   }
   return true;
  }
@@ -83,7 +87,7 @@ class Battle{
    u.damage=0;
    const foes=live.filter(v=>v.side!==u.side).sort((a,b)=>dist(a,u)-dist(b,u));
    const near=foes[0],dn=dist(u,near);
-   if(u.order==='attack'&&!u.goal.hp){u.order='auto';u.goal=null;u.via=null;March.cancel(u)}
+   if(u.order==='attack'&&!u.goal.hp){u.order='auto';u.goal=null;u.via=null;this.march.cancel(u)}
    let target=null;
    const guard=u.order==='guard'||(u.order==='auto'&&this.t<u.departAt);
    if(u.order==='move'){target=u.goal}
@@ -101,19 +105,19 @@ class Battle{
    }
    // In contact, an automatic formation deals with the closest immediate threat.
    if(u.order==='auto'&&dn<97&&!guard)target=near;
-   March.step(this,u,target,dn,dt);
+   this.march.step(this,u,target,dn,dt);
    // The vanguard acknowledges the advance and the opposing line closes ranks.
    // A player's command always takes precedence over this opening cue.
    if(u.signalAt<0&&u.order==='auto'&&u.moving&&(u.id===1||u.id===6&&dn<174)){
     u.signalAt=this.t;u.signal=u.id===1?'advance':'hold';
    }
   }
-  March.separate(live,dt);
+  this.march.separate(live,dt);
   for(let i=0;i<live.length;i++){
    const u=live[i];
    if(dist(u,aliveBefore[i])<.03)u.moving=false;
    const foes=live.filter(v=>v.side!==u.side).sort((a,b)=>dist(a,u)-dist(b,u));
-   const reach=v=>dist(u,v)<100&&Terrain.clear(u,v);
+   const reach=v=>dist(u,v)<100&&this.terrain.clear(u,v);
    const enemy=u.order==='attack'&&reach(u.goal)?u.goal:foes.find(reach);
    const mult=u.side===this.side?1:[.77,1,1.24][this.difficulty];
    const boost=!u.leader&&dist(u,this.units[general(u.side)])<220?1.16:1;
@@ -130,7 +134,7 @@ class Battle{
     }
     if(!u.moving)u.facing=Math.sign(enemy.x-u.x)||u.facing;
     const {spear,sword,horse}=u.troops.mix;
-    const kind=Terrain.kind(u);
+    const kind=this.terrain.kind(u);
     const mounted=kind==='plain'||kind==='road'?1.26:kind==='forest'?.72:kind==='paddy'||kind==='stream'?.9:1;
     const close=spear+sword*(u.hp<u.cap*.65?1.22:1)+horse*mounted;
     losses[enemy.id]+=dt*strength*close*(1+.048*Math.sin(this.t*1.6+u.id*3.4));

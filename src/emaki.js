@@ -12,7 +12,7 @@ function oval(c,col,x,y,w,h){c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,0,0
 const ink='#282323',cream='#e6ddc6',wine='#924335',steel='#405665',ocher='#b1905c';
 class Workshop{
  constructor(images,create){
-  this.img=images;this.mist=true;this.historicFlags=false;this.make=create;this.cache=new Map();
+  this.img=images;this.mist=false;this.historicFlags=false;this.make=create;this.cache=new Map();
   this.dust=[];this.rng=seeded(3146);
   for(let i=0;i<6;i++)this.dust.push(this.smoke(i));
   this.cacheBytes=0;this.limit=52*1024*1024;
@@ -32,8 +32,8 @@ class Workshop{
    return tile
   })
  }
- paper(pixel){
-  return preparedPaper(this,pixel)
+ paper(pixel,terrain){
+  return preparedPaper(this,pixel,terrain)
  }
  cached(key,render){
   const old=this.cache.get(key);
@@ -132,12 +132,28 @@ class Workshop{
  }
 }
 const portraitField=(w,h)=>h>w*.94;
-function paintView(w,h,z,ox,oy,rotated=false){
- const pw=w*z,ph=h*z;
- const factor=rotated?Math.min(w/690,h/1120):Math.min(w/1500,h/640);
- return {z,w,h,ox,oy,rotated,pw,ph,unit:factor*z,
-  point:(p)=>rotated?{x:ox+pw*(.06+.88*p.y/650),y:oy+ph*(.067+.86*p.x/1500)}:{x:ox+pw*p.x/1500,y:oy+ph*(.123+.823*p.y/650)},
-  inverse:(x,y)=>rotated?{x:((y-oy)/ph-.067)*1500/.86,y:((x-ox)/pw-.06)*650/.88}:{x:(x-ox)*1500/pw,y:((y-oy)/ph-.123)*650/.823}
+// Leave room for the mountains and the rear camps in either orientation.
+// pw/ph describe the pannable viewport. The actual field fits inside it,
+// with a single scale for ground, figures and pointer coordinates.
+const landscapeFrame={w:1500,h:790,left:0,top:97};
+const portraitFrame={w:740,h:1740,left:45,top:120};
+function paintView(w,h,z,ox,oy,rotated=false,constrain=false){
+ const frame=rotated?portraitFrame:landscapeFrame,pw=w*z,ph=h*z;
+ const unit=Math.min(pw/frame.w,ph/frame.h);
+ // In command mode, a wide or square display may have more space than
+ // the map on one axis. Panning should never leave only the border in view.
+ if(constrain){
+  const pan=(offset,viewport,available,field)=>{
+   const center=(viewport-available)*.5,extent=Math.max(0,field-viewport)*.5;
+   return clamp(offset,center-extent,center+extent)
+  };
+  ox=pan(ox,w,pw,frame.w*unit);oy=pan(oy,h,ph,frame.h*unit)
+ }
+ const stage={ox:ox+(pw-frame.w*unit)*.5,oy:oy+(ph-frame.h*unit)*.5,pw:frame.w*unit,ph:frame.h*unit};
+ const left=stage.ox+frame.left*unit,top=stage.oy+frame.top*unit;
+ return {z,w,h,ox,oy,rotated,pw,ph,stage,unit,
+  point:p=>rotated?{x:left+p.y*unit,y:top+p.x*unit}:{x:left+p.x*unit,y:top+p.y*unit},
+  inverse:(x,y)=>rotated?{x:(y-top)/unit,y:(x-left)/unit}:{x:(x-left)/unit,y:(y-top)/unit}
  }
 }
 // The gold screen stays at full extent. Keep its projection independent of
@@ -221,9 +237,9 @@ function emakiCamera(scene,time,w,h,title=false){
   }
  }
  if(w/h<1.5){zoom*=Math.min(2.7,1.7/(w/h))}
- let ww=w*zoom,hh=ww/2.1;
- if(hh<h){hh=h;ww=h*2.1}
- let l=clamp(w/2-tx/1500*ww,w-ww,0),top=clamp(h*.5-(.123+ty/650*.823)*hh,h-hh,0);
+ const frame=landscapeFrame,scale=Math.max(w*zoom/frame.w,h/frame.h);
+ const ww=scale*frame.w,hh=scale*frame.h;
+ const l=clamp(w*.5-(tx+frame.left)*scale,w-ww,0),top=clamp(h*.5-(ty+frame.top)*scale,h-hh,0);
  let view=paintView(ww,hh,1,l,top);
  view.w=w;view.h=h;view.caption={head,sub,alpha:Math.min(easing((t-start)*2),easing((dur-t+start)*2.15)),shot:i};
  return view
@@ -238,7 +254,7 @@ function displayPosition(a,alpha){
 // uses the same ground perspective as the cavalry in his company.
 function figureScale(v,a,p,t){
  const seated=a.lord&&(a.u.id===0||a.u.id===5)&&riderInk.inCamp(a,Motion.pose(a,t).state);
- return v.unit*(seated?1.04:a.size)*depthScale((p.y-v.oy)/v.ph)
+ return v.unit*(seated?1.04:a.size)*depthScale((p.y-v.stage.oy)/v.stage.ph)
 }
 class Panorama{
  constructor(kit){this.bearings=new WeakMap();this.art=kit;this.layers=new Layers(kit);this.retainers=[];this.press=[];this.hitboxes=[];
@@ -253,7 +269,7 @@ class Panorama{
    let right=j>=19,x=right?1230+(j-19)*13:38+j*14;
    this.retainers.push({x,y:476+sn(j*.29)*12+r()*16,id:right?4:8,side:right?1:-1,z:.64+r()*.1,seed:r()*8,flag:j%6===0})
   }
-  this.retainers=this.retainers.filter(a=>Terrain.passable(a)&&Terrain.clearOfTrees(a,!a.flag&&a.seed<.64));
+  this.fieldGuards=this.retainers.filter(a=>Farmland.passable(a)&&Farmland.clearOfTrees(a,!a.flag&&a.seed<.64));
   this.leaves=Array.from({length:60},()=>[r(),r(),r(),r()])
  }
  draw(c,v,s,t,pixel=false,select=-1,adrift=true,alpha=1){
@@ -261,7 +277,7 @@ class Panorama{
   const art=this.art,trails=[],tm=Math.max(0,s.t-(1-alpha)/30);
   art.overview=unit*c.canvas.width/w<=1.53;
   c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='low';
-  const deck=this.layers.ground(c,v,pixel,tm);
+  const deck=this.layers.ground(c,v,pixel,tm,s.b.terrain);
   c.imageSmoothingEnabled=!pixel||unit<1.65;
   let visible=(p,r)=>p.x>-r&&p.x<w+r&&p.y>-r&&p.y<h+r;
   if(!v.rotated){
@@ -271,7 +287,7 @@ class Panorama{
     const panel=art.curtain(camp.id,pixel);
     deck.push({p,kind:'curtain',scenery:ctx=>ctx.drawImage(panel,p.x-132*k,p.y-145*k,265*k,152*k)})
    }
-   for(let a of this.retainers){
+   for(let a of s.b.terrain===Farmland?this.fieldGuards:this.retainers){
     const p=point(a);
     if(!visible(p,unit*85))continue;
     deck.push({p,k:unit*a.z,guard:a})
@@ -294,7 +310,7 @@ class Panorama{
   }
   for(let {p,k,a} of trails){
    const q=(a.seed+tm*.82)%1;
-   if(Terrain.kind(a)==='stream'){
+   if(s.b.terrain.kind(a)==='stream'){
     for(let j=-1;j<=1;j++){
      const f=(q+j*.33+1)%1;
      oval(c,'#fffcdecb',p.x+j*f*12*k,p.y-24*k*f*(1-f),1.15*k,1.6*k)
@@ -348,7 +364,7 @@ class Panorama{
     }
     c.restore()
    }
-   if(a.lord&&u.id===8&&Terrain.kind(a)==='hill')c.rotate(clamp(a.vy/280,-.1,.1));
+   if(a.lord&&u.id===8&&s.b.terrain.kind(a)==='hill')c.rotate(clamp(a.vy/280,-.1,.1));
    drawFacing(c,art,a,anim,pixel,dir);
    c.restore()
   }
@@ -386,7 +402,7 @@ class Panorama{
 
 function drawVolleys(c,v,s,animated,art,tm){
  for(const shot of s.shots){
-  const origin=v.point(shot),dest=v.point(shot.end),k=v.unit*shot.a.size*depthScale((origin.y-v.oy)/v.ph);
+  const origin=v.point(shot),dest=v.point(shot.end),k=v.unit*shot.a.size*depthScale((origin.y-v.stage.oy)/v.stage.ph);
   const dir=screenBearing(v,shot.end.x-shot.x,shot.end.y-shot.y),face=directionFace(dir);
   const tip=effectOrigin(shot.role,shot.variant,dir);
   const x=origin.x+tip.x*face*k,y=origin.y+tip.y*k;

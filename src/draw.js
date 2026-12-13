@@ -45,8 +45,9 @@ function resizeStage(restore){
 }
 function setView(s,x,y){
  dirty=true;
- scale=clamp(s,1,5);ox=clamp(x,fw*(1-scale),0);oy=clamp(y,fh*(1-scale),0);
- view=paintView(fw,fh,scale,ox,oy,rotated);
+ scale=clamp(s,1,5);
+ view=paintView(fw,fh,scale,x,y,rotated,true);
+ ox=view.ox;oy=view.oy;
  $('zoom').firstElementChild.disabled=scale<=1;$('zoom').lastElementChild.disabled=scale>=5
 }
 function zoomAt(n,x=fw/2,y=fh/2){

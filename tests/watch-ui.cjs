@@ -18,7 +18,12 @@ async function run(){
   const start=()=>page.tap('#opening [data-action=watch]');
   const checkOverview=async()=>assert(await page.evaluate(()=>{
    const v=currentCamera();
-   return v.overview&&v.pw===fw&&v.ph===fh&&v.ox===0&&v.oy===0&&v.rotated===(fh>fw)
+   const sheet=art.paper(pixel,sim.terrain),paper=paintedBounds(v,sheet);
+   const sameScale=Math.abs(paper.pw/sheet.width-paper.ph/sheet.height)<1e-8;
+   const fits=[{x:0,y:0},{x:MAXX,y:MAXY}].every(corner=>{
+    const p=v.point(corner);return p.x>=0&&p.x<=fw&&p.y>=0&&p.y<=fh
+   });
+   return sameScale&&fits&&v.overview&&v.pw===fw&&v.ph===fh&&v.ox===0&&v.oy===0&&v.rotated===(fh>fw)
   }),'Gold screen must show the entire battlefield');
   const getView=()=>page.evaluate(()=>({scale,ox,oy,focus:unproject(fw/2,fh/2)}));
   const wake=async selector=>{
@@ -42,7 +47,10 @@ async function run(){
    await page.waitForSelector('#modal[open]');
    return winner;
   };
+  const isPlain=()=>page.evaluate(()=>sim.terrain===OpenPlain);
+  assert(await isPlain(),'Title must show the original map');
   await start();
+  assert(await isPlain(),'Spectating from title must start on the original map');
   await checkOverview();
   const flags='#filmBar [data-action=flags]';
   assert.equal(await page.textContent(flags),'旗・絵巻');
@@ -51,16 +59,17 @@ async function run(){
   assert.equal(await page.textContent(flags),'旗・考証');
   await page.tap(flags);
   assert.equal(await page.evaluate(()=>art.historicFlags),false);
+  assert.equal(await page.getAttribute('#mist','aria-pressed'),'false');
   await page.tap('#mist');
-  assert.equal(await page.evaluate(()=>art.mist),false);
+  assert.equal(await page.evaluate(()=>art.mist),true);
   await page.tap('#filmBar [data-action=art]');
   assert.equal(await page.isHidden('#mist'),true);
   assert(await page.evaluate(()=>currentCamera().pw>fw),'群像図 should still follow the action');
   await page.tap('#filmBar [data-action=art]');
-  assert.equal(await page.getAttribute('#mist','aria-pressed'),'false');
+  assert.equal(await page.getAttribute('#mist','aria-pressed'),'true');
   await checkOverview();
   await page.tap('#mist');
-  assert.equal(await page.evaluate(()=>art.mist),true);
+  assert.equal(await page.evaluate(()=>art.mist),false);
   const home='#watchBar [data-action=title]';
   await wake(home);
   await page.tap(home);
@@ -125,7 +134,15 @@ async function run(){
   await page.reload();
   await page.waitForFunction(()=>typeof company!=='undefined'&&company&&phase==='running');
   await page.click('#opening [data-action=new]');
+  const fields='[data-map=fields]',plain='[data-map=plain]',confirm='[data-action=reset]';
+  assert.equal(await page.getAttribute(plain,'aria-pressed'),'true');
+  await page.click(fields);
   await page.click('#close');
+  assert(await isPlain(),'Cancelling the setup changed the current map');
+  await page.click('#sideBadge');
+  await page.click(fields);
+  await page.click(confirm);
+  assert(await page.evaluate(()=>sim.terrain===Farmland));
   await page.click('#nameToggle');
   const moveTo=async(x,y)=>{
    const coords=await page.evaluate(point=>{
@@ -137,7 +154,7 @@ async function run(){
   for(const [x,y,kind] of [[746,447,'road'],[234,532,'stream']]){
    await page.click('#cmd-move');
    await moveTo(x,y);
-   assert.equal(await page.evaluate(()=>Terrain.kind(chooseUnit().goal)),kind);
+   assert.equal(await page.evaluate(()=>sim.terrain.kind(chooseUnit().goal)),kind);
    await moveTo(750,214);
    const route=await page.evaluate(()=>{
     const u=chooseUnit();
@@ -147,6 +164,31 @@ async function run(){
    assert(route.legs>0&&Math.hypot(route.via.x-x,route.via.y-y)<3);
    assert(Math.hypot(route.goal.x-750,route.goal.y-214)<3);
    await page.click('#cmd-auto');
+  }
+  await page.keyboard.press('v');
+  await checkOverview();
+  assert.equal(await isPlain(),false,'Observation replaced the active map');
+  await page.keyboard.press('Escape');
+  await page.click('[data-action=menu]');
+  await page.click('#contents [data-action=sides]');
+  assert.equal(await page.getAttribute(fields,'aria-pressed'),'true');
+  await page.click(plain);
+  await page.click(confirm);
+  assert(await isPlain());
+  if(await page.getAttribute('#nameToggle','aria-pressed')==='true')await page.click('#nameToggle');
+  await page.click('#cmd-move');
+  await moveTo(746,447);
+  await moveTo(750,214);
+  assert(await page.evaluate(()=>chooseUnit().order==='move'&&!chooseUnit().via&&chooseUnit().path.length===1));
+  await page.click('#zoom [data-action=plus]');
+  await page.click('#zoom [data-action=plus]');
+  const scaled=await getView();
+  for(const [width,height] of [[970,905],[1280,600],[390,844]]){
+   await page.setViewportSize({width,height});
+   await page.waitForFunction(width=>fw===width&&fw===field.clientWidth&&fh===field.clientHeight,width);
+   const resized=await getView();
+   assert.equal(resized.scale,scaled.scale);
+   assert(Math.hypot(resized.focus.x-scaled.focus.x,resized.focus.y-scaled.focus.y)<.001);
   }
   assert.deepEqual(errors,[]);
   console.log('watch UI OK');

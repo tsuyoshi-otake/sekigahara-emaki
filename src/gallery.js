@@ -155,7 +155,8 @@ const SpriteGallery=(()=>{
   c.save();
   c.imageSmoothingEnabled=true;
   const paper=art.paper(pixel);
-  c.drawImage(paper,0,0,880,476);
+  const bounds=paintedBounds({pw:880,ph:476,ox:0,oy:0},paper);
+  c.drawImage(paper,bounds.ox,bounds.oy,bounds.pw,bounds.ph);
   const shade=c.createRadialGradient(432,242,52,432,242,490);
   shade.addColorStop(0,pixel?'#f7e3bb3b':'#ffe8ac36');
   shade.addColorStop(.64,'#c7955106');shade.addColorStop(1,'#482e2363');

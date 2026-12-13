@@ -1,5 +1,5 @@
 let sim,selected,phase='ready',speed=1,pointing=false,audioEnabled=true,audioCtx;
-let spectator=false,commandView=null;
+let spectator=false,commandView=null,pendingTerrain=OpenPlain;
 let noteUntil=0,hintUntil=0,held=null,last=0,accum=0,lastUI=0,autostart=false,dialogName='',pendingSide=E,pendingDiff=1,waitingForSide=false;
 const dlg=$('modal'),commands=[['move','flag','進軍','敵部隊か移動先を指定'],['guard','guard','守備','その場を守り、受ける損害を軽減'],['buff','fan','鼓舞','士気を回復し、18秒間、戦力を強化'],['auto','helm','委任','この部隊を武将の判断に任せる']];
 $('orders').innerHTML=commands.map(([k,i,text,tip])=>'<button data-action="'+k+'" title="'+tip+'" id="cmd-'+k+'">'+icon(i)+'<span>'+text+'</span></button>').join('');
@@ -29,15 +29,15 @@ function setHint(msg,ms=0){
 function guide(){
  let u=chooseUnit();
  if(pointing)setHint(compact?'敵か移動先を指定':'敵部隊か移動先を指定　／　右クリックで取消');
- else if(u.order==='move'&&!u.via&&March.waypoint(u.goal))setHint(compact?'次の行き先を指定できます':'続けて敵か行き先を指定すると、ここを経由します');
+ else if(u.order==='move'&&!u.via&&sim.march.waypoint(u.goal))setHint(compact?'次の行き先を指定できます':'続けて敵か行き先を指定すると、ここを経由します');
  else if(phase==='ready')setHint(compact?'味方を選び、敵を指定':'味方の兵を選び、敵か行き先を指定');
  else if(phase==='paused')setHint(compact?'一時停止中':'一時停止中　｜　部隊に命令を出せます');
  else if(phase==='ended')setHint('合戦終了');
  else if(u.order==='attack')setHint(u.name+'隊　対　'+u.goal.name+'隊');
  else setHint('');
 }
-function setupGame(side=E,diff=1,observe=false){
- silence(true);orchestra=new FieldSound(sample);sim=new Battle(side,diff,Math.floor(Math.random()*2**32));selected=general(side);phase='ready';pointing=false;speed=1;fx=[];accum=0;
+function setupGame(side=E,diff=1,observe=false,terrain=OpenPlain){
+ silence(true);orchestra=new FieldSound(sample);sim=new Battle(side,diff,Math.floor(Math.random()*2**32),terrain);selected=general(side);phase='ready';pointing=false;speed=1;fx=[];accum=0;
  spectator=observe;
  if(!spectator)sim.note(army(side)+'を指揮。敵大将・'+sim.foe.name+'の撃破を目指せ。');
  sim.events=[];noteUntil=0;$('notice').classList.remove('show');$('inspect').style.display='none';
@@ -55,7 +55,7 @@ function switchPhase(){
  $('start').classList.toggle('playing',play);
  text('watchPause',play?'一時停止':'再開'); updateSound();
  $('sideBadge').innerHTML=army(sim.side)+(phase==='ready'?icon('swap'):'');
- $('sideBadge').title=phase==='ready'?'陣営・難易度を変更':'自軍の部隊一覧';
+ $('sideBadge').title=phase==='ready'?'陣営・戦場・難易度を変更':'自軍の部隊一覧';
  $('sideBadge').setAttribute('aria-label',$('sideBadge').title);
  text('goal',sim.foe.name+'を撃破せよ');guide();refreshHUD();
 }
@@ -89,7 +89,7 @@ function refreshHUD(){
  if(u.contact)status=sim.units[u.engaged].name+'隊と交戦';
  if(u.buff>0)status+='  ·  鼓舞 '+Math.ceil(u.buff)+'秒';
  if(pointing)status='命令先を選択';
- const ground=Terrain.kind(u);
+ const ground=sim.terrain.kind(u);
  const title=ground==='plain'?rankShare(u.troops,u.troops.main):groundNames[ground].split('・')[0];
  text('order',title+'　'+status);
  $('order').title=groundNames[ground]+'　'+Troops.roles.map(r=>Troops.names[r]+' '+Math.round(u.troops.mix[r]*100)+'%').join('　');
@@ -107,8 +107,8 @@ function sendOrder(key,target){
  pointing=false;processEvents();
  if(key!=='buff'){
   const line={auto:'武将に指揮を委ねました',guard:'この位置を守ります',move:'指定地へ進軍',attack:(target?.name||'')+'隊に攻撃'};
-  const via=u.via?'　'+groundNames[Terrain.kind(u.via)].split('・')[0]+'経由':'';
-  const ground=key==='move'?'　'+groundNames[Terrain.kind(u.goal)]:'';
+  const via=u.via?'　'+groundNames[sim.terrain.kind(u.via)].split('・')[0]+'経由':'';
+  const ground=key==='move'?'　'+groundNames[sim.terrain.kind(u.goal)]:'';
   notify(u.name+'隊　'+line[key]+via+ground,1550);cue(key==='attack'?'move':key)
  }
  guide();refreshHUD()
@@ -138,7 +138,7 @@ function openPanel(key,portraitId=0){
  let html='',title='';dlg.classList.toggle('gallery',key==='gallery');
  if(key==='help'){
   title='遊び方';
-  html='<h3>一　合戦に勝つには</h3><p>敵の大将を敗走させれば勝利。16時まで決着がつかなければ、残存兵力の多い軍が勝ちます。開戦前は下の陣営名から東軍・西軍を選べます。</p><h3>二　武将に命令する</h3><p>味方の兵や部隊名を選び、敵を押すと攻撃、地面を押すと移動します。開戦前や一時停止中にも指示できます。最初は全部隊が委任で動きます。</p><p><b>進軍</b>　敵か目的地を指定。到着後は守備。<br><b>守備</b>　現在地に留まり、受ける損害を軽減。<br><b>鼓舞</b>　士気を24回復し、18秒間戦力を強化。再使用は58秒後。<br><b>委任</b>　選択した武将の判断で部隊を動かします。</p><h3>三　勝機をつかむ</h3><p>大将の近くでは味方が強くなります。兵力か士気が尽きた部隊は敗走します。小早川秀秋は正午に優勢な軍へ加勢します。小早川隊の部隊名から密約を結ぶこともできます。</p><h3>四　兵種と地形</h3><p>各隊の槍足軽・刀武者・騎馬武者・弓足軽・鉄砲足軽の割合は異なります。弓と鉄砲は射程に入ると自動で攻撃し、進軍の移動中は休止します。弓が当たると移動が鈍り、鉄砲の一斉射後は自隊の移動が少し遅くなります。</p><p>幅の広い街道では速く進み、水田・小川・坂では足が遅くなります。林では視界が狭まり、岩と柵は自動で迂回します。「進軍」を押して街道か小川を選び、続けて敵か行き先を指定すると、先に選んだ場所を経由します。</p><h3>五　動く屏風を楽しむ</h3><p>「軍議」から「兵種と武将の図鑑」を開き、兵の動作と武将の号令をコマ送りで鑑賞できます。「武将の肖像」では絵の全体と出典を確認できます。</p><p>「群像図」「金屏風」で画風を切り替えられます。「旗・絵巻」を押すと、旗印を史料や伝承に基づく考証版に切り替えられます。金屏風の観戦では、左上の「金雲」で雲を消せます。「部隊名」を消しても兵を直接選べます。「絵巻で観戦」または V キーで観戦します。金屏風は戦場全体を映し、群像図は戦況を自動追尾します。Esc キーで指揮に戻ります。</p><p class="minor">戦場はピンチ操作やホイール、＋で拡大し、ドラッグで移動。上部の兵力で部隊一覧を、左下で戦況を確認できます。スペースで開戦・一時停止、数字の1〜5で味方を選択、Q・W・E・Rで順に進軍・守備・鼓舞・委任、Escで指定を取り消します。</p><p class="minor">音量は「軍議」で調整できます。M キーで消音・解除。F キーで描画速度を表示します。<br>兵数・布陣・地形・参戦条件はゲーム用に調整しています。</p>'+major('close','戦場に戻る')
+  html='<h3>一　合戦に勝つには</h3><p>敵の大将を敗走させれば勝利。16時まで決着がつかなければ、残存兵力の多い軍が勝ちます。開戦前は下の陣営名から陣営・戦場・難易度を選べます。</p><h3>二　武将に命令する</h3><p>味方の兵や部隊名を選び、敵を押すと攻撃、地面を押すと移動します。開戦前や一時停止中にも指示できます。最初は全部隊が委任で動きます。</p><p><b>進軍</b>　敵か目的地を指定。到着後は守備。<br><b>守備</b>　現在地に留まり、受ける損害を軽減。<br><b>鼓舞</b>　士気を24回復し、18秒間戦力を強化。再使用は58秒後。<br><b>委任</b>　選択した武将の判断で部隊を動かします。</p><h3>三　勝機をつかむ</h3><p>大将の近くでは味方が強くなります。兵力か士気が尽きた部隊は敗走します。小早川秀秋は正午に優勢な軍へ加勢します。小早川隊の部隊名から密約を結ぶこともできます。</p><h3>四　兵種と地形</h3><p>各隊の槍足軽・刀武者・騎馬武者・弓足軽・鉄砲足軽の割合は異なります。弓と鉄砲は射程に入ると自動で攻撃し、進軍の移動中は休止します。弓が当たると移動が鈍り、鉄砲の一斉射後は自隊の移動が少し遅くなります。</p><p>「原野」では一面の平地を自由に移動できます。「田畑と街道」では、幅の広い街道で速く進み、水田・小川・坂では足が遅くなります。林では視界が狭まり、岩と柵は自動で迂回します。「進軍」を押して街道か小川を選び、続けて敵か行き先を指定すると、先に選んだ場所を経由します。</p><h3>五　動く屏風を楽しむ</h3><p>「軍議」から「兵種と武将の図鑑」を開き、兵の動作と武将の号令をコマ送りで鑑賞できます。「武将の肖像」では絵の全体と出典を確認できます。</p><p>「群像図」「金屏風」で画風を切り替えられます。「旗・絵巻」を押すと、旗印を史料や伝承に基づく考証版に切り替えられます。金屏風の観戦では、左上の「金雲」で雲を消せます。「部隊名」を消しても兵を直接選べます。「絵巻で観戦」または V キーで観戦します。金屏風は戦場全体を映し、群像図は戦況を自動追尾します。Esc キーで指揮に戻ります。</p><p class="minor">戦場はピンチ操作やホイール、＋で拡大し、ドラッグで移動。上部の兵力で部隊一覧を、左下で戦況を確認できます。スペースで開戦・一時停止、数字の1〜5で味方を選択、Q・W・E・Rで順に進軍・守備・鼓舞・委任、Escで指定を取り消します。</p><p class="minor">音量は「軍議」で調整できます。M キーで消音・解除。F キーで描画速度を表示します。<br>兵数・布陣・地形・参戦条件はゲーム用に調整しています。</p>'+major('close','戦場に戻る')
  }else if(key==='menu'){
   title='軍議';
   html='<p class="center">'+army(sim.side)+'　'+sim.me.name+'　／　難易度　'+['初級','標準','上級'][sim.difficulty]+'</p>'+volumeForm()+menuButton('sides',phase==='ready'?'陣営・難易度を選ぶ':'新しい合戦を始める','swap')+menuButton('army','自軍の部隊一覧','helm')+menuButton('history','戦況記録','log')+menuButton('help','遊び方','book')+menuButton('sprites','兵種と武将の図鑑','helm')+menuButton('flags',flagLabel())+menuButton('portraits','武将の肖像','book')+menuButton('gallery','元の屏風絵を鑑賞','fit')+menuButton('credits','音の出典','sound')+menuButton('backTitle','表題に戻る','play')+(document.fullscreenEnabled?menuButton('fullscreen',document.fullscreenElement?'全画面を解除':'全画面表示','fit'):'')+major('close','戦場に戻る')
@@ -160,14 +160,19 @@ function openPanel(key,portraitId=0){
   if(s!==sim.side&&phase==='ready')html+=major(s===W?'pickW':'pickE',army(s)+'を指揮する');
   else html+='<p class="minor">'+(s===sim.side?'武将名を押すと、その部隊を選択します。':'武将名を押すと、敵の位置を確認できます。')+'</p>';
  }else if(key==='sides'){
-  title='陣営を選択';pendingSide=sim.side;pendingDiff=sim.difficulty;
-  html='<div class="options">'+[W,E].map(s=>'<button class="choice lord '+faction(s)+(s===pendingSide?' chosen':'')+'" data-action="setSide" data-side="'+s+'"><span class="portrait" style="'+portrait(general(s))+'"></span>'+army(s)+'<small>'+nameOf(general(s))+'</small></button>').join('')+'</div><h3>難易度</h3><div class="options">'+['初級','標準','上級'].map((d,i)=>'<button class="choice '+(i===pendingDiff?'chosen':'')+'" data-action="setDiff" data-diff="'+i+'">'+d+'</button>').join('')+'</div><p class="minor">'+(sim.t>0?'今の合戦を終え、選んだ陣営で最初から始めます。':'味方の兵を選び、行き先を指定します。準備が整ったら「開戦」を押してください。')+'</p>'+major('reset','この布陣で始める');
+  title='陣営を選択';pendingSide=sim.side;pendingDiff=sim.difficulty;pendingTerrain=sim.terrain;
+  html='<div class="options">'+[W,E].map(s=>'<button class="choice lord '+faction(s)+(s===pendingSide?' chosen':'')+'" data-action="setSide" data-side="'+s+'"><span class="portrait" style="'+portrait(general(s))+'"></span>'+army(s)+'<small>'+nameOf(general(s))+'</small></button>').join('')+'</div>';
+  html+='<h3>戦場</h3><div class="options">'+[[OpenPlain,'plain','原野'],[Farmland,'fields','田畑と街道']].map(([terrain,id,label])=>{
+   const selected=terrain===pendingTerrain;
+   return '<button class="choice'+(selected?' chosen':'')+'" data-action="setMap" data-map="'+id+'" aria-pressed="'+selected+'">'+label+'</button>'
+  }).join('')+'</div>';
+  html+='<h3>難易度</h3><div class="options">'+['初級','標準','上級'].map((d,i)=>'<button class="choice '+(i===pendingDiff?'chosen':'')+'" data-action="setDiff" data-diff="'+i+'">'+d+'</button>').join('')+'</div><p class="minor">'+(sim.t>0?'今の合戦を終え、選んだ陣営で最初から始めます。':'味方の兵を選び、行き先を指定します。準備が整ったら「開戦」を押してください。')+'</p>'+major('reset','この布陣で始める');
  }else if(key==='history'){
   title='戦況記録';
   html=sim.log.map(e=>'<div class="log"><b>'+e.time+'</b><span>'+e.msg+'</span></div>').join('')+major('close','戦場に戻る')
  }else if(key==='result'){
   title=sim.winner===0?'引き分け':spectator?army(sim.winner)+'勝利':sim.side===sim.winner?'勝利':'敗北';
-  html='<div class="portrait resultPic" style="'+portrait(general(sim.winner||sim.side))+'"></div><p class="center">'+clock(sim.t)+'　'+sim.reason+'<br>'+(sim.winner!==0?army(sim.winner)+'が関ヶ原を制しました。':'')+'</p><div class="log"><b>西軍</b> 残存兵力　'+fmt(sim.total(W))+' 人</div><div class="log"><b>東軍</b> 残存兵力　'+fmt(sim.total(E))+' 人</div>'+major('resetSame','もう一度遊ぶ')+menuButton('sides','陣営・難易度を変更')+menuButton('history','戦況を振り返る');
+  html='<div class="portrait resultPic" style="'+portrait(general(sim.winner||sim.side))+'"></div><p class="center">'+clock(sim.t)+'　'+sim.reason+'<br>'+(sim.winner!==0?army(sim.winner)+'が関ヶ原を制しました。':'')+'</p><div class="log"><b>西軍</b> 残存兵力　'+fmt(sim.total(W))+' 人</div><div class="log"><b>東軍</b> 残存兵力　'+fmt(sim.total(E))+' 人</div>'+major('resetSame','もう一度遊ぶ')+menuButton('sides','陣営・戦場・難易度を変更')+menuButton('history','戦況を振り返る');
  }else if(key==='sprites'){
   title='兵種と武将の図鑑';html=SpriteGallery.html()+major('close','戦場に戻る')
  }else if(key==='portraits'){
@@ -183,11 +188,11 @@ function openPanel(key,portraitId=0){
 function closePanel(){
  dirty=true;dlg.close();dialogName='';last=performance.now();autostart=false;updateSound();
 }
-function reset(s,d){phase='ready';closePanel();resetScore();setMode('play');setupGame(s,d)}
+function reset(s,d,terrain=sim.terrain){phase='ready';closePanel();resetScore();setMode('play');setupGame(s,d,false,terrain)}
 function flagLabel(){return art.historicFlags?'旗・考証':'旗・絵巻'}
 function action(k,b){
  if(k==='watch'){watchGame();return}
- if(['setSide','setDiff','army','help','menu','history','credits'].includes(k))cue('click');
+ if(['setSide','setDiff','setMap','army','help','menu','history','credits'].includes(k))cue('click');
  if(k==='new'){newBattle();cue('click');return}
  if(k==='flags'){
   art.historicFlags=!art.historicFlags;
@@ -216,10 +221,15 @@ function action(k,b){
   audioEnabled=!audioEnabled;setToggle();soundStart();updateSound();cue('click');notify('音声　'+(audioEnabled?'オン':'オフ'),900)
  }else if(k==='sides'&&b.id==='sideBadge'&&phase!=='ready')openPanel('army');
  else if(k==='minus'||k==='plus'||k==='fit')zoomAt(k==='fit'?1:scale+(k==='plus'?.55:-.55));
- else if(k==='setSide'||k==='setDiff'){
-  if(k==='setSide')pendingSide=+b.dataset.side;else pendingDiff=+b.dataset.diff;
-  for(let el of b.parentNode.children)el.classList.toggle('chosen',el===b)
- }else if(k==='reset'){reset(pendingSide,pendingDiff);cue('move')}
+ else if(k==='setSide'||k==='setDiff'||k==='setMap'){
+  if(k==='setSide')pendingSide=+b.dataset.side;
+  else if(k==='setDiff')pendingDiff=+b.dataset.diff;
+  else pendingTerrain=b.dataset.map==='fields'?Farmland:OpenPlain;
+  for(const el of b.parentNode.children){
+   el.classList.toggle('chosen',el===b);
+   el.setAttribute('aria-pressed',el===b)
+  }
+ }else if(k==='reset'){reset(pendingSide,pendingDiff,pendingTerrain);cue('move')}
  else if(k==='resetSame')reset(sim.side,sim.difficulty);
  else if(k==='pickW'||k==='pickE')reset(k==='pickW'?W:E,sim.difficulty);
  else if(k==='pact'){closePanel();sim.negotiate();processEvents();refreshHUD()}
@@ -277,7 +287,7 @@ field.addEventListener('pointermove',e=>{
   if(e.target.closest('.mapBtn')){tip.style.display='none';return}
   let label;
   if(pick<0){
-   const ground=Terrain.kind(unproject(p.x,p.y));
+   const ground=sim.terrain.kind(unproject(p.x,p.y));
    if(ground==='plain'){tip.style.display='none';return}
    label=groundNames[ground]
   }else{
@@ -299,7 +309,7 @@ field.addEventListener('pointerup',e=>{
  if(h.id!=null)clickUnit(+h.id);
  else{
   const destination=unproject(h.x,h.y);
-  const waypoint=pointing&&March.waypoint(Terrain.snap(destination));
+  const waypoint=pointing&&sim.march.waypoint(sim.terrain.snap(destination));
   const pick=waypoint?-1:pickedUnit(h.x,h.y);
   if(pick!==-1)clickUnit(pick);else sendOrder('move',destination)
  }
@@ -332,7 +342,7 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&phase==='running'&&screenMode!=='title'){phase='paused';switchPhase()}
  last=performance.now()
 });
-window.addEventListener('resize',()=>{if(company){resizeStage();guide()}});
+window.addEventListener('resize',()=>{if(company){resizeStage(screenMode==='play'?view:null);guide()}});
 
 let unlocked=false,wakeTap=false,barIdle=0;
 function showBar(){

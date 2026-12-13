@@ -2,6 +2,7 @@
 ;(()=>{
  const assert=require('node:assert/strict'),dt=1/30;
  const b=new Battle(E,1),s=new Procession(b);
+ const maps=[OpenPlain,Farmland];
  // Display interpolation must never advance or mutate the simulation.
  const actor=Object.freeze({prevX:50,prevY:80,x:60,y:76});
  assert.deepEqual(displayPosition(actor,0),{x:50,y:80});
@@ -31,8 +32,8 @@
  assert.equal(b.order(b.me,'unknown'),false);
 
  // Settled ranks keep their footing, both before and after a march.
- {
-  const test=new Battle(E,1),scene=new Procession(test),ii=test.units[1];
+ for(const terrain of maps){
+  const test=new Battle(E,1,0,terrain),scene=new Procession(test),ii=test.units[1];
   for(const u of test.units)u.order='guard';
   const tick=()=>{test.tick(dt);scene.update(dt)};
   function stationary(actors){
@@ -56,8 +57,8 @@
 
  // The rear ranks turn with the front. A flanker can push the archer
  // away from his slot, but must not override a player's movement order.
- {
-  const test=new Battle(E,1),scene=new Procession(test);
+ for(const terrain of maps){
+  const test=new Battle(E,1,0,terrain),scene=new Procession(test);
   const u=test.units[1],enemy=test.units[6],unit=scene.units[u.id];
   const bow=unit.find(a=>a.role==='bow'),gun=unit.find(a=>a.role==='gun');
   Object.assign(u,{x:960,y:360,contact:true,engaged:enemy.id});
@@ -77,7 +78,7 @@
  // Two allied columns must be able to exchange sides via the same landmark.
  const road={x:746,y:447};
  for(const y of [443,447,451]){
-  const swap=new Battle(E,1);
+  const swap=new Battle(E,1,0,Farmland);
   for(const u of swap.units)u.order='guard';
   const left=swap.units[2],right=swap.units[1];
   Object.assign(left,{x:660,y});Object.assign(right,{x:840,y});
@@ -93,7 +94,7 @@
 
  // Four companies approach the same road point from different directions.
  {
-  const test=new Battle(E,1);
+  const test=new Battle(E,1,0,Farmland);
   for(const u of test.units)u.order='guard';
   const paths=[[980,428,567,326],[581,163,908,267],[744,590,746,195],[461,315,1035,352]];
   paths.forEach(([x,y,gx,gy],i)=>{
@@ -107,11 +108,18 @@
 
  // Road and brook waypoints use the selected spot, not the centre of a tile.
  for(const waypoint of [{x:703,y:454},{x:236,y:532}]){
-  const march=new Battle(E,1),u=march.units[1],goal={x:815,y:190};
+  const march=new Battle(E,1,0,Farmland),u=march.units[1],goal={x:815,y:190};
   for(const v of march.units){
    v.order='guard';
    if(v.side===W)v.x=75;
   }
+  // A second order on the plain replaces the previous destination,
+  // even if another live match would use it as a waypoint.
+  const open=new Battle(),unit=open.units[1];
+  assert(open.order(unit,'move',waypoint));
+  assert(open.order(unit,'move',goal));
+  assert.equal(unit.via,null);
+  assert.deepEqual(unit.path,[goal]);
   assert(march.order(u,'move',waypoint));
   assert(march.order(u,'move',goal));
   assert.deepEqual(u.via,waypoint);
@@ -126,7 +134,7 @@
   assert(!u.via&&u.order==='guard'&&dist(u,goal)<=3);
  }
  {
-  const march=new Battle(E,1),u=march.units[1];
+  const march=new Battle(E,1,0,Farmland),u=march.units[1];
   march.order(u,'move',road);march.order(u,'attack',march.foe);
   assert.deepEqual(u.via,road);
   march.order(u,'guard');assert.equal(u.via,null);
@@ -137,12 +145,12 @@
  // Adjacent opponents across a fence may exchange a volley but cannot
  // enter melee. Each impact is applied once, and reordering cancels wind-up.
  function across(){
-  const test=new Battle(E,1);
+  const test=new Battle(E,1,0,Farmland);
   const a=test.units[1],v=test.units[6];
   for(const u of test.units)u.order='guard';
   Object.assign(a,{x:375,y:310});Object.assign(v,{x:375,y:381});
   a.readyAt={bow:0,gun:10};
-  assert(!Terrain.clear(a,v)&&Terrain.visible(a,v));return {test,a,v};
+  assert(!test.terrain.clear(a,v)&&test.terrain.visible(a,v));return {test,a,v};
  }
  {
   const {test,a,v}=across();
@@ -160,8 +168,8 @@
   assert(shot.cancelled&&!shot.fired&&!shot.hit);
  }
  // The former centre line must allow contact even away from the road.
- {
-  const test=new Battle(E,1),a=test.units[1],v=test.units[6];
+ for(const terrain of maps){
+  const test=new Battle(E,1,0,terrain),a=test.units[1],v=test.units[6];
   for(const u of test.units)u.order='guard';
   Object.assign(a,{x:775,y:179});Object.assign(v,{x:704,y:179});
   test.tick(dt);
@@ -170,59 +178,64 @@
   assert([a.id,v.id].includes(test.firstContact.id));
   test.tick(dt);assert.equal(test.firstContact.time,dt);
  }
- const seen=new Set(),frames=new Set(),signals=new Set();
- function record(a,m){
-  if(!Motion.clips[a.role]?.[m.state])return;
-  const key=[a.role,m.state,m.variant].join('/');
-  seen.add(key);frames.add(key+'/'+m.frame);
- }
- const snapshot=b=>b.units.map(u=>[u.hp,u.morale,u.x,u.y,u.side,u.engaged]);
- const control=new Battle(E,1);
- // Measure at the ground anchor, independent of camera movement. Remember
- // the start of a held foot frame even across changes of upper-body pose.
- const held=[];
- let mountedSignals=0,walkingAttacks=0;
+ function checkAnimation(b,s){
+  const seen=new Set(),frames=new Set(),signals=new Set();
+  function record(a,m){
+   if(!Motion.clips[a.role]?.[m.state])return;
+   const key=[a.role,m.state,m.variant].join('/');
+   seen.add(key);frames.add(key+'/'+m.frame);
+  }
+  const snapshot=b=>b.units.map(u=>[u.hp,u.morale,u.x,u.y,u.side,u.engaged]);
+  const control=new Battle(E,1,0,b.terrain);
+  // Measure at the ground anchor, independent of camera movement. Remember
+  // the start of a held foot frame even across changes of upper-body pose.
+  const held=[];
+  let mountedSignals=0,walkingAttacks=0;
 
- for(let step=0;step<7300&&b.winner===null;step++){
-  b.tick(dt);s.update(dt);control.tick(dt);
-  if(step%100===0)assert.deepEqual(snapshot(b),snapshot(control),'visuals changed the battle');
-  for(const a of s.agents){
-   if(!a.life)continue;
-   assert(Terrain.passable(a),'sprite on barrier '+a.key);
-   assert(Terrain.clearOfTrees(a,a.rider),'sprite on trunk '+a.key);
-   const m=Motion.pose(a,s.t);
-   assert(Number.isInteger(m.frame)&&m.frame>=0&&m.frame<m.frames);
-   if(a.lord&&m.state==='signal'){
-    signals.add(a.u.id);
-    if(a.u.id===1&&m.gait)mountedSignals++;
+  for(let step=0;step<7300&&b.winner===null;step++){
+   b.tick(dt);s.update(dt);control.tick(dt);
+   if(step%100===0)assert.deepEqual(snapshot(b),snapshot(control),'visuals changed the battle');
+   for(const a of s.agents){
+    if(!a.life)continue;
+    assert(b.terrain.passable(a),'sprite on barrier '+a.key);
+    assert(b.terrain.clearOfTrees(a,a.rider),'sprite on trunk '+a.key);
+    const m=Motion.pose(a,s.t);
+    assert(Number.isInteger(m.frame)&&m.frame>=0&&m.frame<m.frames);
+    if(a.lord&&m.state==='signal'){
+     signals.add(a.u.id);
+     if(a.u.id===1&&m.gait)mountedSignals++;
+    }
+    if(m.state==='attack'&&m.gait)walkingAttacks++;
+    if(a.ranged&&m.state==='attack'){
+     assert.equal(a.x,a.prevX);assert.equal(a.y,a.prevY);
+    }
+    const foot=m.foot??(m.state==='walk'||m.state==='run'?m.frame:-1);
+    const start=held[a.key];
+    if(!start||foot!==start.foot)held[a.key]={foot,x:a.x,y:a.y,step};
+    else if(!a.fall&&step-start.step>=7){
+     assert(dist(a,start)<8,'sliding '+a.u.name+' '+a.role+' '+a.key+' at '+s.t);
+    }
+    record(a,m);
    }
-   if(m.state==='attack'&&m.gait)walkingAttacks++;
-   if(a.ranged&&m.state==='attack'){
-    assert.equal(a.x,a.prevX);assert.equal(a.y,a.prevY);
-   }
-   const foot=m.foot??(m.state==='walk'||m.state==='run'?m.frame:-1);
-   const start=held[a.key];
-   if(!start||foot!==start.foot)held[a.key]={foot,x:a.x,y:a.y,step};
-   else if(!a.fall&&step-start.step>=7){
-    assert(dist(a,start)<8,'sliding '+a.u.name+' '+a.role+' '+a.key+' at '+s.t);
-   }
-   record(a,m);
   }
- }
- assert.notEqual(b.winner,null);assert.deepEqual(snapshot(b),snapshot(control));
- assert.equal(b.winner,control.winner);assert.equal(b.log.filter(e=>e.kind==='join').length,1);
- assert(b.firstContact&&b.firstContact.time>0&&b.firstContact.time<b.units[10].joinAt);
- // A different route can end a battle before a rare reaction is played.
- // Supplement only clip coverage; the full seed-zero checks above still apply.
- for(let seed=1;seed<=3&&frames.size<288;seed++){
-  const battle=new Battle(E,1,seed),scene=new Procession(battle);
-  while(battle.winner===null&&battle.t<240&&frames.size<288){
-   battle.tick(dt);scene.update(dt);
-   for(const a of scene.agents)if(a.life)record(a,Motion.pose(a,scene.t));
+  assert.notEqual(b.winner,null);assert.deepEqual(snapshot(b),snapshot(control));
+  assert.equal(b.winner,control.winner);assert.equal(b.log.filter(e=>e.kind==='join').length,1);
+  assert(b.firstContact&&b.firstContact.time>0&&b.firstContact.time<b.units[10].joinAt);
+  // A different route can end a battle before a rare reaction is played.
+  // Supplement only clip coverage; the full seed-zero checks above still apply.
+  for(let seed=1;seed<=3&&frames.size<288;seed++){
+   const battle=new Battle(E,1,seed,b.terrain),scene=new Procession(battle);
+   while(battle.winner===null&&battle.t<240&&frames.size<288){
+    battle.tick(dt);scene.update(dt);
+    for(const a of scene.agents)if(a.life)record(a,Motion.pose(a,scene.t));
+   }
   }
+  assert.equal(seen.size,50);assert.equal(frames.size,288);
+  assert(mountedSignals>=25&&walkingAttacks>0,'missing simultaneous actions and steps');
+  assert(signals.has(1)&&signals.has(6)&&signals.has(10));
  }
- assert.equal(seen.size,50);assert.equal(frames.size,288);
- assert(mountedSignals>=25&&walkingAttacks>0,'missing simultaneous actions and steps');
- assert(signals.has(1)&&signals.has(6)&&signals.has(10));
- console.log('Formations: 328 actors, waypoint traffic, volley timing, camera independence, 50 clips and all 288 frames passed');
+ checkAnimation(b,s);
+ const fields=new Battle(E,1,0,Farmland);
+ checkAnimation(fields,new Procession(fields));
+ console.log('Formations: both maps, 328 actors, waypoint traffic, volley timing, camera independence, 50 clips and all 288 frames passed');
 })();

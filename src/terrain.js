@@ -1,5 +1,19 @@
 // World geometry is shared by movement, sight, path previews and both painting styles.
-const Terrain=(()=>{
+// The first screen is open ground right up to the painted margin. Only
+// the edge of the playable area is shared with the agricultural landscape.
+function fieldBounds(p,actor=false){
+ const x0=actor?20:72;
+ return {x:clamp(p.x,x0,MAXX-x0),y:clamp(p.y,actor?56:90,actor?612:595)}
+}
+const OpenPlain=Object.freeze({
+ kind:()=>'plain',passable:()=>true,clear:()=>true,visible:()=>true,
+ speed:(p,mounted=false)=>mounted?1.12:1,
+ snap:fieldBounds,route:(a,b)=>[fieldBounds(b)],step:(a,goal)=>goal,
+ placeActor:p=>fieldBounds(p,true),clearOfTrees:()=>true,
+ moveActor:(a,q)=>a.x===q.x&&a.y===q.y?a:q
+});
+
+const Farmland=(()=>{
  const pt=(x,y)=>({x,y});
  const points=pairs=>pairs.map(([x,y])=>pt(x,y));
  const polygon=(kind,pairs)=>({kind,points:points(pairs)});
@@ -132,7 +146,7 @@ const Terrain=(()=>{
  function speed(p,mounted=false){return rates[kind(p)]?.[mounted?1:0]||0}
  function snap(p,actor=false){
   const x0=actor?20:72,x1=1500-x0,y0=actor?56:90,y1=actor?612:595;
-  const x=clamp(p.x,x0,x1),y=clamp(p.y,y0,y1);
+  const {x,y}=fieldBounds(p,actor);
   let best=Infinity,result=pt(x,y);
   if(passable(result))return result;
   // Project onto the nearest free edge.

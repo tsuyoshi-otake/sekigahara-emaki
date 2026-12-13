@@ -2,30 +2,32 @@
 // reeds still need to interleave with every moving figure by foot position.
 class Layers {
  constructor(art){this.art=art}
- ground(c,v,pixel,time){
+ ground(c,v,pixel,time,terrain){
   const art=this.art,{width:w,height:h}=c.canvas;
   const previous=this.flat;
   let deck;
-  if(previous&&previous.view===v&&previous.pixel===pixel&&previous.w===w&&previous.h===h){
+  if(previous&&previous.view===v&&previous.terrain===terrain&&previous.pixel===pixel&&previous.w===w&&previous.h===h){
    c.save();c.resetTransform();c.drawImage(previous.image,0,0);c.restore();
    deck=previous.props.slice()
   }else{
    deck=[];
-   const paper=paintedBounds(v,pixel);
-   c.drawImage(art.paper(pixel),paper.ox,v.oy,paper.pw,v.ph);
-   if(!v.rotated)preparedPaper.village(c,art,pixel,paper);
-   drawLandscape(c,v,art,pixel,null,deck);
+   const image=art.paper(pixel,terrain),paper=paintedBounds(v,image);
+   c.drawImage(image,paper.ox,paper.oy,paper.pw,paper.ph);
+   if(terrain===Farmland){
+    if(!v.rotated)preparedPaper.village(c,art,pixel,v);
+    drawLandscape(c,v,art,pixel,null,deck);
+   }
    queueBorderTrees(art,pixel,paper,deck);
    // A film camera, wheel gesture or drag can change the projection every
    // frame. Wait for two uses of one view, then snapshot at device resolution.
    if(!v.caption&&this.lastView===v&&w*h<=5000000){
     const image=previous&&previous.w===w&&previous.h===h?previous.image:art.make(w,h);
     image.getContext('2d').drawImage(c.canvas,0,0);
-    this.flat={view:v,pixel,w,h,image,props:deck.slice()}
+    this.flat={view:v,terrain,pixel,w,h,image,props:deck.slice()}
    }
    this.lastView=v
   }
-  drawRipples(c,v,time);
+  if(terrain===Farmland)drawRipples(c,v,time);
   return deck
  }
  vignette(c,w,h,film){

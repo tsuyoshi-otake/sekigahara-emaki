@@ -1,10 +1,10 @@
-// Preserve the mountains' proportions in portrait mode. Keep the right-hand
-// maple or pine at the bottom of the battlefield while panning and zooming.
-function paintedBounds(v,pixel){
- if(!v.rotated)return v;
- const pw=Math.max(v.pw,v.ph*1.89);
- const right=Math.max(v.pw/pw,pixel?.79:.9);
- return {...v,pw,ox:v.ox+v.pw-right*pw}
+// Uniform cover for the original paintings. The entire battle stays in
+// view even if decorative edges of the paper lie outside the viewport.
+function paintedBounds(v,paper){
+ const scale=Math.max(v.pw/paper.width,v.ph/paper.height);
+ const pw=paper.width*scale,ph=paper.height*scale;
+ const ox=v.ox+(v.pw-pw)*(v.rotated?.85:.5),oy=v.oy+(v.ph-ph)*.5;
+ return {w:v.w,h:v.h,pw,ph,ox,oy}
 }
 // The trees in the original paintings are already on the ground layer. Paint
 // their silhouettes a second time at trunk depth so people can pass behind.

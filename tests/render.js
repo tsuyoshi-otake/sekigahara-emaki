@@ -4,6 +4,7 @@ const {createHash}=require('node:crypto');
 const hash=canvas=>createHash('sha256').update(canvas.data()).digest('hex');
 const art=new Workshop(images,createCanvas);
 const b=new Battle(),scene=new Procession(b),painter=new Panorama(art);
+const fields=new Procession(new Battle(E,1,0,Farmland));
 // Compare the original image against the rendering, independent of resolution.
 // The mean channel spread catches a return of the high-chroma yellow field.
 function chroma(image){
@@ -56,6 +57,19 @@ for(const pixel of [true,false]){
  assert.equal(art.paper(pixel),paper);
  const spread=chroma(paper);
  assert(spread>12&&spread<chroma(original)*.85,'Check the colour of the paper');
+ // Crop the painting to cover the viewport without changing its aspect.
+ for(const terrain of [OpenPlain,Farmland]){
+  const sheet=art.paper(pixel,terrain);
+  for(const [w,h] of [[390,844],[844,390],[880,476],[800,800],[2560,720]]){
+   for(const z of [1,2.1]){
+    const view=paintView(w,h,z,(1-z)*w*.4,(1-z)*h*.7,portraitField(w,h));
+    const {ox,oy,pw,ph}=paintedBounds(view,sheet);
+    assert(Math.abs(pw/ph-original.width/original.height)<1e-7,'Stretched painting at '+w+'×'+h);
+    assert(ox<=view.ox+.001&&ox+pw>=view.ox+view.pw-.001);
+    assert(oy<=view.oy+.001&&oy+ph>=view.oy+view.ph-.001);
+   }
+  }
+ }
  const frames=new Set(),signals=new Set(),hooves=new Set();
  for(const role of ['bow','spear','gun','sword']){
   const a=scene.agents.find(a=>a.role===role);
@@ -136,7 +150,7 @@ for(const pixel of [true,false]){
   const props=[];
   drawLandscape(ctx,view,art,pixel,0,props);
   const trees=props.filter(p=>p.kind==='tree');
-  assert.equal(trees.length,Terrain.trees.length);
+  assert.equal(trees.length,fields.b.terrain.trees.length);
   assert.equal(trees.length,38);
   for(const tree of trees)assert.deepEqual(tree.p,view.point(tree.world));
   const bank=props.find(p=>p.kind==='reeds');
@@ -145,8 +159,8 @@ for(const pixel of [true,false]){
    let plant,retainer;
    tree.scenery({drawImage:image=>plant=image});
    const actor={...scene.agents.find(a=>a.role==='spear'),...tree.world,pace:0,fighting:false};
-   const test=new Panorama(art);test.retainers=[];test.press=[];
-   const state={agents:[actor],b,shots:[],hits:[],t:0};
+   const test=new Panorama(art);test.retainers=[];test.fieldGuards=[];test.press=[];
+   const state={agents:[actor],b:fields.b,shots:[],hits:[],t:0};
    const axis=view.rotated?'x':'y';
    const draw=ctx.drawImage.bind(ctx);
    try{
@@ -165,19 +179,40 @@ for(const pixel of [true,false]){
     }
    }finally{ctx.drawImage=draw}
   }
-  const paper=paintedBounds(view,pixel),border=[];
-  assert(paper.ox<=0&&paper.ox+paper.pw>=view.w-.001);
-  queueBorderTrees(art,pixel,paper,border);
+  const bounds=paintedBounds(view,art.paper(pixel,Farmland)),border=[];
+  assert(bounds.ox<=0&&bounds.ox+bounds.pw>=view.w-.001);
+  queueBorderTrees(art,pixel,bounds,border);
   assert(border.length>0&&border.every(p=>p.kind==='grove'));
  }
  for(const rotated of [false,true]){
   const view=paintView(rotated?390:1280,rotated?675:620,1,0,0,rotated);
   const out=createCanvas(view.w,view.h),ctx=out.getContext('2d');
   checkDepth(ctx,view);
-  const paint=()=>{painter.draw(ctx,view,scene,scene.t,pixel);return hash(out)};
+  // A new battle at the exact same scale must replace the cached landscape.
+  // The original map has only the prepared painting and its edge silhouettes.
+  const bounds=paintedBounds(view,paper);
+  ctx.drawImage(paper,bounds.ox,bounds.oy,bounds.pw,bounds.ph);
+  const bare=hash(out);
+  for(const terrain of [OpenPlain,Farmland,OpenPlain]){
+   const props=painter.layers.ground(ctx,view,pixel,0,terrain);
+   if(terrain===OpenPlain){
+    assert.equal(hash(out),bare);
+    assert(props.length&&props.every(p=>p.kind==='grove'));
+   }else{
+    assert.notEqual(hash(out),bare);
+    assert(props.some(p=>p.kind==='tree'));
+   }
+  }
+  const paint=(s=scene)=>{painter.draw(ctx,view,s,s.t,pixel);return hash(out)};
   const still=paint();assert.equal(still,paint());
   assert.equal(painter.layers.flat.view,view);
   assert.equal(still,paint(),'cached ground must match the first render');
+  assert.equal(painter.layers.flat.terrain,OpenPlain);
+  const rural=paint(fields);
+  assert.equal(painter.layers.flat.terrain,Farmland);
+  assert.notEqual(rural,still);
+  assert.equal(paint(fields),rural);
+  assert.equal(paint(),still,'farmland leaked into the original map');
   for(let i=0;i<85;i++){b.tick(1/30);scene.update(1/30)}
   assert.notEqual(still,paint());
   assert(art.cacheBytes<=52*1024*1024);

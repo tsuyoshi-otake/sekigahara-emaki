@@ -19,7 +19,7 @@ const drawLandscape=(()=>{
    draw();c.restore();c=ground;
    props.push({kind,world:{x,y},tile,w,h,rx,up})
   }
-  const {features}=Terrain;
+  const {features}=Farmland;
   const bark=pixel?'#523b2b':'#4c372d';
   c.scale(res,res);
   if(rotated)c.transform(0,1,1,0,0,0);
@@ -185,7 +185,7 @@ const drawLandscape=(()=>{
    wash(l+w*.5,t+h*.56,w*.69,h*.7,'#495c3abd');
    for(let i=0;i<120;i++){
     const x=l+w*r(),y=t+h*r();
-    if(Terrain.kind({x,y})!=='forest')continue;
+    if(Farmland.kind({x,y})!=='forest')continue;
     wash(x,y,24,12,'#50633473');
     if(i%2)grass(x,y,1+r());
     if(i%6===0)rock(x,y,3+r()*4);
@@ -268,7 +268,7 @@ const drawLandscape=(()=>{
   // Little spills of earth and iron-rich gravel interrupt the empty silk.
   for(let i=0;i<960;i++){
    const x=83+dye()*1253,y=80+dye()*481;
-   if(Terrain.kind({x,y})!=='plain')continue;
+   if(Farmland.kind({x,y})!=='plain')continue;
    for(let j=0;j<6;j++){
     const px=x+dye()*18,py=y+dye()*6;
     grainMark(px,py,j%2?'#684b3b70':'#473d3d5b',.4+dye()*1.4,.45+dye()*.41);
@@ -281,7 +281,7 @@ const drawLandscape=(()=>{
   reeds(1128,267,60,23,.87);reeds(1220,286,64,-38,.96);
   reeds(598,576,58,7,.78);reeds(827,604,76,4,.77);
   reeds(426,480,55,12,.65);reeds(968,558,72,5,.74);
-  Terrain.trees.forEach(tree);
+  Farmland.trees.forEach(tree);
   // Tiny interlaced pigment flecks soften vector edges without tinting the field.
   const grain=art.make(80,80),g=grain.getContext('2d');
   for(let i=0;i<1800;i++){
@@ -323,7 +323,7 @@ const drawLandscape=(()=>{
 
 function drawRipples(c,v,t){
   // A few threads of reflected light, moving only while the simulation advances.
-  const {stream}=Terrain;
+  const {stream}=Farmland;
   for(let i=1;i<stream.length;i++){
    const p=stream[i-1],q=stream[i];
    for(let j=0;j<3;j++){

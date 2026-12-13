@@ -1,7 +1,7 @@
 // The foothills occupy the top of both paintings, above the passable plain.
 // These houses stand beyond the map. No building is baked into a unit's path.
 const preparedPaper=(()=>{
- const sheets=new WeakMap();
+ const sheets=new WeakMap(),fields=new WeakMap();
  // Successive washes of verdigris, ink and ochre recede into unpainted
  // paper. Only the northern skyline sits beyond the actors' depth range.
  function hillside(c,pixel){
@@ -149,9 +149,11 @@ const preparedPaper=(()=>{
   }
   c.restore()
  }
- function ground(art,pixel){
+ function ground(art,pixel,terrain){
   const source=pixel?art.img.silk:art.img.field;
-  if(sheets.has(source))return sheets.get(source);
+  const decorated=!pixel&&terrain===Farmland;
+  const cache=decorated?fields:sheets;
+  if(cache.has(source))return cache.get(source);
   const {width:w,height:h}=source;
   const tile=art.make(w,h),c=tile.getContext('2d');
   c.drawImage(source,0,0);
@@ -162,18 +164,18 @@ const preparedPaper=(()=>{
   c.fillStyle=pixel?'#687b7220':'#d9c5a528';
   c.fillRect(0,0,w,h);
   c.scale(w/1500,h/716);
-  if(!pixel){
+  if(decorated){
    mist(c,134,15,1.18,1);mist(c,1210,62,1.07,-1);
    mist(c,264,702,1.25,1);mist(c,1099,687,.92,-1)
   }
-  sheets.set(source,tile);
+  cache.set(source,tile);
   return tile
  }
  // Portrait changes the direction of travel. The village belongs only on
  // the distant strip of hills outside the playable area in landscape.
  ground.village=(ctx,art,pixel,v)=>{
-  const x=v.ox+v.pw*300/1500,y=v.oy;
-  const w=v.pw*900/1500,h=v.ph*158/716;
+  const x=v.stage.ox+300*v.unit,y=v.stage.oy;
+  const w=900*v.unit,h=158*v.unit;
   if(y+h<0||x+w<0||x>v.w||y>v.h)return;
   const tile=art.sheet('village'+pixel,1800,316,c=>{
    c.scale(2,2);c.translate(-300,0);hillside(c,pixel);hamlet(c,pixel)

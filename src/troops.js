@@ -36,15 +36,15 @@ const groundNames={
 };
 
 // Orders, projected paths and the AI all use the same walkable coordinates.
-const March=(()=>{
+function createMarch(terrain){
  function waypoint(p){
   if(!p)return false;
-  const ground=Terrain.kind(p);
+  const ground=terrain.kind(p);
   return ground==='road'||ground==='stream';
  }
  function plan(u,target,now){
-  const end=Terrain.snap(target);
-  u.path=Terrain.route(u,end,u.troops.mounted);
+  const end=terrain.snap(target);
+  u.path=terrain.route(u,end,u.troops.mounted);
   u.destination={x:end.x,y:end.y};
   u.nextPlan=now+.5;
  }
@@ -53,7 +53,7 @@ const March=(()=>{
  }
  function displace(u,dx,dy){
   const p={x:clamp(u.x+dx,72,MAXX-72),y:clamp(u.y+dy,90,MAXY-55)};
-  if(Terrain.clear(u,p)){u.x=p.x;u.y=p.y}
+  if(terrain.clear(u,p)){u.x=p.x;u.y=p.y}
  }
  function step(b,u,target,dn,dt){
   u.moving=false;
@@ -63,13 +63,13 @@ const March=(()=>{
   }
   if(u.via){
    if(b.t>=u.nextPlan&&dist(u.afterVia.at(-1),target)>14){
-    u.afterVia=Terrain.route(u.via,target,u.troops.mounted);u.nextPlan=b.t+.5;
+    u.afterVia=terrain.route(u.via,target,u.troops.mounted);u.nextPlan=b.t+.5;
    }
    target=u.via;
   }
   const toGround=u.order==='move'||!!u.via,range=toGround?3:72;
   // Keep going around an obstacle even when the destination is within reach in a straight line.
-  if(dist(u,target)<=range&&Terrain.clear(u,target)){
+  if(dist(u,target)<=range&&terrain.clear(u,target)){
    cancel(u);
    if(toGround){
     u.order='guard';u.goal=null;u.signalAt=b.t;u.signal='guard';
@@ -77,14 +77,14 @@ const March=(()=>{
    }
    return;
   }
-  if(!u.destination||!u.path.length||!Terrain.clear(u,u.path[0])||
+  if(!u.destination||!u.path.length||!terrain.clear(u,u.path[0])||
      (b.t>=u.nextPlan&&dist(u.destination,target)>14))plan(u,target,b.t);
   if(!u.path.length)return;
   const next=u.path[0],d=dist(u,next);
   const {horse}=u.troops.mix;
-  const ground=Terrain.kind(u);
+  const ground=terrain.kind(u);
   const riding=ground==='plain'||ground==='road'?1+.38*horse:1;
-  const pace=Terrain.speed(u)*(1-horse)+Terrain.speed(u,true)*horse;
+  const pace=terrain.speed(u)*(1-horse)+terrain.speed(u,true)*horse;
   const slowed=(u.slowUntil>b.t?.76:1)*(u.restUntil>b.t?.82:1);
   const speed=u.speed*pace*riding*slowed*(dn<98?.52:1)*(u.buff?1.18:1);
   const move=Math.min(d,dt*speed);
@@ -101,7 +101,7 @@ const March=(()=>{
   for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){
    const u=live[i],v=live[j],d=dist(u,v),friendly=u.side===v.side;
    const limit=friendly?96:72;
-   if(d>=limit||!Terrain.clear(u,v))continue;
+   if(d>=limit||!terrain.clear(u,v))continue;
    const dx=d?(v.x-u.x)/d:0,dy=d?(v.y-u.y)/d:1;
    const anchor=a=>a.order==='guard'?5+4*a.troops.mix.spear:1;
    const share=anchor(v)/(anchor(u)+anchor(v));
@@ -113,7 +113,7 @@ const March=(()=>{
   }
  }
  return {plan,cancel,step,separate,waypoint};
-})();
+}
 
 // Volleys are combat events owned by the simulation. Animation only observes them.
 // Launch and arrival have separate, single-use transitions, even at 4x or offscreen.
@@ -130,7 +130,7 @@ const Volleys=(()=>{
   for(const role of ['bow','gun']){
    const cfg=types[role],weight=u.troops.mix[role];
    if(t<u.readyAt[role]||!weight||u.order==='move')continue;
-   const valid=e=>dist(u,e)<=cfg.range&&Terrain.visible(u,e);
+   const valid=e=>dist(u,e)<=cfg.range&&b.terrain.visible(u,e);
    const enemy=u.order==='attack'&&valid(u.goal)?u.goal:foes.find(valid);
    if(!enemy)continue;
    const launch=t+.30;
@@ -142,7 +142,7 @@ const Volleys=(()=>{
    if(v.resolved)continue;
    const e=b.units[v.target];
    if(!v.fired&&t+1e-8>=v.launch){
-    if(!e.hp||u.order==='move'||!Terrain.visible(u,e)||dist(u,e)>types[v.role].range+8){
+    if(!e.hp||u.order==='move'||!b.terrain.visible(u,e)||dist(u,e)>types[v.role].range+8){
      v.cancelled=true;continue;
     }
     v.fired=true;v.aim={x:e.x,y:e.y};

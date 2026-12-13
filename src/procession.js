@@ -28,7 +28,7 @@ class Procession{
     if(role==='drum'){depth=-82;dy=31}
     if(role==='runner'){depth=-12;dy=i===2?-35:35}
     if(!lord)depth+=(r()-.5)*27;
-    const pos=Terrain.placeActor({x:u.x+u.facing*depth,y:u.y+dy},rider);
+    const pos=this.b.terrain.placeActor({x:u.x+u.facing*depth,y:u.y+dy},rider);
     const a={u,i,key:this.agents.length,role,depth,dy,seed:r()*12,...pos,face:u.facing,
      rider,horse,bearer,lord,ranged,melee,size:lord?(horse?.72:1.04):(rider?.66:.73)+r()*.105,
      variant:i===11?2:i===23?1:0,tint:u.id===10?8:(u.side===E?4:0)+(i+u.id)%4,
@@ -76,7 +76,7 @@ class Procession{
     for(const b of group){
      if(!b.melee||b.flight)continue;
      const dx=a.x-b.x,dy=a.y-b.y,d=dx*dx+dy*dy*2;
-     if(d>175*175||!Terrain.clear(a,b))continue;
+     if(d>175*175||!this.b.terrain.clear(a,b))continue;
      pairs.push({a,b,d:a.foe===b?d*.24:d});
     }
    }
@@ -99,7 +99,7 @@ class Procession{
    for(const b of front){
     if(b.u.side===a.u.side)continue;
     const d=(a.x-b.x)**2+(a.y-b.y)**2;
-    if(d<best&&Terrain.clear(a,b)){a.threat=b;best=d}
+    if(d<best&&this.b.terrain.clear(a,b)){a.threat=b;best=d}
    }
   }
  }
@@ -137,7 +137,7 @@ class Procession{
     const other=allies[a.i===2?0:1]||allies[0];
     a.dispatch=other?{x:other.x,y:other.y}:null;
    }else a.dispatch=null;
-   if(a.dispatch)a.dispatch=Terrain.placeActor(a.dispatch,false);
+   if(a.dispatch)a.dispatch=this.b.terrain.placeActor(a.dispatch,false);
   }
   if(a.dispatch&&dist(a,a.dispatch)<7){a.dispatch=null;a.bowAt=this.t}
   if(this.t-a.bowAt<.75)return a;
@@ -150,7 +150,7 @@ class Procession{
    if(a.volley!==v){a.volley=v;a.variantIndex++;a.fired=false;a.release=null}
    if(!a.fired){
     const target=v.aim||this.b.units[v.target];
-    a.mark=Terrain.snap({x:target.x+sn(a.seed)*17,y:target.y+cs(a.seed)*22},true);
+    a.mark=this.b.terrain.snap({x:target.x+sn(a.seed)*17,y:target.y+cs(a.seed)*22},true);
     if(!v.fired)return;
     a.fired=true;a.release={x:a.x,y:a.y};
     this.shots.push({a,role:a.role,variant:a.variantIndex%3,start:v.launch,impact:v.impact,
@@ -225,7 +225,7 @@ class Procession{
    if(dest)return dest;
   }
   if(foe&&!foe.flight&&u.order!=='move'&&dist(a,u)<158&&
-     (front.engaged===foe.u.id||(this.fronts[foe.u.id]||foe.u).engaged===u.id)&&Terrain.clear(a,foe)){
+     (front.engaged===foe.u.id||(this.fronts[foe.u.id]||foe.u).engaged===u.id)&&this.b.terrain.clear(a,foe)){
    const gap=(a.rider?23:13)+(foe.rider?23:13);
    const dir=Math.sign(foe.x-a.x)||a.face;
    if(Math.abs(foe.x-a.x)>7)a.face=dir;
@@ -272,10 +272,10 @@ class Procession{
   return {x:clamp(x,20,1480),y:clamp(y,56,612)};
  }
  move(a,goal,dt){
-  const next=Terrain.step(a,goal,a.rider);
+  const next=this.b.terrain.step(a,goal,a.rider);
   const d=dist(a,next),dx=next.x-a.x,dy=next.y-a.y;
   const velocity=(a.role==='runner'?104:a.rider?89:61)*(a.flight?1.22:1);
-  const speed=Math.min(d/dt,d*(a.fighting?6:3.6),velocity*a.cadence*Terrain.speed(a,a.rider));
+  const speed=Math.min(d/dt,d*(a.fighting?6:3.6),velocity*a.cadence*this.b.terrain.speed(a,a.rider));
   if(!a.fighting&&!a.flight&&!a.foe){
    if(Math.abs(dx)>7&&speed>10)a.face=Math.sign(dx);
    else if(!a.volley||this.t-a.volley.start>=.8)a.face=a.prevFace;
@@ -285,7 +285,7 @@ class Procession{
   a.vx=lerp(a.vx,(d?dx*speed/d:0)-push,blend);
   a.vy=lerp(a.vy,d?dy*speed/d:0,blend);
   const q={x:clamp(a.x+a.vx*dt,20,1480),y:clamp(a.y+a.vy*dt,56,612)};
-  const pos=Terrain.moveActor(a,q);
+  const pos=this.b.terrain.moveActor(a,q);
   if(pos===a){a.vx=0;a.vy=0}
   else{a.x=pos.x;a.y=pos.y}
  }
@@ -309,7 +309,7 @@ class Procession{
    x=lerp(start.x+a.travelX,x,k);y=lerp(start.y+a.travelY,y,k);
   }
   // Recheck the complete step against rocks, fences and trunks.
-  const p=Terrain.moveActor(start,{x:clamp(x,20,1480),y:clamp(y,56,612)});
+  const p=this.b.terrain.moveActor(start,{x:clamp(x,20,1480),y:clamp(y,56,612)});
   if(!placing){a.travelX=p.x-start.x;a.travelY=p.y-start.y}
   a.x=p.x;a.y=p.y;
  }

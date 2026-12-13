@@ -24,12 +24,13 @@ function queueMist(batches,v,images,t){
  for(const [id,x,y,width,height,depth,drift,alpha,flip] of mistBands){
   if(v.rotated&&depth>0&&depth<999)continue;
   const fx=v.ox+sx*(x+Math.sin(t*.118+depth*.005)*drift);
-  const cloudH=height*Math.min(sy,sx*1.35);
+  const shape=sky[id],ratio=shape.width/shape.height;
+  const cloudW=Math.min(width,height*ratio)*Math.min(sx,sy),cloudH=cloudW/ratio;
   const fy=v.oy+(v.rotated?(depth===0?y*sx:v.ph+(y-716)*sx):sy*y);
-  if(fx+sx*width*.5<0||fx-sx*width*.5>w||fy+cloudH*.5<0||fy-cloudH*.5>h)continue;
+  if(fx+cloudW*.5<0||fx-cloudW*.5>w||fy+cloudH*.5<0||fy-cloudH*.5>h)continue;
   batches.push({p:{y:v.oy+sy*depth},kind:'kasumi',scenery:c=>{
    c.save();c.globalAlpha=intensity*alpha;c.translate(fx,fy);c.scale(flip,1);
-   c.drawImage(sky[id],-width*sx*.5,-cloudH*.5,width*sx,cloudH);c.restore()
+   c.drawImage(shape,-cloudW*.5,-cloudH*.5,cloudW,cloudH);c.restore()
   }})
  }
 }

@@ -1,9 +1,9 @@
 // Both player sides, all three difficulty levels, and five command policies.
 ;(()=>{
  const assert=require('node:assert/strict');
- for(const s of [E,W])for(const diff of [0,1,2]){
+ for(const terrain of [OpenPlain,Farmland])for(const s of [E,W])for(const diff of [0,1,2]){
   for(const tactic of ['auto','pact','buff','attack','guard']){
-   const b=new Battle(s,diff),allies=b.units.filter(u=>u.side===s);
+   const b=new Battle(s,diff,0,terrain),allies=b.units.filter(u=>u.side===s);
    if(tactic==='pact'){
     const before=b.me.hp;
     assert(b.negotiate()&&!b.negotiate());
@@ -20,7 +20,7 @@
     b.tick(1/30);
     assert(b.t>0&&b.t<=240);
     for(const u of b.units){
-     assert(Number.isFinite(u.x)&&Number.isFinite(u.y)&&Terrain.passable(u));
+     assert(Number.isFinite(u.x)&&Number.isFinite(u.y)&&b.terrain.passable(u));
      assert(u.hp>=0&&u.hp<=u.cap&&u.morale>=0&&u.morale<=100);
     }
     const side=b.units[10].side;
@@ -32,7 +32,7 @@
    assert.equal(b.log.filter(e=>e.kind==='end').length,1);
    assert(b.t===240||!b.me.hp||!b.foe.hp);
    assert([W,0,E].includes(b.winner));
-   console.log(army(s),diff,tactic,b.winner===s?'Win':b.winner?'Loss':'Draw',clock(b.t),b.total(E),b.total(W),b.reason);
+   console.log(terrain===OpenPlain?'原野':'田畑',army(s),diff,tactic,b.winner===s?'Win':b.winner?'Loss':'Draw',clock(b.t),b.total(E),b.total(W),b.reason);
   }
  }
 })();
@@ -60,17 +60,24 @@
   assert(u.moving&&b.t<u.departAt);
  }
 
- function autoplay(side,seed){
-  const game=new Battle(side,1,seed);
+ function autoplay(side,seed,terrain){
+  const game=new Battle(side,1,seed,terrain);
   while(game.winner===null&&game.t<240)game.tick(1/30);
   assert.notEqual(game.winner,null);
   return {winner:game.winner,time:game.t,units:game.units.map(u=>[u.departAt,u.side,u.x,u.y,u.hp,u.morale])};
  }
- const winners=new Set();
- for(const seed of [0x12345678,0xabcdef01,0xdeadbeef,0xffffffff]){
-  const result=autoplay(E,seed);
-  assert.deepEqual(autoplay(W,seed),result);
-  winners.add(result.winner);
+ // The original four openings all favour the same army on the plain.
+ // Also sample the first four independent starts from the balance suite.
+ const {createHash}=require('node:crypto');
+ const seeds=[0x12345678,0xabcdef01,0xdeadbeef,0xffffffff];
+ for(let i=0;i<4;i++)seeds.push(createHash('sha256').update('sekigahara-'+i).digest().readUInt32BE());
+ for(const terrain of [OpenPlain,Farmland]){
+  const winners=new Set();
+  for(const seed of seeds){
+   const result=autoplay(E,seed,terrain);
+   assert.deepEqual(autoplay(W,seed,terrain),result);
+   winners.add(result.winner);
+  }
+  assert(winners.has(E)&&winners.has(W),'Both armies should be able to win on normal difficulty');
  }
- assert(winners.has(E)&&winners.has(W),'Both armies should be able to win on normal difficulty');
 })();
